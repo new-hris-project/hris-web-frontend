@@ -1,0 +1,205 @@
+# QA Modul Recruitment: disamakan dengan app lama (09-12-2026)
+
+Modul Recruitment HRIS dibuat ulang agar **proses dan UX-nya sama dengan app Flutter lama** (`~/Application Dev/hris/lib/modules/recruitment`, backend portal `hris-ess-recruitment/api-portal-recruitment`), dengan desain HRIS. Module overview dan Recruitment Report Builder adalah fitur baru.
+Semua layar dites di lingkungan lokal (UI + API port 3200, portal 8100, login kandidat 8124, Portal 2/web-career 3000, psikotes 8130/8131) dengan kandidat dummy **CAND2026120001** sampai menjadi New Employee di HRIS.
+
+- Commit (org `new-hris-project`, `main`): backend `a9e0fcf`, frontend `2f3b372`, hris-ess-recruitment `caa0f4d`.
+- Spec hasil baca kode lama: `recruitment-parity/specs/` (`spec-candidate-*.md`, `spec-process-{A,B,C}-*.md`, `spec-shortlist.md`, `spec-cnb-approval.md`, `spec-contract-letters.md`, `spec-dashboard.md`, `spec-onboarding-to-new-employee.md`).
+- Runbook tes ulang: `recruitment-parity/RUNBOOK-TEST-RECRUITMENT.md`, skrip bantu di `recruitment-parity/tools/`.
+- Akun uji: `uatadmin` (UI HRIS), kandidat `kandidat.uat01@contoh.test` (Portal 2), interviewer EKO PURNOMO DUMMY 9969863458 dan ANDI KUSUMA DUMMY 9988001423.
+
+## Ringkasan
+
+### Layar yang dibuat (frontend `prototype/server/`)
+
+| File | Layar (menu app lama) | Status |
+|---|---|---|
+| `76-hris-rec-menu.js` | Menu Recruitment persis app lama (Psychotest & Onboarding tidak jadi menu), `RECTODO` kini kosong | ✅ |
+| `77`, `79`, `80`, `81` | Master/Configuration, Recruitment Template, Form Template (tabel portal) | ✅ Dites |
+| `78-hris-rec-kit.js` | Helper: `recPick`, `recAsk`, `recTabs`, `RECINP`, `recDownload`, `recFile64` | ✅ |
+| `82-hris-rec-ptk.js` | PTK (Employee Request) + Job Vacancy | ✅ Dites |
+| `83-hris-rec-cdb.js` | Candidate Database (+ `window.recProfileForm`) | ✅ Dites |
+| `84-hris-rec-prof.js` | Profil kandidat bersama + form generik `window.recForm` | ✅ Dites |
+| `85-hris-rec-cpdc.js` | Candidate Personal Data Center + Failed Candidates | ✅ Dites |
+| `86-hris-rec-proc.js`, `87-hris-rec-step.js` | Recruitment Process: list, halaman step, Screening, checklist, Pass/Fail | ✅ Dites |
+| `88-hris-rec-docs.js` | Documents, MCU, Technical Test | ✅ MCU dites; Documents/Technical Test tampil |
+| `89-hris-rec-intv.js` | Interview + Psychotest (retest, report CFIT/PAPI, xlsx) | ✅ Dites end-to-end |
+| `90-hris-rec-short.js` | Shortlist (batch maks 3, kirim ke MSS) | ✅ Dites |
+| `91`–`93` | C&B kit, Offering, lembar C&B Proposal | ✅ Dites |
+| `94-hris-rec-onboard.js` | Onboarding (Submit Cost, Last SPT, BPJS Kes tambahan, Confirmation Data, Pass → HRIS) | ✅ Dites |
+| `95-hris-rec-cnbapp.js` | C&B Approval (desain baru, 5 poin pengguna) | ✅ Tampil dites; keputusan belum (tidak ada versi `submitted`) |
+| `96-hris-rec-letters.js` | Contract Letters | ✅ Dites (PKWT/J05/2026/0001) |
+| `97-hris-rec-dash.js` | Recruitment Dashboard (5 tab) | ✅ Dites tampil + filter |
+
+### Perbaikan / temuan selama QA
+
+| # | Masalah | Lokasi | Tingkat | Status |
+|---|---|---|---|---|
+| 1 | Pass Onboarding selalu ditolak HRIS: "HRIS did not accept the login token" | BE `Middleware/Hris/BridgeToken.php`; portal `Support/HrisTransfer.php` | **Kritis** | ✅ |
+| 2 | Confirmation Data/Pass gagal lewat `serve-hris`: header `x-internal-key`/`x-nik` tidak diteruskan ke `/hris-bridge/` | FE `scripts/serve-hris.mjs` | Tinggi | ✅ |
+| 3 | Path API yang berisi `.`, `@`, `%`, `+` (email kandidat, nama file) 404 di `serve-hris` | FE `scripts/serve-hris.mjs` | Tinggi | ✅ |
+| 4 | Template BPJS TK tidak dikirim ke New Employee (HRIS memakai template aktif pertama) | portal `HrisTransfer`; BE `Bridge/RecruitmentNewEmployee.php` | Tinggi | ✅ |
+| 5 | Template PPh dan KPP kosong di New Employee | sama | Tinggi | ✅ |
+| 6 | Template BPJS Kes memakai yang aktif pertama, bukan dari C&B | sama + `config/hris_new_employee.php` | Sedang | ✅ |
+| 7 | Last SPT dari onboarding dibuang | BE bridge, `config/hris_new_employee.php`, `NewEmployeeService` | Tinggi | ✅ |
+| 8 | Tambahan BPJS Kes keluarga dibuang | BE bridge | Sedang | ✅ |
+| 9 | Tanggal nikah keluarga, fakultas pendidikan, KTP sebagai NPWP hilang | BE `config/hris_employee.php`, bridge | Sedang | ✅ |
+| 10 | Form New Employee membuang field keluarga/pendidikan yang tidak punya kolom saat HR menyimpan | FE `42-hris-newemp.js` | Tinggi | ✅ |
+| 11 | Start New Psikotes setelah Cancel membuat attempt 1 kosong | portal `PesertaPsikotesModel::hasLegacyAttempt`, `CandidatePsikotesController::startAttempt` | Tinggi | ✅ |
+| 12 | Web psikotes gagal mendekripsi respons (Content-Length dihitung sebelum enkripsi, respons terpotong) | `api-psikotes-ai` `BaseController::exit` | Tinggi | ✅ |
+| 13 | Simpan C&B form oleh HR gagal (`$isCnb` tidak masuk closure transaksi) | portal `RecruitmentFormController` | Tinggi | ✅ |
+| 14 | Dropdown kota/kecamatan/institusi di form kandidat HR tidak punya sumber data | portal `CandidateMasterController` + route `candidate-masters` | Sedang | ✅ |
+| 15 | Pemanggilan dari HRIS melewati semua cek hak portal (`via_hris` = boleh semua) | portal `CheckAccess`, `RecruiterScope`; BE `RecruitmentPortal` kirim `X-Hris-Keys` | **Tinggi (keamanan)** | ✅ |
+| 16 | Cari di Candidate Database / CPDC tidak jalan (CSP memblokir `onsubmit` inline) | FE `83`, `85` (`data-sub` + `SUB`) | Sedang | ✅ |
+| 17 | Salin link interview memakai `window.prompt` (diblokir di beberapa browser) | FE `89` (toast berisi link) | Rendah | ✅ |
+| 18 | Nama lab MCU panjang merusak dialog pilih | FE `84` (`recForm` `pick` memotong teks) | Rendah | ✅ |
+| 19 | Payroll tidak bisa unduh surat kontrak tanpa menu Process | BE `RecruitmentPortalController` (GET boleh lewat hak aksinya sendiri), `config/hris_portal.php` | Sedang | ✅ |
+| D1 | Seed lokal mengubah `type` I31 menjadi "Tunjangan Prestasi" sehingga I31 tidak terkirim | data seed `tools/payroll-seed-j05.php` | — | ✅ (data) |
+
+**Skema DB: tidak ada perubahan tabel, kolom, atau migrasi** di HRIS, portal, maupun psikotes. Semua data tambahan memakai kolom JSON / `module_records` yang sudah ada.
+
+---
+
+## Perubahan field & kontrak data (untuk developer / AI)
+
+### A. Backend HRIS — konfigurasi
+
+**`config/hris_employee.php` › `sections`**
+
+| Section | Field baru | Tipe | Asal |
+|---|---|---|---|
+| `family` | `tgl_nikah` | date, tidak boleh di masa depan | `family.tanggal_nikah` dari onboarding (Akta Nikah) |
+| `education` | `fakultas` | text | `formal_education.nama_fakultas` dari onboarding |
+
+**`config/hris_new_employee.php`** (bagian New Employee)
+
+| Bagian | Field | Tipe | Keterangan |
+|---|---|---|---|
+| `bpjs_health` | `template` | ref `/bpjs_kesehatan` (opsional) | kosong = template aktif pertama (perilaku lama). Posting memakai template ini. |
+| `last_spt` (baru) | `spt_process_date`, `spt_13`, `spt_18` | date, money, money | isi ketiganya atau kosong semua. Posting membuat record `/employee_last_spt` (`module_records`, key `new-employee-{id}`, isi terenkripsi); Unpost → Inactive. |
+
+**`config/hris_portal.php`**
+- `paths`: segmen pertama path portal → menu HRIS yang boleh membacanya (mis. `candidates` → Process, C&B Proposal, CPDC, Failed Candidate, C&B Approval; `offering-proposals` → C&B Proposal, Process, C&B Approval; master `alasan`, `hubungan`, `sumber-kandidat`, `dokumen`, `interview-kriteria`, `lab`, `surat-perusahaan`, `interview-template`, `mcu-template` → menu Configuration masing-masing).
+- `shared_read`: master yang boleh dibaca semua layar recruitment (dropdown).
+- `actions`: `pola-path[#METHOD]` → kunci hak app lama (`recruitment_<fitur>.<aksi>`), boleh **array** (cukup salah satu). Ditambah untuk Process (result, notes, costs, review form, MCU, technical test, dokumen, manual input), Interview/Psikotes/PoH, Part C (cnb, cnb-proposals, calculate, duplicate, internal-equity, bpjs-kes-tambahan, offerings, offering-proposals, onboardings post/reject/cost/transfer/letter/pkwtt), `cnb-approvals/*/approve|revise` → `recruitment_cnb_approval.approve`, `onboardings/*/letter/pdf#GET` → `recruitment_contract_letter.download`.
+- Tanpa entri di `actions`: POST = Add, PUT/PATCH = Edit, DELETE = Delete pada menu pertama.
+
+### B. Backend HRIS — kode & endpoint
+
+| Item | Kontrak |
+|---|---|
+| `GET|POST|PUT|PATCH|DELETE hris-api/recruitment-portal/{path}` (`RecruitmentPortalController::forward`) | Proxy ke portal. Upload dikirim sebagai JSON `_files: {field: {name, content (base64)}}` (maks 20 MB per file) dan diteruskan ke portal sebagai multipart (non-POST → POST + `_method`). File dari portal (CV, dokumen, surat) dikembalikan sebagai `attachment`. Aksi non-GET dicatat di audit log. |
+| `RecruitmentPortal::call(...)` | Header ke portal: `X-Internal-Key`, `X-Nik`, **`X-Hris-Keys`** (kunci hak user, dipisah koma, tanpa prefix `hris_web.recruitment.`). |
+| `Services/Hris/RecruitmentAccess` (baru) | Peta kunci app lama → `[menu HRIS, tombol]` User Group. Dikirim ke frontend sebagai `SRV.me.rec_keys` (dibaca `recCan(key)`). |
+| `Middleware/Hris/BridgeToken` | Selain bearer token api-users-new, menerima `X-Internal-Key` (= `hris_portal.key`) + `X-Nik` tanpa bearer; hak = user HRIS pemilik NIK. |
+| `Bridge/RecruitmentNewEmployee` | Pemetaan baru: `bpjs_tk.kode_bpjs` → `bpjs_employment.template`; `bpjs_tk.kode_npp` → `registration_code` (hanya bila NPP ada di master HRIS); `pph_status.id_pph_template`/`kode_pph_template` → `tax.pph_template` (kosong → template `is_default`); `kode_kpp` → `tax.kpp`; `bpjs_kes.kode_bpjs` → `bpjs_health.template`; `bpjs_kes.additional_family` (indeks 0-based) → `lists.family[i].kes = Yes`; `last_spt` → bagian `last_spt`; `family.tanggal_nikah` → `tgl_nikah`; `formal_education.nama_fakultas` → `fakultas`; `ktp_as_npwp = yes` tanpa NPWP → `tax.tax_number` = nomor KTP. **Tidak dipetakan** (tidak ada tempat di HRIS): rekening perusahaan `nomor_akun_bank`, `alamat_npwp`, file kartu identitas. |
+| Env | HRIS `.env`: `HRIS_BRIDGE=on`. Portal `.env`: `HRIS_API_URL=<HRIS>/hris-bridge`. |
+
+### C. Portal (`hris-ess-recruitment/api-portal-recruitment`)
+
+| Item | Kontrak |
+|---|---|
+| `GET candidate-masters`, `GET candidate-masters/{kota|kecamatan|institusi}` (grup HR, baru) | Sama dengan `/portal/masters` Portal 2, untuk form kandidat oleh HR. |
+| `CheckAccess` / `RecruiterScope` | Panggilan dari HRIS (`via_hris`) kini memakai kunci dari header `X-Hris-Keys`; sebelumnya selalu lolos. Tanpa kunci yang diminta → 403 "You have no access to this." |
+| `HrisTransfer::build` | Payload tambahan: `bpjs_tk.kode_bpjs`, `bpjs_tk.kode_npp`, `bpjs_kes.kode_bpjs`, `bpjs_kes.kode_npp`, `pph_status.id_pph_template`, `pph_status.kode_pph_template`. `send`: bila dipanggil HRIS dan bearer kosong → kirim kunci internal + NIK. |
+| `PesertaPsikotesModel::hasLegacyAttempt()` (baru) | true hanya bila akun tanpa attempt dan punya batch / kolom tes-jadwal sendiri / jawaban tanpa `id_sesi`. `startAttempt` memanggil `latestAttempt()` hanya bila true. |
+| `api-psikotes-ai` `BaseController::exit` | `Content-Length` dihitung setelah enkripsi. |
+
+### D. Frontend — kontrak bersama
+
+| Item | Kontrak |
+|---|---|
+| `window.recForm(o)` (`84`) | `o = {t, sub, w, F, d, go(body), after(j), top(v), extra(v), ok, lab, prep, body(v,b), opt}`. Field `F[i]`: `t` = `text|area|date|month|dtl|int|dec|sel|yn|tog|pick|file`; `req`, `msg`, `max`, `show(v)`, `chk(v)`, `clr[]`, `w`. `file`: `accept`, `ext[]`, `hint`; **`multi:n`** (sampai n file, ditambahkan ke pilihan sebelumnya, `maxMb` per file, default 5) — ditambah 09-12 untuk Business Trip. `go` boleh mengembalikan `{silent:1}` (tanpa toast). `top(v)` = HTML di atas field. |
+| `SRV.me.rec_keys` | Kunci hak Recruitment user (tanpa prefix); `recCan(key)`. |
+| `serve-hris.mjs` | Meneruskan `/hris-api/` dengan karakter `. @ % +` di path; `/hris-bridge/` meneruskan header `x-internal-key` dan `x-nik`. Body maks 16 MB (PHP `post_max_size=17M`); klien membatasi 5 MB per file (~11 MB total setelah base64). |
+| `42-hris-newemp.js` | Kolom keluarga *Marriage Date* (`tgl_nikah`) + *BPJS Kes (add.)* (`kes`), field *BPJS Kesehatan Template*, bagian *11 · Last SPT Income (optional)*. Field keluarga/pendidikan tanpa kolom di form (status kawin, fakultas, dll.) dipertahankan saat disimpan. |
+
+---
+
+## Detail perbaikan (Sebelum → Sesudah)
+
+### 1. Pass Onboarding ditolak HRIS (KRITIS)
+- **Sebelum:** HRIS memanggil portal dengan `X-Internal-Key` + NIK tanpa token; portal meneruskan bearer kosong ke bridge → 401 "HRIS did not accept the login token". Kandidat tidak pernah bisa menjadi New Employee dari HRIS.
+- **Sesudah:** bridge menerima kunci internal + NIK; portal mengirimnya bila dipanggil HRIS. Pass CAND2026120001 → **NE/2026/0938 (Open)**.
+
+### 2–3. `serve-hris.mjs`
+- **Sebelum:** header `x-internal-key`/`x-nik` dibuang di `/hris-bridge/` (Confirmation Data gagal); path berisi `.`, `@`, `%`, `+` dijawab 404.
+- **Sesudah:** keduanya diteruskan; pola path aman tetap menolak `..` dan `%2f`.
+
+### 4–9. Data onboarding yang hilang di New Employee
+- **Sebelum:** template BPJS TK/Kes = aktif pertama, template PPh/KPP kosong, Last SPT, tambahan BPJS Kes, tanggal nikah, fakultas dibuang.
+- **Sesudah:** lihat tabel B. Dicek pada NE/2026/0938: posisi JD001266, department HOLDING, lokasi OF01-03, template PPh UMUM, BPJS TK ESTATE / NPP 12345678, BPJS Kes BK001 / J05-0001, Last SPT 30-11-2026 45 jt / 1,2 jt, keluarga Budi (Ayah) kes = Yes, gaji TGUJI.
+
+### 10. Form New Employee membuang data
+- **Sebelum:** menyimpan dari form 42 menghapus field keluarga/pendidikan yang tidak punya kolom.
+- **Sesudah:** `neData` menggabungkan nilai lama; field yang tidak tampil tetap tersimpan.
+
+### 11. Attempt psikotes kosong
+- **Sebelum:** Cancel attempt pertama lalu Start New → attempt 1 kosong (jalur akun lama terpanggil).
+- **Sesudah:** satu attempt baru (dites: id 4, ke-1). Attempt kosong dummy (id 2) dihapus; tidak ada jawaban/rujukan.
+
+### 12. Web psikotes gagal dekripsi
+- **Sebelum:** `Content-Length` dari teks sebelum enkripsi → respons terpotong di `artisan serve`.
+- **Sesudah:** dihitung dari body terenkripsi. Kode yang sama ada di `~/Application Dev/api-psikotes` (tidak diubah).
+
+### 13. `$isCnb`
+- **Sebelum:** variabel tidak di-`use` di closure `DB::transaction` → simpan C&B form oleh HR error.
+- **Sesudah:** ditambahkan ke `use`.
+
+### 14. Master form kandidat
+- **Sebelum:** HR tidak punya endpoint kota/kecamatan/institusi (hanya Portal 2).
+- **Sesudah:** `candidate-masters`. Catatan data: `mst_kecamatan` lokal kosong → dropdown kecamatan Indonesia kosong (masalah data).
+
+### 15. Hak akses panggilan HRIS di portal (keamanan)
+- **Sebelum:** `via_hris` = semua aksi portal boleh, walau user HRIS hanya punya hak baca.
+- **Sesudah:** HRIS mengirim kunci hak user (`X-Hris-Keys`), portal memeriksanya seperti untuk app lama.
+
+### 16–19. Frontend kecil
+- 16 Cari: `onsubmit` inline diblokir CSP → `data-sub` + `SUB`.
+- 17 Salin link: `window.prompt` → toast berisi link.
+- 18 Dialog pilih: teks panjang dipotong dengan elipsis.
+- 19 Contract Letters: GET boleh lewat hak aksinya sendiri (`recruitment_contract_letter.download`).
+
+---
+
+## Matriks pengujian
+
+| Area | Skenario | Hasil |
+|---|---|---|
+| Master & template | List, Add, Edit, Delete tiap master; Recruitment Template; Form Template | ✅ |
+| PTK / Job Vacancy | List, detail, flag, post vacancy | ✅ |
+| Candidate Database | Cari, filter, Start Process, Shortlist, Pool, Reject, Blacklist/Unblacklist, Profile Form | ✅ |
+| CPDC / Failed | List, detail, Edit, Export; Failed Candidates (CAND2026120002 digagalkan di Screening) | ✅ |
+| Process list | KPI, My PTKs, step cards, PTK Detail, Manual Input + Portal 2 Account | ✅ (Manual Input belum dites simpan) |
+| Screening | Checklist, notes + approval tracker, form block Confirm/Reject, Recruitment Cost, Pass/Fail + dialog pool | ✅ |
+| Shortlist | Queue PTK, batch maks 3, Approve & send, Send back, Review (CV), tab Sent to users; approve MSS lewat internal API | ✅ (CV lokal tidak ada: masalah data) |
+| Interview | PoH BALI, jadwal 2 interviewer, Report roles, form HR (validasi 30 karakter, alasan beda saran), form user via web-career, tolak reviewer → Generate Edit Link → setuju, View Form | ✅ |
+| Application Form | Kandidat kirim di Portal 2 → HR Confirm | ✅ |
+| Psychotest | Generate account, Edit Schedule (validasi), Resend, Reset Login, Cancel, Start New, History, View Result CFIT/PAPI, Report (cetak), xlsx, Request Retest (validasi), Reject, Approve (attempt 2), Pass | ✅ (jawaban lewat `psikotes-bypass.php`) |
+| Offering | C&B form kandidat → HR/payroll confirm → placement → lembar (Generate/Calculate/Simpan) → Send to VP HR → approve → Setuju → Offering Letter (tanda tangan, Preview, Send) → upload signed (Portal 2) → Terima → Passed | ✅ |
+| MCU | Schedule (LABKLIN KF ACEH), Result Fit, biaya 350.000, Passed | ✅ |
+| Onboarding | Submit Cost, Last SPT (validasi isi ketiganya), BPJS Kes tambahan, Confirmation Data (stage 1 & 2), Pass → NE/2026/0938 Open | ✅ |
+| C&B Approval | List (tab Disetujui), detail: ringkasan, KPI, catatan, Internal Equity, chip I01:I31 84,6% / 15,4%, tab Proposal/Kandidat/Proses/Riwayat | ✅ (Setujui/Minta revisi belum: tidak ada versi `submitted`) |
+| Contract Letters | KPI, chip tipe, filter perusahaan, rentang tanggal + Quick select, cari live, pager, Download | ✅ |
+| Dashboard | 5 tab, filter tahun/bulan/department (Jan → 0 PTK, All year → 1) | ✅ |
+| Hak akses | Tombol hanya muncul sesuai User Group (`recCan`); panggilan tanpa hak → 403 | ✅ (uji otomatis) |
+
+## Observasi (belum diperbaiki / butuh keputusan)
+1. **Sumber daftar recruiter**: portal memakai slot org-tree 17 (kosong di lokal); endpoint HRIS `recruitment-recruiters` (user group yang membuka Recruitment Process) sudah ada tapi belum dipakai. Menunggu keputusan pengguna.
+2. Belum dites dengan data: Use This Result psikotes, foto Integrity Check, email (lokal hanya log), CV Shortlist CAND2026120001, Manual Input simpan, Documents & Technical Test dengan file nyata, keputusan C&B Approval.
+3. Draft lokal "NE/2026/draft-2" (server draft 71) tercipta saat uji Save as Draft; boleh dihapus.
+4. Portal `artisan serve` satu proses: halaman Onboarding bisa lambat ~10 detik karena HRIS ↔ portal saling memanggil (hanya lokal).
+
+## Hasil tes otomatis (backend HRIS)
+
+| File | Hasil |
+|---|---|
+| `tests/Feature/Hris/RecruitmentPortalTest.php` | 10 OK (termasuk unduh surat kontrak) |
+| `tests/Feature/Hris/RecruitmentBridgeTest.php` | 3 OK (kunci internal + semua bagian + approve/post) |
+| `tests/Feature/Hris/NewEmployeeTest.php` | 9 OK |
+| `tests/Feature/Hris/EmployeeTest.php` | 11 OK |
+
+## Data uji yang tersisa di DB lokal (dummy, tidak perlu dikembalikan)
+- CAND2026120001: semua tahap lulus, onboarding id 2 Posted → NE/2026/0938 Open. CAND2026120002 gagal di Screening.
+- Seed lokal (tanpa ubah skema): `tools/payroll-seed-j05.php` (`hr_master_2026.mst_tipe_ptkp`, `payroll_2026` template gaji/BPJS/PPh/NPP J05, `mst_kop_surat` J05), `tools/hris-master-tguji.php` (master HRIS `/template_gaji` TGUJI), `tools/ptk-slot-dummy.php` (trn_department 704 + proposal 1 posisi/lokasi).
+- Env lokal: portal `PSIKOTES_URL=http://127.0.0.1:8131`, `HRIS_API_URL=http://127.0.0.1:3200/hris-bridge`; `api-psikotes-ai/.env` baru (0600).

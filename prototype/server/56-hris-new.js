@@ -511,7 +511,7 @@ EN['Cari NIK...']='Search employee ID...';
    portal stays. So the recruitment setup shows again; the recruitment activities stay hidden until each is connected to the portal data. */
 {const RSET=r=>/^\/(recruitment_config\/|recruitment_form(_template)?$)/.test(r);
  // Business Trip is made again on the ESS data, as in the old HRIS app (the user, 09-12-2026): each screen shows once it is done (98-…)
- const BTON=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|dinas_target_access|dinas_golden_ticket)$/.test(r);
+ const BTON=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|dinas_target_access|dinas_golden_ticket)$/.test(r);
  const OFF=r=>(/^\/(recruitment|ess_|dinas_)/.test(r)&&!RSET(r)&&!BTON(r))||['/generate_medical','/log_generate_medical','/guide_medical'].includes(r);
  Object.keys(IDX_R).forEach(r=>{if(OFF(r))IDX_R[r].hid=1});
  RCAT.forEach(c=>{c.items=c.items.filter(i=>!OFF(i[1]))});

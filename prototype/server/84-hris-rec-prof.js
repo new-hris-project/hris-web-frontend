@@ -152,7 +152,7 @@
   if(f.t==='yn')x=x==null||x===''?'':on(x)?'1':'0';else if(f.t==='tog')x=on(x);else if(f.t==='date')x=x?String(x).slice(0,10):'';
   else if(f.t==='month')x=x?String(x).slice(0,7):'';else if(f.t==='dtl')x=x?String(x).slice(0,16).replace(' ','T'):'';else if(f.t==='file')x='';else if(f.t==='dec'||f.t==='int')x=x==null?'':recNumTxt(x);else x=x==null?'':String(x);v[f.k]=x});return v};
  const fromForm=()=>{const b={},E={};FM.F.forEach(f=>{if(f.g||f.form===false)return;if(!vis(f)){b[f.k]=null;return}
-  if(f.t==='file'){const fl=(FM.files||{})[f.k]||null;if(f.req&&!fl)E[f.k]=f.msg||f.l+' is required';b[f.k]=fl;return}
+  if(f.t==='file'){const fl=(FM.files||{})[f.k]||null;if(f.req&&(!fl||Array.isArray(fl)&&!fl.length))E[f.k]=f.msg||f.l+' is required';b[f.k]=fl;return}
   let x=FM.v[f.k];const s=typeof x==='string'?x.trim():x,empty=s===''||s==null;
   if(f.req&&f.t!=='tog'&&empty)E[f.k]=f.msg||f.l+' is required';
   if(f.t==='tog')x=!!x;else if(f.t==='yn')x=s===''?null:s==='1';
@@ -165,7 +165,10 @@
  const field=f=>{const v=FM.v[f.k],e=FM.e[f.k],dis=FM.busy?' disabled':'',lab=esc(f.l)+(f.req?' *':(FM.opt&&f.t!=='tog'?' <span class="mut">(Optional)</span>':''));
   let c;
   if(f.t==='tog')return '<label class="cd-ck'+(f.w?' w':'')+'" style="display:flex;gap:8px;align-items:center;align-self:end;font-size:13px;padding:6px 0"><input type="checkbox" data-act="pfftg" data-id="'+esc(f.k)+'"'+(v?' checked':'')+dis+'> '+esc(f.l)+'</label>';
-  if(f.t==='file'){const fl=(FM.files||{})[f.k];c='<input type="file" data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc(fl?fl.name:(f.hint||''))+'</span>'}
+  if(f.t==='file'&&f.multi){const fl=(FM.files||{})[f.k]||[];
+   c='<input type="file" multiple data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc((f.hint||'')+' · up to '+(f.multi||10)+' files, '+(f.maxMb||5)+'MB each'+(fl.length?' ('+fl.length+' added)':''))+'</span>'+
+    fl.map((x,i)=>'<span class="rec-chip" style="margin:4px 4px 0 0">'+esc(x.name)+'<button type="button" data-act="pffrm" data-id="'+esc(f.k+'|'+i)+'" aria-label="Remove '+esc(x.name)+'">×</button></span>').join('')}
+  else if(f.t==='file'){const fl=(FM.files||{})[f.k];c='<input type="file" data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc(fl?fl.name:(f.hint||''))+'</span>'}
   else if(f.t==='sel'||f.t==='yn'){const o=f.t==='yn'?[['1','Yes'],['0','No']]:(f.opts(FM&&FM.v||{})||[]);
    c='<select data-chg="pffs" data-k="'+esc(f.k)+'" style="width:100%"'+dis+'><option value="">'+(f.req?'Choose':'-')+'</option>'+o.map(([a,b])=>'<option value="'+esc(a)+'"'+(String(v)===String(a)?' selected':'')+'>'+esc(b)+'</option>').join('')+
     (v&&!o.some(x=>String(x[0])===String(v))?'<option value="'+esc(v)+'" selected>'+esc(v)+'</option>':'')+'</select>'}
@@ -184,7 +187,14 @@
  const clr=f=>(f.clr||[]).forEach(k=>{FM.v[k]='';delete FM.lab[k]});
  CHG.pffs=el=>{if(!FM)return;const f=FM.F.find(x=>x.k===el.dataset.k);FM.v[el.dataset.k]=el.value;FM.e[el.dataset.k]='';if(f)clr(f);render()};
  CHG.pffile=el=>{if(!FM)return;const f=FM.F.find(x=>x.k===el.dataset.k),fl=el.files&&el.files[0];FM.files=FM.files||{};FM.e[el.dataset.k]='';
+  /* several files (multi: the most files, maxMb: the most MB a file), added to the ones chosen before, as the old file picker */
+  if(f&&f.multi){const cur=(FM.files[f.k]||[]).slice(),max=(f.maxMb||5)*1048576;let err='';
+   Array.from(el.files||[]).forEach(x=>{const ext=String(x.name.split('.').pop()).toLowerCase();
+    if(f.ext&&!f.ext.includes(ext))err='Choose a '+f.ext.map(z=>z.toUpperCase()).join(', ')+' file';else if(x.size>max)err=x.name+' is larger than '+(f.maxMb||5)+'MB';
+    else if(cur.length>=f.multi)err='Up to '+f.multi+' files';else cur.push(x)});
+   FM.files[f.k]=cur;FM.e[f.k]=err;render();return}
   if(fl&&f&&f.ext&&!f.ext.includes(String(fl.name.split('.').pop()).toLowerCase())){FM.files[el.dataset.k]=null;FM.e[el.dataset.k]='Choose a '+f.ext.map(x=>x.toUpperCase()).join(', ')+' file'}else FM.files[el.dataset.k]=fl||null;render()};
+ ACT.pffrm=id=>{if(!FM)return;const [k,i]=String(id).split('|');const a=(FM.files||{})[k];if(Array.isArray(a)){a.splice(+i,1);render()}};
  ACT.pfftg=k=>{if(!FM)return;FM.v[k]=!FM.v[k];render()};
  ACT.pffclr=k=>{if(!FM)return;const f=FM.F.find(x=>x.k===k);FM.v[k]='';delete FM.lab[k];if(f)clr(f);render()};
  ACT.pffpk=k=>{const me=FM,f=me&&me.F.find(x=>x.k===k);if(!f)return;const need=f.pick.need&&f.pick.need(me.v);if(need){me.e[k]=need;render();return}
