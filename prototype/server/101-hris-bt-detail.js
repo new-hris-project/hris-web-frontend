@@ -30,7 +30,8 @@
  const types=()=>TY||(TY=btApi('GET','dinas_types').then(j=>j.data||j,e=>{TY=null;throw e}));
  const ops=t=>OPS[t||'']||(OPS[t||'']=btApi('GET','dinas_operators'+(t?'?kode_transport_type='+enc(t):'')).then(j=>j.data||[],e=>{delete OPS[t||''];throw e}));
  const agents=async()=>(await ops('')).filter(x=>btEmpty(x.kode_transport_type));
- const hotels=(c,n)=>{const k=c+'|'+(n||'');return HOT[k]||(HOT[k]=btApi('GET','dinas_hotels?kode_kota='+enc(c||'')+(n?'&nik='+enc(n):'')).then(j=>j.data||[],e=>{delete HOT[k];throw e}))};
+ /* the hotels of a city the traveller may book: an employee by nik, a candidate by kode_candidate (as the create wizard 105) */
+ const hotels=(c,n,cand)=>{const k=c+'|'+(n||'')+'|'+(cand||'');return HOT[k]||(HOT[k]=btApi('GET','dinas_hotels?kode_kota='+enc(c||'')+(cand?'&kode_candidate='+enc(cand):n?'&nik='+enc(n):'')).then(j=>j.data||[],e=>{delete HOT[k];throw e}))};
  const locs=(c,lt)=>{const k=c+'|'+lt;return LOC[k]||(LOC[k]=btApi('GET','dinas_locations?kode_kota='+enc(c||'')+'&kode_location_type='+enc(lt||'')+'&limit=100').then(j=>j.data||[],e=>{delete LOC[k];throw e}))};
  const cities=async q=>((await btApi('GET','kota?limit=30&text='+enc(q||''))).data||[]).map(x=>[x.kode,x.nama+(x.nama_provinsi?' · '+x.nama_provinsi:'')]);
 
@@ -529,7 +530,7 @@
  ACT.btdrmd=id=>{const r=S.v,[a,b,i]=String(id).split('|'),f=find(r,a+'|'+b);if(!f)return;const z=(f.x.rooms||[])[+i];if(!z)return;
   recAsk({t:'Delete Room',msg:esc('Are you sure you want to delete room '+(+i+1)+'?'),ok:'Delete',d:1,go:()=>srvWork('Saving…',async()=>{try{const j=await btApi('DELETE','dinas_hotel_room',{id:z.id});toast(esc(j.message||'Hotel room deleted successfully'))}catch(e){btOops(e)}await ensureGl(r,f.x.id);again(r)})})};
  ACT.btdrme=id=>srvWork('Loading…',async()=>{const r=S.v,[a,b,i]=String(id).split('|'),f=find(r,a+'|'+b);if(!f)return;const {t,l,x}=f,z=(x.rooms||[])[+i];if(!z)return;
-  let rt=[];try{const hs=t.nik?await hotels(l.destination_city,t.nik):[],ho=hs.find(q=>q.kode===x.kode_hotel);rt=ho&&(ho.room_types||[]).length?ho.room_types:(await types()).room_types||[]}catch(e){btOops(e);return}
+  let rt=[];try{const hs=btIsCand(t)||t.nik?await hotels(l.destination_city,t.nik,btIsCand(t)?t.kode_candidate:''):[],ho=hs.find(q=>q.kode===x.kode_hotel);rt=ho&&(ho.room_types||[]).length?ho.room_types:(await types()).room_types||[]}catch(e){btOops(e);return}
   const bf=z.breakfast_included!=null?z.breakfast_included:x.breakfast_requested,d={kode_room_type:z.kode_room_type||'',smoking_room:String(+btYes(z.smoking_room)),breakfast_included:bf==null?'':String(+btYes(bf))};
   form({t:'Edit Room '+(+i+1),sub:'Hotel: '+(x.nama_hotel||x.hotel_lainnya||'-'),w:560,ok:'Save Changes',d,
    F:[{k:'kode_room_type',l:'Room Type',t:'sel',opts:()=>rt.map(q=>[q.kode,q.nama])},{k:'smoking_room',l:'Smoking',t:'sel',opts:()=>[['0','Non-smoking'],['1','Smoking']]},{k:'breakfast_included',l:'Breakfast',t:'sel',opts:()=>[['1','Yes'],['0','No']]}],
@@ -591,7 +592,7 @@
 
  /* ---------- 4.4 / 4.5 transport and hotel rows ---------- */
  const rowForm=(r,t,l,x,h)=>srvWork('Loading…',async()=>{const om=r===BTOM,ret=om?'':'dinas_request/';let ty,hs=[],al=[];
-  try{ty=await types();al=await agents();if(h)hs=btIsCand(t)||!t.nik?[]:await hotels(l.destination_city,t.nik)}catch(e){btOops(e);return}
+  try{ty=await types();al=await agents();if(h)hs=btIsCand(t)?await hotels(l.destination_city,'',t.kode_candidate):t.nik?await hotels(l.destination_city,t.nik):[]}catch(e){btOops(e);return}
   const TT=ty.transport_types||[],pax=(t.passengers||[]).filter(p=>btEmpty(p.canceled_at)),cur=x?(x.passengers||[]).filter(p=>!p.passenger_removed).map(p=>String(p.id_passenger)):pax.map(p=>String(p.id));
   const locked=x?(x.passengers||[]).filter(issued).map(p=>String(p.id_passenger)):[];
   /* the locations of the two cities, for every location type (the form is synchronous) */

@@ -304,6 +304,7 @@ Skema DB: **tidak berubah**.
 - HRIS mengecek `nik_recruiter` sebelum meneruskan `PUT talent-requests/{kode}/recruiter`: kalau bukan recruiter, respons 422 dengan `code` `NOT_RECRUITER`, dan portal tidak dipanggil.
 - Portal `OfferingRoles::isCnb/isVpHr/isRecruiter`: untuk panggilan HRIS (`via_hris`) membaca `hris_keys`, dan `isRecruiter` mempercayai pengecekan HRIS. Pemanggil lain (token lama) tetap memakai slot sebagai cadangan.
 - Keputusan R-11 (recruiter = slot 17) **diganti** oleh R-15.
+- **Update 10-12-2026 (sore):** bagian recruiter dari R-15 **dibatalkan** pengguna: daftar recruiter Assign PTK kembali dari struktur organisasi (slot 17, seperti R-11/app lama). C&B dan VP HR tetap dari User Group. Detail: `QA-SCREENING-SO-DAN-MODUL-10-12-2026.md`.
 - Belum: penanda tangan surat MCU (Recruitment Manager = tombol Approve Recruitment Process; pilih bila lebih dari 1) dan penanda tangan surat kontrak (VP HR). Keduanya menunggu keputusan penyimpanan penanda tangan.
 
 #### Perubahan field & kontrak data (untuk developer / AI)
