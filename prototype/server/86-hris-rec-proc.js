@@ -3,6 +3,9 @@
    candidates on the right, PTK Detail panel, Manual Input. The step page of a candidate is in 87 (window.recOpenCandidate).
    Spec: hris remake/recruitment-parity/specs/spec-process-A-core.md §2 and §8. */
 const RPROC={R:'/recruitment_process'};
+/* Payroll (C&B team) opens Recruitment Process with the C&B Proposal right only, like the old app's _sharedFeatureByRoute
+   (recruitment_process ← recruitment_cnb_proposal): the list then shows only the candidates at Offering/Onboarding (cnbOnly). */
+{const _cm86=canMenu;canMenu=function(r){if(r==='/recruitment_process'&&SRV.me){const M=SRV.me.menus;if(M&&M['/recruitment_cnb_proposal'])return true}return _cm86.apply(this,arguments)}}
 {const R=RPROC.R,enc=encodeURIComponent;RECTODO.delete(R);
  {const st=document.createElement('style');st.textContent=
   '.rp-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:14px}.rp-kpi button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card,#fff)}'+

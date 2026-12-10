@@ -2,14 +2,16 @@
    Old app: lib/modules/ess/master/<feature> and lib/modules/ess/configuration/dinas_{special_access,golden_ticket}. The data stay in the
    ESS databases: HRIS calls the old API through /hris-api/business-trip/ (BusinessTripController) for the signed-in user. Rights: the
    menu and its Add / Edit / Delete buttons in User Group. Fields, limits and messages are those of the old dialogs. */
-async function btApi(method,path,body){let r,j=null;
- try{r=await fetch('/hris-api/business-trip/'+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',
+/* px: business-trip (BusinessTripController) or medical-ess (MedicalEssController, the Medical module 10-12-2026) */
+async function legacyApi(px,method,path,body){let r,j=null;
+ try{r=await fetch('/hris-api/'+px+'/'+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',
    headers:Object.assign({Accept:'application/json'},method==='GET'?{}:{'Content-Type':'application/json','X-CSRF-Token':(SRV.me||{}).csrf_token||''}),body:method==='GET'?undefined:JSON.stringify(body||{})});
   j=await r.json()}
  catch(x){throw new Error('HRIS cannot be reached. Check the HRIS server, then try again.')}
  if(r.status===401&&j&&j.code){SRV.ready=false;location.replace('/');throw new Error('Your session ended.')}
  if(r.ok&&j&&j.success!==false)return j;
  const E=(j&&j.errors)||{},f=Object.keys(E)[0],er=new Error((f&&[].concat(E[f])[0])||(j&&j.message)||'Something went wrong. Try again.');er.status=r.status;er.data=j;throw er}
+const btApi=(m,p,b)=>legacyApi('business-trip',m,p,b),medApi=(m,p,b)=>legacyApi('medical-ess',m,p,b);
 /* the employees a Business Trip screen may pick: [[nik,'Name (NIK)']] */
 const btEmployees=async q=>{const r=await fetch('/hris-api/business-trip-employees?search='+encodeURIComponent(q||''),{credentials:'same-origin',headers:{Accept:'application/json'}});
  const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.success)throw new Error((j&&j.message)||'The employees cannot be read.');return (j.data||[]).map(x=>[String(x.nik),(x.nama||'')+' ('+x.nik+')'])};
@@ -21,6 +23,7 @@ const btChip=(t,c)=>'<span class="chip '+(c||'')+'"><i></i>'+esc(t)+'</span>';
 const BTREF={
  kota:{api:'kota',t:'Kota',lab:x=>x.nama+(x.nama_provinsi?' · '+x.nama_provinsi:'')},
  medical:{api:'ess_medical_type',t:'Medical Type',lab:x=>x.medical_type||x.nama||x.kode},
+ mtype:{api:'ess_medical_type',px:'med',t:'Medical Type',lab:x=>x.medical_type||x.kode},
  loctype:{api:'ess_transport_location_type',t:'Location Type',lab:x=>x.nama},
  trtype:{api:'ess_transport_type',t:'Transport Type',lab:x=>x.nama},
  stars:{api:'ess_hotel_stars',t:'Hotel Stars',lab:x=>x.nama+' · '+'★'.repeat(+x.bintang||0)},
@@ -49,14 +52,29 @@ const BTM={
  '/ess_transport_location':{l:'Transport Location',sub:'Manage transport location data',f:[KODE(10),NAMA,['short_code','Short Code',{max:20}],
   ['kode_location_type','Location Type',{t:'ref',ref:'loctype',req:1,show:'nama_location_type',msg:'Please select Location Type'}],['kode_kota','Kota',{t:'ref',ref:'kota',req:1,show:'nama_kota',msg:'Please select Kota'}]],
   col:[['Provinsi',x=>esc(x.nama_provinsi||'')||'<span class="mut">—</span>']]},
+ /* Medical masters (lib/modules/ess/master/{medical_type,medical_plafon,kelas_kamar}; the Medical module, 10-12-2026): medical-ess API */
+ '/ess_medical_type':{l:'Medical Type',sub:'Manage medical type data',px:'med',noStatus:1,nm:x=>x.medical_type,f:[KODE(20),['medical_type','Medical Type',{req:1,max:100}],['kode_format','Kode Format',{req:1,max:10}],
+  ['gender','Gender',{t:'sel',req:1,msg:'Please select Gender',opts:[['L','Laki-laki'],['P','Perempuan'],['P/L','Laki-laki & Perempuan']]}],
+  ['plafon_lifetime','Plafon Lifetime',{t:'num',req:1,min:0,msg:'Plafon Lifetime must be a number'}],['is_child','Is Child',{t:'num',req:1,min:0,msg:'Is Child must be a number',def:3}],
+  ['is_married','Is Married',{t:'bool'}],['is_propotional','Is Proporsional',{t:'bool'}],['is_spouse','Is Spouse',{t:'bool'}],['is_trn_plafon','Is Trn Plafon',{t:'bool'}],
+  ['limit_by_lifetime','Limit By Lifetime',{t:'bool'}],['is_waiting','Is Waiting',{t:'bool'}],['is_many','Is Many',{t:'bool'}]]},
+ '/ess_medical_plafon':{l:'Medical Plafon',sub:'Manage medical plafon data',px:'med',noStatus:1,key:'id',nm:x=>(x.nama_medical_type||x.kode_medical)+' · level '+x.level,
+  note:'No longer used: medical balances and the inpatient room limit per day now come from Medical Template. Changes here do not affect balances or claims.',
+  f:[['kode_medical','Medical Type',{t:'ref',ref:'mtype',req:1,show:'nama_medical_type',msg:'Please select Medical Type'}],['level','Level',{req:1,max:10}],
+  ['plafon','Plafon',{t:'num',req:1,min:0,msg:'Plafon must be a number',fmt:x=>esc(rpN(+x.plafon||0))}],
+  ['plafon_proporsional','Plafon Proporsional',{t:'num',req:1,min:0,msg:'Plafon Proporsional must be a number',fmt:x=>esc(rpN(+x.plafon_proporsional||0))}],
+  ['start_date','Start Date',{t:'date',req:1,msg:'Please select Start Date'}],['end_date','End Date',{t:'date'}]]},
+ '/ess_kelas_kamar':{l:'Kelas Kamar',sub:'Manage kelas kamar data',px:'med',noStatus:1,f:[KODE(20),['nama','Nama',{req:1,max:100}],['rank','Rank',{t:'num',req:1,min:0,msg:'Rank must be a number'}]]},
  '/ess_transport_operator':{l:'Transport Operator',sub:'Manage transport operator data',f:[KODE(10),NAMA,['kode_transport_type','Transport Type',{t:'ref',ref:'trtype',show:'nama_transport_type'}]]}};
 {const R=Object.keys(BTM);
  R.forEach(r=>{LIVE.add(r);if(IDX_R[r])IDX_R[r].hid=0});
- const api=r=>r.slice(1);
+ const api=r=>r.slice(1),A=r=>BTM[r].px==='med'?medApi:btApi,AR=R=>R.px==='med'?medApi:btApi;
  const load=r=>{xp(r).st='';render()};
- const fetchList=async(r,P)=>{const q=['page='+P.pg,'limit='+P.per];if(P.q)q.push('text='+encodeURIComponent(P.q));P.res=await btApi('GET',api(r)+'?'+q.join('&'))};
+ const fetchList=async(r,P)=>{const q=['page='+P.pg,'limit='+P.per];if(P.q)q.push('text='+encodeURIComponent(P.q));P.res=await A(r)('GET',api(r)+'?'+q.join('&'))};
  const cell=(d,x)=>{const [k,,o]=d,v=x[k];if(o.fmt)return o.fmt(x);
   if(o.t==='bool')return yn(k)(x);
+  if(o.t==='sel'){const f=o.opts.find(z=>z[0]===String(v??''));return f?esc(f[1]):v==null||v===''?'<span class="mut">—</span>':esc(String(v))}
+  if(o.t==='date')return v?esc(String(v).slice(0,10).split('-').reverse().join('-')):'<span class="mut">—</span>';
   if(o.show)return v?esc(x[o.show]||'')+' <span class="mut small">'+esc(v)+'</span>':'<span class="mut">—</span>';
   if(o.show2)return v?esc(v)+(x[o.show2]?' <span class="mut small">'+esc(x[o.show2])+'</span>':''):'<span class="mut">—</span>';
   return v==null||v===''?'<span class="mut">—</span>':esc(String(v))};
@@ -73,7 +91,7 @@ const BTM={
    '<td style="white-space:nowrap">'+(canEd?B('Edit','btedit',{sm:1,id:r+'|'+i}):'')+(canDel?' '+B('Delete','btdel',{sm:1,d:1,id:r+'|'+i}):'')+'</td></tr>';
   const pager='<div class="row" style="justify-content:space-between;gap:8px;margin-top:8px;align-items:center"><label class="mut small">Rows per page <select data-chg="btper" data-r="'+esc(r)+'">'+[10,25,50,100].map(n=>'<option'+(P.per===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
    '<span class="row" style="gap:8px;align-items:center">'+(pg>1?B('Previous','btpg',{sm:1,id:r+'|'+(pg-1)}):'')+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+(pg<pages?B('Next','btpg',{sm:1,id:r+'|'+(pg+1)}):'')+'</span></div>';
-  return ph(D.l,D.sub)+bar+'<section class="card" style="overflow:hidden">'+xTable(H,rows.map(tr),P.q?'No '+D.l.toLowerCase()+' matches the search.':'No '+D.l.toLowerCase()+' yet.')+'</section>'+pager};
+  return ph(D.l,D.sub)+(D.note?'<div class="card" role="note" style="padding:10px 14px;margin-bottom:10px;background:#FFFBEB;border-color:#FDE68A;color:#92400E;font-size:13px">'+esc(D.note)+'</div>':'')+bar+'<section class="card" style="overflow:hidden">'+xTable(H,rows.map(tr),P.q?'No '+D.l.toLowerCase()+' matches the search.':'No '+D.l.toLowerCase()+' yet.')+'</section>'+pager};
  const _page98=page;page=function(){const r=S.v;return BTM[r]&&SRV.ready&&S.auth&&canMenu(r)?view(r):_page98.apply(this,arguments)};
  RECINP.btq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;load(r)},400)};
  CHG.btper=el=>{const r=el.dataset.r,P=xp(r);P.per=+el.value;P.pg=1;load(r)};
@@ -83,6 +101,8 @@ const BTM={
 
  /* the form (DialogFormEss<Feature>): Kode once, on Add; a lookup opens the picker of the old app */
  const fld=(d,M)=>{const [k,l,o]=d,v=M.v[k],id='btf_'+k,lock=o.code&&M.x,lab='<span>'+esc(l)+(o.req&&!lock?' <span class="req" aria-hidden="true">*</span>':'')+'</span>';
+  if(o.t==='sel')return '<label class="lbl" for="'+id+'">'+lab+'<select id="'+id+'" data-chg="btfs" data-k="'+k+'"><option value="">Select '+esc(l)+'</option>'+o.opts.map(([c,n])=>'<option value="'+esc(c)+'"'+(String(v??'')===c?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
+  if(o.t==='date')return '<label class="lbl" for="'+id+'">'+lab+'<input id="'+id+'" type="date" data-chg="btfs" data-k="'+k+'" value="'+esc(String(v||'').slice(0,10))+'"></label>';
   if(o.t==='bool')return '<label class="lbl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-chg="btfb" data-k="'+k+'"'+(btYes(v)?' checked':'')+'> '+esc(l)+'</label>';
   if(o.t==='multi'){const L=M.opt[k];return '<div class="lbl" style="grid-column:1/-1"><span>'+esc(l)+'</span>'+(!L?'<span class="mut small">Loading…</span>':!L.length?'<span class="mut small">No active '+esc(l.toLowerCase())+'.</span>':
    '<div class="row" style="gap:6px 14px;flex-wrap:wrap">'+L.map(([c,n])=>'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-chg="btfm" data-k="'+k+'" value="'+esc(c)+'"'+((M.v[k]||[]).includes(c)?' checked':'')+'> '+esc(n)+'</label>').join('')+'</div>')+
@@ -99,20 +119,21 @@ const BTM={
   const opt={};
   D.f.forEach(([k,,o])=>{v[k]=x?x[k]:(o.t==='bool'?0:o.t==='multi'?[]:o.def??'');if(o.t==='ref'&&x)n[k]=x[o.show]||'';
    if(o.t==='multi'){v[k]=(v[k]||[]).map(z=>String(typeof z==='object'?z.kode:z));
-    btApi('GET',BTREF[o.ref].api+'?page=1&limit=100').then(j=>{opt[k]=(j.data||[]).filter(z=>btYes(z.active)||v[k].includes(String(z.kode))).map(z=>[String(z.kode),BTREF[o.ref].lab(z)])},()=>{opt[k]=[]}).then(()=>{if(S.modal&&S.modal.opt===opt)render()})}});
+    AR(BTREF[o.ref])('GET',BTREF[o.ref].api+'?page=1&limit=100').then(j=>{opt[k]=(j.data||[]).filter(z=>btYes(z.active)||v[k].includes(String(z.kode))).map(z=>[String(z.kode),BTREF[o.ref].lab(z)])},()=>{opt[k]=[]}).then(()=>{if(S.modal&&S.modal.opt===opt)render()})}});
   if(!D.noStatus)v.active=x?(btYes(x.active)?1:0):1;openModal({k:'btm',r,x,v,n,opt,err:''})};
  CHG.btfm=el=>{const M=S.modal;if(!M||M.k!=='btm')return;const k=el.dataset.k,s=new Set(M.v[k]||[]);el.checked?s.add(el.value):s.delete(el.value);M.v[k]=[...s]};
  ACT.btadd=r=>open(r,null);
  ACT.btedit=id=>{const [r,x]=rowOf(id);if(x)open(r,x)};
  RECINP.btfv=el=>{const M=S.modal;if(M&&M.k==='btm')M.v[el.dataset.k]=el.value};
  CHG.btfb=el=>{const M=S.modal;if(M&&M.k==='btm')M.v[el.dataset.k]=el.checked?1:0};
+ CHG.btfs=el=>{const M=S.modal;if(M&&M.k==='btm')M.v[el.dataset.k]=el.value};
  ACT.btfclr=k=>{const M=S.modal;M.v[k]='';M.n[k]='';render()};
  ACT.btfref=k=>{const M=S.modal,d=BTM[M.r].f.find(z=>z[0]===k),R=BTREF[d[2].ref];
-  recPick({t:'Select '+d[1],search:async q=>((await btApi('GET',R.api+'?page=1&limit=50'+(q?'&text='+encodeURIComponent(q):''))).data||[])
+  recPick({t:'Select '+d[1],search:async q=>((await AR(R)('GET',R.api+'?page=1&limit=50'+(q?'&text='+encodeURIComponent(q):''))).data||[])
     .filter(x=>x.active===undefined||btYes(x.active)||String(x.kode)===String(M.v[k])).map(x=>[String(x.kode),R.lab(x)+' ('+x.kode+')']),
    done:(v,l)=>{M.v[k]=v;M.n[k]=l.replace(/\s*\([^)]*\)$/,'');render()}})};
  const check=(D,M)=>{for(const [k,l,o] of D.f){let v=M.v[k];if(o.t==='bool'||o.t==='multi')continue;v=v==null?'':String(v).trim();
-   if(o.t==='ref'){if(o.req&&!v)return o.msg;continue}
+   if(o.t==='ref'||o.t==='sel'||o.t==='date'){if(o.req&&!v)return o.msg;continue}
    if(o.t==='num'){if(v===''){if(o.req)return l+' is required';if(o.min==null)continue}
     const n=+v;if(!/^\d+$/.test(v)||(o.min!=null&&n<o.min)||(o.maxv!=null&&n>o.maxv))return o.msg;continue}
    if(v===''){if(o.req)return l+' is required';continue}
@@ -123,13 +144,13 @@ const BTM={
   // the values typed last (a field may still hold focus)
   document.querySelectorAll('[data-recinp="btfv"]').forEach(el=>{M.v[el.dataset.k]=el.value});
   const err=check(D,M);if(err){M.err=err;render();return}
-  const body={};D.f.forEach(([k,,o])=>{let v=M.v[k];if(o.t==='bool')v=btYes(v)?1:0;else if(o.t==='multi')v=v||[];else if(o.t==='num')v=String(v??'').trim()===''?null:+v;else v=String(v??'').trim()||null;body[k]=v});
-  if(edit)body.kode=M.x.kode;if(!D.noStatus)body.active=btYes(M.v.active)?1:0;
-  srvWork('Saving…',async()=>{try{const j=await btApi(edit?'PUT':'POST',api(M.r),body);S.modal=null;toast(j.message||'Data saved successfully');load(M.r)}catch(e){M.err=e.message;render()}})};
+  const body={};D.f.forEach(([k,,o])=>{let v=M.v[k];if(o.t==='bool')v=btYes(v)?1:0;else if(o.t==='multi')v=v||[];else if(o.t==='num')v=String(v??'').trim()===''?null:+v;else if(o.t==='date')v=String(v||'').slice(0,10)||null;else v=String(v??'').trim()||null;body[k]=v});
+  if(edit){const key=D.key||'kode';body[key]=M.x[key]}if(!D.noStatus)body.active=btYes(M.v.active)?1:0;
+  srvWork('Saving…',async()=>{try{const j=await A(M.r)(edit?'PUT':'POST',api(M.r),body);S.modal=null;toast(j.message||'Data saved successfully');load(M.r)}catch(e){M.err=e.message;render()}})};
  ACT.btdel=id=>{const [r,x]=rowOf(id);if(!x)return;const D=BTM[r];
-  openModal({k:'confirm',t:'Delete '+esc(D.l),b:'Are you sure you want to delete "'+esc(x.nama||x.kode)+'" ('+esc(x.kode)+')?<br><br>Data that already use it keep their saved values. To hide it from new requests only, set it to Inactive instead.',ok:'Delete',act:'btdelok',id:r+'|'+x.kode,d:1,i:'trash'})};
+  openModal({k:'confirm',t:'Delete '+esc(D.l),b:'Are you sure you want to delete "'+esc(D.nm?D.nm(x):x.nama||x.kode)+'"'+(x.kode?' ('+esc(x.kode)+')':'')+'?<br><br>Data that already use it keep their saved values. To hide it from new requests only, set it to Inactive instead.',ok:'Delete',act:'btdelok',id:r+'|'+x[D.key||'kode'],d:1,i:'trash'})};
  ACT.btdelok=id=>{const i=id.indexOf('|'),r=id.slice(0,i),kode=id.slice(i+1);S.modal=null;
-  srvWork('Deleting…',async()=>{try{const j=await btApi('DELETE',api(r),{kode});toast(j.message||'Deleted');load(r)}catch(e){toast(e.message,'err');render()}})};
+  srvWork('Deleting…',async()=>{try{const key=BTM[r].key||'kode',j=await A(r)('DELETE',api(r),{[key]:BTM[r].key?+kode||kode:kode});toast(j.message||'Deleted');load(r)}catch(e){toast(e.message,'err');render()}})};
  const _go98=go;go=function(r){if(BTM[r]){const P=xp(r);P.st='';P.pg=1}return _go98.apply(this,arguments)}}
 
 /* ---------- Configuration: Dinas Special Access and Golden Ticket (configuration/dinas_{special_access,golden_ticket}) ----------

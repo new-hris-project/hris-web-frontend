@@ -284,3 +284,78 @@ Belum dites untuk trip kandidat: pembuat trip yang bukan OM (hanya ada satu akun
 8. **Add Family / tambah penumpang ditolak setelah ada tiket issued** dengan pesan yang sama (aturan yang sama dengan #7). Tidak diubah.
 9. Tab Realization menulis kandidat sebagai "(guest)", karena API `dinas_realization` hanya mengirim `passenger_type`. Perlu tambahan field di API bila ingin "(candidate)"; belum diubah.
 10. Menu "Edit Transport/Hotel" tetap tampil untuk baris yang sudah issued (sama dengan app lama, `access.edit`); server yang menentukan boleh tidaknya.
+
+---
+
+## Lanjutan 10-12-2026: E2E detail mobile ESS → HRIS (trip **DNS/2026/12/00004**)
+
+Pemohon adalah TEGUH (9959542361), karyawan shipping SS09, di **mobile ESS** (simulator iPhone 17). Atasannya EKO (9969863458). OM adalah **om.uji** (FAJAR GUNAWAN DUMMY 9903103121) di **HRIS**. Skema DB tidak berubah.
+
+### Matriks
+
+| # | Langkah | Hasil |
+|---|---|---|
+| B1 | Mobile: New trip · Myself, form kosong → Next | Validasi "Enter the purpose" muncul ✅ |
+| B2–B4 | Mobile: Regional Sumatera Utara, round trip Padang Sidempuan ⇄ Medan 15–18 Des, Garuda AEG→KNO 08:00, hotel Swiss-Belinn 1 kamar 3 malam → Confirm & submit | DNS/2026/12/00004 Pending Superior; approver otomatis EKO ✅ |
+| B5 | EKO approve | Approved ✅ |
+| B6 | HRIS A&T sebagai om.uji tanpa posisi OM | Read-only "View only… need an active Office Management position" (aturan app lama) ✅ |
+| B7 | Slot OM dummy untuk FAJAR (D7) | To-do Book flight + Create rooms ✅ |
+| B8–B9 | Book flight: tanpa file → ditolak; GA-180 + file | Menunggu pemohon ✅ |
+| B10 | Create rooms → Edit room → Book hotel | GL 4/J05-OM/XII/2026 ✅ |
+| B11–B12 | Mobile: Bookings to check → Open booking file → Confirm all | Berhasil setelah BT-1 ✅ |
+| B13–B14 | HRIS: Issue ticket (2.150.000) dan Issue booking hotel (1.650.000) | Issued ✅ |
+| B15 | Mobile: tab Transport/Hotel | Issued, no. tiket/booking, GL, harga; e-ticket terbuka ✅ |
+| B16 | HRIS Realization tiket (COA otomatis) dan hotel (harga final 1,7 jt + laundry 85 rb) | Realisation saved ✅ |
+| B17–B18 | Purchase Report + Dashboard | Baris TEGUH tampil; spend bulan ini terisi ✅ |
+| B19 | Mobile: Reschedule tiket 08:00 → 09:00 + alasan | `waiting_superior` ✅ |
+| B20 | EKO approve reschedule (`PATCH dinas_request/reschedule/decision`) | `waiting_om` ✅ |
+| B21 | HRIS: KPI Reschedule = 1 → Process (Available, fee Rp 300.000) | "Reschedule processed" ✅ (setelah BT-3) |
+| B22 | HRIS: Book new schedule GA-182 + file | Dialog menampilkan jadwal lama → baru (BT-4); "Reschedule offer booked" ✅ |
+| B23 | Mobile: "Booking awaiting your approval" (09:00, fee 300rb) → Confirm | Booking confirmed ✅ |
+| B24 | HRIS: Issue replacement (126-7788990012, Rp 1.450.000) | Mobile: kartu "Rescheduled", GA-182 09:00, tiket + file, fee Rp 300.000 ✅ |
+
+### Perbaikan (Sebelum → Sesudah)
+
+| # | Lokasi | Sebelum | Sesudah |
+|---|---|---|---|
+| BT-1 | Konfigurasi api-employee-self-service | Mobile menampilkan "This file is no longer on the server" untuk file booking/tiket dari HRIS. Penyebabnya, `HRIS_STORAGE_PATH` menunjuk ke `hris-backend/storage/app` (dari `tools/ess-local-env.php`), padahal HRIS menyimpan file di `hris-backend/storage`. | Skrip dan `.env` lokal menunjuk ke `hris-backend/storage` (nilai dikutip karena path berspasi). **Production: `HRIS_STORAGE_PATH` api-ess harus menunjuk ke storage hris-backend (atau storage bersama).** |
+| BT-2 | FE `101` dialog Issue hotel | "Upload the ticket file", "Ticket file", "Ticket price" | "booking file" / "Booking price"; tiket tetap "Ticket" |
+| BT-3 | FE `100` list Request/A&T | Kartu KPI dan daftar tidak dimuat ulang saat menu dibuka lagi; reschedule yang baru disetujui atasan tetap "0 Reschedule" sampai tombol Refresh diklik. | Daftar dan KPI dimuat ulang diam-diam setiap layar dibuka lagi (`hashchange`). Tab Realization tidak ikut dimuat ulang. |
+| BT-4 | FE `101` dialog "Book the new schedule" | Kotak "Requested by the traveller" menampilkan jadwal **lama**. | Kotak menampilkan lama → baru (`after_issue_request.new_dates`), Return, dan alasan reschedule. |
+
+### Perubahan field & kontrak data (tambahan 10-12)
+- `PATCH dinas_request/reschedule/decision` wajib membawa `id_round` (putaran booking saat ini). Tanpa `id_round` hasilnya `booking_round_stale`. HRIS `100` (`rsaDecide`) sudah mengirim `{id, id_round, approve, reason}`.
+- FE `101` membaca `after_issue_request.new_dates` (`departure_at`/`return_at` atau `check_in`/`check_out`) dan `reason`. Bila ada, `requested_values` dipakai sebagai cadangan.
+- Tidak ada perubahan backend HRIS untuk bagian ini.
+
+### Data lokal
+- D7 `recruitment-parity/tools/om-dummy.php 9903103121`: slot OM Officer (uji) 578 / trn_posisi 36489 untuk FAJAR. Undo: `--undo`. Skrip diperbaiki: slot milik NIK itu sendiri diambil lebih dulu, sehingga undo tidak menyentuh slot uatadmin 577.
+
+### Observasi
+- Realization menampilkan satu baris tiket untuk round trip, sedangkan mobile menampilkan dua kartu (pergi dan pulang) dengan nomor tiket yang sama. Ini sama dengan data app lama.
+- Dropdown "All companies" di Dashboard melebar keluar kartu pada panel sempit (kosmetik).
+- Mobile: layar detail trip yang sedang terbuka tidak memuat ulang setelah OM bertindak; detail baru terlihat setelah keluar lalu masuk lagi. Repo mobile tidak diubah.
+- Belum diuji: Add Guest, Cancel Route, Finish/Close setelah tanggal mulai.
+
+## Lanjutan 10-12-2026 (siang): keputusan pengguna
+
+| # | Perubahan | Repo |
+|---|---|---|
+| BT-5 | Trip kandidat dikonfirmasi pembuat trip, disamakan ke **api-employee-self-service** (file "Keep in sync") | hris-ess-recruitment |
+| BT-6 | Login mobile dengan `notification_id` tidak lagi menghasilkan token tidak valid | api-users-new |
+| BT-7 | Mobile ESS naik versi **1.0.2+11** | mobile-employee-self-service-ai |
+
+### Perbaikan (Sebelum → Sesudah)
+- **BT-5** Sebelum: hris-backend sudah memakai aturan baru (09-12), tetapi api-ess masih aturan lama (OM mengonfirmasi trip kandidat saat booking). Sesudah: `DinasBookingRoundService` (`confirm_for_candidate` dihapus, `may_confirm` = pembuat trip), `DinasBookingService`, `DinasRescheduleService`, `DinasTripFormatter` sama dengan hris-backend `b0d85b4`. Unit test `DinasCandidateConfirmationTest` disalin; `DinasConfirmersTest` disesuaikan (kandidat dikonfirmasi pembuat trip).
+- **BT-6** Sebelum: `LoginController` api-users-new memakai `Crypt::encryptString(notification_id)` sebagai token bila app mobile mengirim `notification_id`. Hasil enkripsi > 100 karakter, sedangkan kolom `hr_master_2026.personal_access_token.token` varchar(100), sehingga token terpotong dan semua request berikutnya "Token Invalid". Sesudah: token selalu `Str::random(60)`. ID perangkat tetap tersimpan di `personal_access_token_details` lewat api-ess (tidak ada yang membaca token terenkripsi itu). **Skema tidak diubah**; diperbaiki di kode.
+- **BT-7** `pubspec.yaml` 1.0.2+11, `environment.dart` `appVersion` 1.0.2. `flutter analyze` bersih.
+
+### Perubahan field & kontrak data (untuk developer / AI)
+- api-users-new `POST api/login`: isi token tidak lagi turunan `notification_id`; respons dan bentuk `remember_token` (`id|Crypt(token)`) sama.
+- api-ess: sama dengan hris-backend `b0d85b4` (lihat #11–13). `confirm(..., $candidate)` tidak lagi punya parameter `$candidate`.
+
+### Test
+- Login TEGUH lewat api-users-new dengan `notification_id` 162 karakter → OK, lalu `GET dinas_request` api-ess dengan token itu → OK.
+- api-ess `tests/Unit`: 120 OK, 2 gagal `DinasConfigurationSqlTest` (sudah gagal sebelum perubahan).
+
+Skema DB: **tidak berubah**.

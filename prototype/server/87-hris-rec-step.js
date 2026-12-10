@@ -27,7 +27,9 @@
  /* ---------- the candidate open on the page ---------- */
  let C=null;X.ctx=()=>C;
  window.recOpenCandidate=(kode,step)=>{const P=xp(R);P.cand={kode,step:step||'screening'};C=null;S.modal=null;if(S.v!==R)go(R);else render()};
- const redraw=()=>{if(S.v===R&&!S.modal)render()};
+ /* read-only views (no input to lose) redraw with the new data: after Confirm in the C&B Form view its status and buttons were stale */
+ X.liveModals=new Set(['rocf']);
+ const redraw=()=>{if(S.v===R&&(!S.modal||X.liveModals.has(S.modal.k)))render()};
  const load=async me=>{const k=enc(me.kode);
   const [c,h,p]=await Promise.all([rpApi('GET','candidates/'+k).then(j=>j.data),rpApi('GET','candidates/'+k+'/history').then(j=>j.data||[],()=>[]),rpApi('GET','candidates/'+k+'/process').then(j=>j.data)]);
   if(C!==me)return;me.proc=p;me.c=c;me.hist=h;

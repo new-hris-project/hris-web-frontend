@@ -98,7 +98,7 @@
   const canAct=X.inProc()&&can('pass_step')&&(!o||isDraft(o));if(!ed&&!canAct)return '';
   const miss=costMissing(ctx);
   const [txt,col]=!open?['Open the onboarding first, then submit the cost to payroll.','var(--mut)']:sub?['Submitted'+(o.cost_submitted_at?' on '+dT(o.cost_submitted_at):'')+': payroll can pass. Reopen to change the cost.','var(--mut)']:
-   miss.length?['Fill the required items first (0 when nothing was spent): '+miss.join(', ')+'.','#B45309']:['Fill every cost (0 when nothing was spent), then Submit Cost so payroll can continue.','var(--mut)'];
+   miss.length?['Fill the required items first (0 when nothing was spent): '+miss.join(', ')+'.','#B45309']:['Fill the costs marked * (0 when nothing was spent; the others when there was one), then Submit Cost so payroll can continue.','var(--mut)'];
   return '<div class="ob-cf" style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span class="small" style="flex:1;min-width:200px;color:'+col+'">'+esc(txt)+'</span>'+
    (ed?B('Undo','rscundo',{sm:1,dis:!chg})+B('Save','rscsave',{sm:1,dis:!chg}):'')+
    (canAct&&open?(sub?B('Reopen Cost','obcreopen',{sm:1,i:'undo'}):B('Submit Cost','obcsubmit',{sm:1,p:1,i:'out',dis:!!miss.length})):'')+'</div>'};

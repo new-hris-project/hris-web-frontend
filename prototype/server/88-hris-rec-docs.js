@@ -88,7 +88,7 @@
  const schedule=(m,mode)=>{const ctx=X.ctx(),d=m&&mode==='edit'?{dt:m.tanggal,kode_lab:m.kode_lab,alamat:m.alamat}:{};
   recForm({t:mode==='edit'?'Edit MCU':mode==='second'?'Second Opinion MCU':'Schedule MCU',sub:full(ctx.c),w:640,d,lab:m&&mode==='edit'&&m.lab?{kode_lab:m.lab.nama+' · '+(m.lab.alamat||'-')}:{},
    F:[{k:'dt',l:'Date & Time',t:'dtl',req:1},{k:'kode_lab',l:'Lab',t:'pick',req:1,list:'lab',pick:{search:lab}},{k:'alamat',l:'Place Note (optional)',t:'text',max:255,w:1}],
-   prep:v=>{if(!v.dt)v.dt=new Date().toISOString().slice(0,10)+'T09:00'},
+   prep:v=>{if(!v.dt)v.dt=recToday()+'T09:00'},
    body:(v,b)=>({tanggal:String(b.dt).replace('T',' ').slice(0,16)+':00',kode_lab:b.kode_lab,alamat:b.alamat||null}),
    go:b=>mode==='edit'?rpApi('PATCH','mcus/'+m.id,b):mode==='second'?rpApi('POST','mcus/'+m.id+'/second-opinion',b):rpApi('POST','candidates/'+enc(ctx.kode)+'/mcus',b),after:()=>X.reload()})};
  ACT.rmnew=()=>schedule(null,'new');ACT.rmedit=id=>schedule(mcu(id),'edit');ACT.rmsec=id=>schedule(mcu(id),'second');
@@ -104,7 +104,7 @@
    extra:v=>'<div class="rp-box" style="background:'+(v.hasil==='unfit'?'#FEF2F2;color:#B91C1C':'#EFF6FF;color:#1D4ED8')+'">'+(v.hasil==='unfit'?'Unfit fails the candidate. A second opinion can be scheduled afterwards.':corr?'Correcting Unfit to Fit brings a failed candidate back in process.':'A pass may complete the candidate when every step has passed.')+'</div>',
    go:async b=>{const body={hasil:b.hasil};if(b.catatan)body.catatan=b.catatan;if(b.report)body._files={report:await recFile64(b.report)};return rpApi(corr?'PATCH':'POST','mcus/'+m.id+'/result',body)},after:()=>X.reload()})};
  ACT.rmres=id=>result(mcu(id),false);ACT.rmcor=id=>result(mcu(id),true);
- ACT.rmjoin=()=>{const ctx=X.ctx(),c=ctx.c,today=new Date().toISOString().slice(0,10);
+ ACT.rmjoin=()=>{const ctx=X.ctx(),c=ctx.c,today=recToday();
   recForm({t:'Update Join Date',sub:full(c),w:520,d:{tanggal_bergabung:String(c.tanggal_bergabung_mcu||c.tanggal_bergabung||'').slice(0,10)},
    F:[{k:'tanggal_bergabung',l:'New Join Date',t:'date',req:1,chk:v=>v.tanggal_bergabung&&v.tanggal_bergabung<today?'The join date cannot be before today':''}],
    extra:()=>'<p class="small" style="margin:10px 0 0"><span class="mut">Offering join date</span> '+esc(rD(c.tanggal_bergabung))+'</p><div class="rp-box" style="background:#EFF6FF;color:#1D4ED8">The onboarding uses this date. The C&amp;B proposal and the offer letter keep the offering join date.</div>'+

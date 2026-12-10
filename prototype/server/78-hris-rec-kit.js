@@ -12,6 +12,8 @@ const recNote=t=>'<p class="mut small" style="margin:4px 0 10px">'+t+'</p>';
 const recBox=h=>'<div class="rec-sec">'+h+'</div>';
 /* the picker of the old app (showAppPickerDialog): a search box and a list; search(q) gives [[value,label]] */
 let RPK=null;
+/* today as YYYY-MM-DD in the browser's own time zone (toISOString is UTC: 00:00-07:00 WIB gave yesterday) */
+const recToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const recPick=o=>{RPK=Object.assign({rows:[],busy:true,back:S.modal&&S.modal.k!=='recpick'?S.modal:null},o);openModal({k:'recpick'});recPickRun('')};
 const recPickRun=async q=>{const me=RPK;if(!me)return;me.busy=true;me.q=q;recPickDraw();
  try{const rows=await me.search(q);if(RPK!==me||me.q!==q)return;me.rows=rows}catch(e){if(RPK===me){me.rows=[];me.err=e.message}}

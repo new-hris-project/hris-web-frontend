@@ -203,3 +203,81 @@ Semua layar dites di lingkungan lokal (UI + API port 3200, portal 8100, login ka
 - CAND2026120001: semua tahap lulus, onboarding id 2 Posted → NE/2026/0938 Open. CAND2026120002 gagal di Screening.
 - Seed lokal (tanpa ubah skema): `tools/payroll-seed-j05.php` (`hr_master_2026.mst_tipe_ptkp`, `payroll_2026` template gaji/BPJS/PPh/NPP J05, `mst_kop_surat` J05), `tools/hris-master-tguji.php` (master HRIS `/template_gaji` TGUJI), `tools/ptk-slot-dummy.php` (trn_department 704 + proposal 1 posisi/lokasi).
 - Env lokal: portal `PSIKOTES_URL=http://127.0.0.1:8131`, `HRIS_API_URL=http://127.0.0.1:3200/hris-bridge`; `api-psikotes-ai/.env` baru (0600).
+
+---
+
+## Lanjutan 10-12-2026: E2E detail PTK MSS → New Employee (PTK2026120002 / **CAND2026120004**)
+
+Alurnya: EKO membuat PTK di MSS mobile → FITRI approve → hrrec.uji (verifikasi OD, recruiter, lowongan) → kandidat melamar di web-career → proses lengkap (Screening, Shortlist dengan approval MSS di mobile, Application Form Portal 2, Interview + form user, Psikotes, C&B oleh payroll.uji dan approval vphr.uji, Offering, MCU, Dokumen, Onboarding) → **Pass Onboarding → HRIS New Employee #939 Open** dengan semua bagian terisi. Matriks lengkap R1–R33 ada di `recruitment-parity/QA-NOTES-10-12-2026.md`.
+
+### Perbaikan (Sebelum → Sesudah)
+
+| # | Lokasi | Sebelum | Sesudah |
+|---|---|---|---|
+| R-1 | FE `82` detail PTK | Isian form MSS (jenis hire, alasan, yang digantikan, tugas, pendidikan, pengalaman, bahasa) tidak tampil, padahal portal mengirimnya. | Ditambah kartu "Requirements (from MSS)". |
+| R-2 | FE `83` Candidate Database ≤820px | Panel kandidat disembunyikan, sehingga Prescreen/View CV/Reject tidak bisa diklik. | Panel dibuka sebagai sheet di atas daftar, dengan tombol Close. |
+| R-3 | Portal `HrisTransfer` dkk. | Tipe probation dikirim sebagai `PRB`, sedangkan master HRIS memakai `PBT`, sehingga HRIS menolak ("This code is not found"). | Konstanta `TrnOnboardingModel::PROBATION='PBT'` dipakai di `HrisTransfer`, `isFixedTerm`, `OfferingLetter::defaultProbation`, `RecruitmentDashboard`. Unit test portal 127 OK. |
+| R-4 | HRIS `NewEmployeeService::individual` | Hanya item gaji metode Individual yang diterima, sehingga I25/I27 (Editable) ditolak. | Individual **dan Editable** diterima, sama dengan app lama (`NEW_EMPLOYEE_KOMPONEN_GAJI_TYPES`). Pesan: "is not an Individual or Editable item". |
+| R-5 | HRIS `RecruitmentBridgeController::portalErrors` | Error dikirim dengan kunci HRIS (`profile.employee_type_code`), sehingga portal hanya menampilkan "Stage 1 data is not valid". | Error dikelompokkan per seksi portal (`employee_profile`, `family` per baris, `salary`, …) dengan nama field di depan pesan. |
+| R-6 | `tools/hris-user.py` | Grup UJI-PAYROLL tanpa tombol Add `/new_employee`, sehingga bridge mengembalikan 403. | Grup diberi Add (`--sync-groups`). Hak Pass payroll = Add New Employee. |
+| R-7 | FE `92` | Baris B. Take Home Pay tidak tampil bila template tidak punya seksi B. | Baris tampil. |
+| R-8 | FE `86` | Payroll (hanya `/recruitment_cnb_proposal`) tidak bisa membuka Recruitment Process. | Mengikuti `_sharedFeatureByRoute` app lama. |
+| R-9 | FE `87` | Status C&B basi setelah Confirm, karena render dilewati saat modal terbuka. | Status dirender ulang (`X.liveModals`). |
+| R-10 | FE `78/85/88` | Tanggal default memakai UTC, sehingga antara 00:00–07:00 WIB tanggalnya jadi kemarin. | Memakai `recToday()` (tanggal lokal). |
+| R-11 | FE `94` | Petunjuk biaya onboarding tidak jelas. | Teks menyebut bahwa hanya biaya bertanda * yang wajib. |
+
+### Perubahan field & kontrak data (tambahan 10-12)
+- **Portal → HRIS:** `profile.employee_type_code` untuk probation sekarang `PBT` (sebelumnya `PRB`).
+- **HRIS New Employee (`POST` bridge/new employee):** `salary[].kode` boleh berupa item metode **Individual atau Editable**. Items by Criteria tetap ditolak.
+- **Bridge → portal (respons error 422):** `errors` dikelompokkan per seksi portal: `{employee_profile:[...], family:{<baris>:[...]}, salary:[...], ...}`. Setiap pesan diawali nama field. Sebelumnya kunci HRIS mentah.
+- Test: `NewEmployeeTest` 9 OK (kasus Editable diterima, Items by Criteria ditolak); `RecruitmentBridgeTest` 4 OK (baru: pemetaan seksi); `RecruitmentPortalTest` 10 OK.
+- Skema DB tidak berubah.
+
+### Data lokal (dummy, skrip di `recruitment-parity/tools/`, semua punya `--undo`)
+- D1 `ptk-approver-dummy.sh`: node org 391 diberi induk 500 (FITRI).
+- D2 `recruiter-slot-dummy.php`: slot org-tree 17 "Recruiter (uji)" + EKO.
+- D3 `portal-key-sync.php`: APP_KEY portal dan api-psikotes-ai disamakan dengan api-users-new. **Syarat production: APP_KEY portal = api-users-new = api-psikotes-ai.**
+- D4 `kecamatan-dummy.sh`: 6 kecamatan `UJI-*`.
+- D5 `company-bank-dummy.php`: rekening gaji J05 dummy.
+- D6 `cand4-level-fix.php`: level kandidat diubah ke C3, karena level di luar rentang posisi ditolak HRIS.
+
+### Observasi / butuh keputusan
+- Kriteria Leadership "apabila memiliki subordinate" tetap wajib dinilai (8/8), sama dengan app lama. Perlu keputusan: jadikan opsional?
+- C&B placement menerima level di luar rentang posisi PTK, dan kesalahan ini baru ketahuan saat Pass. Usul: batasi pilihan level ke rentang posisi.
+- Portal 2: tanggal keluarga tampil mentah ("1965-03-10").
+- C&B: THP "sekarang" hasil hitungan (7,1 jt) berbeda dengan isian kandidat (7,5 jt), tanpa penjelasan.
+- Mobile: daftar PTK/approval tidak refresh sendiri, dan pull-to-refresh di simulator tidak memicu request.
+
+## Lanjutan 10-12-2026 (siang): usulan yang disetujui pengguna
+
+| # | Perubahan | Repo |
+|---|---|---|
+| R-12 | Kriteria interview berlabel "(apabila …)", mis. **Leadership (apabila memiliki subordinate)**, boleh tidak diberi skor | portal, web-career-ai, HRIS FE 89 |
+| R-13 | Pilihan tingkat jabatan di C&B placement dibatasi ke rentang posisi PTK; placement/offering di luar rentang ditolak | portal |
+
+### Perbaikan (Sebelum → Sesudah)
+- **R-12** Sebelum: form HR baru "Submitted" dan checklist Pass baru terbuka bila 8/8 kriteria dinilai, termasuk Leadership untuk kandidat tanpa bawahan; form user di web-career menolak kirim ("Semua kriteria wajib diberi skor."). Sesudah: kriteria opsional boleh kosong (tanpa skor dan tanpa catatan). Kriteria wajib tetap wajib; kriteria opsional yang diberi skor tetap butuh catatan minimal 30 karakter. Rata-rata dan saran rekomendasi hanya dari kriteria yang dinilai.
+- **R-13** Sebelum: C&B placement menawarkan semua 56 tingkat jabatan; level di luar rentang posisi baru ditolak HRIS saat Pass Onboarding (kasus D6). Sesudah: pilihan hanya rentang posisi (Crewing JD000786 → C1–C5). Simpan placement atau versi offering dengan level di luar rentang → 422 dengan daftar rentang.
+
+### Perubahan field & kontrak data (untuk developer / AI)
+- Portal `MstInterviewKriteriaModel`: atribut baru **`opsional`** (bool, di-append ke JSON): true bila `header`/`subheader` berisi `(apabila` (`OPTIONAL_MARKER`). Helper `optionalIds()`, `isOptionalText()`. Tanpa kolom baru.
+- Portal `TrnInterviewModel::formComplete()`: baris skor `null` pada kriteria opsional tidak menghalangi "lengkap".
+- Portal `GET /interview-form/{token}` dan `GET /interview-review/{token}`: tiap `kriteria[]` punya field baru **`opsional`**.
+- Portal `PublicInterviewFormController::validateReport` (submit form user + edit penyetuju): `scores.*.skor` dan `scores.*.catatan` sekarang `nullable`; kriteria wajib tanpa skor → error `scores.N.skor` "Semua kriteria wajib diberi skor."; kriteria berskor dengan catatan < 30 → `scores.N.catatan`. `saveReport` menyimpan skor `null` dan catatan kosong sebagai `null`.
+- web-career-ai `InterviewFormCriterion.opsional?: boolean`; `scoringSummary` menghitung "belum diberi skor" dan catatan pendek hanya untuk kriteria wajib atau yang dinilai.
+- HRIS FE `89-hris-rec-intv.js`: helper `ivAll(sc)` (lengkap = semua dinilai kecuali `kriteria.opsional`) untuk checklist dan chip form HR.
+- Portal `CnbProposalSheet::jobLevels(?kode_posisi)` dan `positionLevelRange(?kode_posisi)` (baru): rentang = `mst_posisi.kode_tingkat_jabatan_awal..akhir` di atas level aktif urutan natural, sama dengan cek HRIS `NewEmployeeService`. `null` bila posisi tidak punya rentang (semua level).
+- Portal `GET candidates/{kode}/cnb-proposals/options`: `tingkat_jabatan` sekarang hanya rentang posisi PTK.
+- Portal `PUT candidates/{kode}/cnb-proposals/penempatan`, `POST offerings/{id}/proposals`, `PATCH offering-proposals/{id}`: 422 `{message, data:{field:'kode_tingkat_jabatan'}}` bila level di luar rentang posisi.
+
+### Test
+- Portal `tests/Unit`: 127 OK (sebelum dan sesudah sama).
+- Cek tinker dengan rollback (data tidak berubah): validasi form user dengan Leadership kosong → OK; kriteria wajib kosong → ditolak; `formComplete(HR)` dengan Leadership kosong → true, Technical kosong → false; rentang JD000786 = C1–C5, JD001266 = 1A.
+- `npx tsc --noEmit` web-career-ai bersih; build HRIS OK.
+
+### Tidak diubah / catatan
+- Teks PTK terpotong ±30 karakter di simulator: dicek, tidak ada batas panjang di kode mobile maupun API (`maxLength` tidak ada). Dianggap artefak input simulator; perlu dicek di HP asli.
+- Hak Pass Onboarding payroll = tombol Add di menu New Employee HRIS (sesuai desain bridge). Dicatat di `CATATAN-SETTING-PRODUCTION.txt`.
+- Sumber daftar recruiter belum diubah (tetap slot org-tree seperti app lama).
+
+Skema DB: **tidak berubah**.

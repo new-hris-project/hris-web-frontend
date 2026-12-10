@@ -14,7 +14,7 @@
 
  {const st=document.createElement('style');st.textContent=
   '.cd-wrap{display:grid;grid-template-columns:230px minmax(0,1fr) 360px;gap:14px;align-items:start}@media(max-width:1300px){.cd-wrap{grid-template-columns:210px minmax(0,1fr) 300px}}'+
-  '@media(max-width:1100px){.cd-wrap{grid-template-columns:minmax(0,1fr) 300px}.cd-wrap>.cd-left{display:none}}@media(max-width:820px){.cd-wrap{grid-template-columns:minmax(0,1fr)}.cd-wrap>.cd-right{display:none}}'+
+  '@media(max-width:1100px){.cd-wrap{grid-template-columns:minmax(0,1fr) 300px}.cd-wrap>.cd-left{display:none}}@media(max-width:820px){.cd-wrap{grid-template-columns:minmax(0,1fr)}.cd-wrap>.cd-right{display:none}.cd-wrap.cd-open>.cd-right{display:flex;position:fixed;inset:64px 10px 10px;z-index:40;max-height:none;box-shadow:0 12px 40px rgba(15,23,42,.25)}}.cd-x{display:none}@media(max-width:820px){.cd-x{display:inline-flex}}'+
   '.cd-left .card,.cd-right{padding:12px 14px}.cd-right{position:sticky;top:12px;max-height:calc(100vh - 40px);display:flex;flex-direction:column}.cd-rb{overflow:auto;flex:1;min-height:0}'+
   '.cd-sl{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:0 0 8px}'+
   '.cd-vi{all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;padding:7px 8px;border-radius:8px;cursor:pointer}.cd-vi:hover{background:var(--bg)}.cd-vi.on{background:#eff6ff}.cd-vi.on b{color:#1d4ed8}'+
@@ -82,7 +82,7 @@
   if(P.cntDirty){P.cntDirty=0;await Promise.all(TABS.filter(([t])=>t!==P.tab).map(([t])=>rpApi('GET',cntUrl(t,P)).then(c=>{P.cnt[t]=(c.meta||{}).total||0},()=>{})))}
   if(!P.vac){try{P.vac=((await rpApi('GET','vacancy?page=1&per_page=50&aktif=1')).data||[]).filter(v=>v.kode_talent_request)}catch(e){P.vac=[]}}
   const key=x=>isPool(P.tab)?String(x.id):x.kode;
-  if(!P.rows.some(x=>key(x)===P.sel))P.sel=P.rows[0]?key(P.rows[0]):null;
+  if(!P.rows.some(x=>key(x)===P.sel)){P.sel=P.rows[0]?key(P.rows[0]):null;P.open=0}
   P.chk=new Set([...(P.chk||[])].filter(k=>P.rows.some(x=>x.kode===k)))};
  const st=()=>{const P=xp(R);if(!P.tab)P.tab='applicants';return P};
  const reload=(counts)=>{const P=st();P.st='';if(counts)P.cntDirty=1;if(S.v===R&&!S.modal)render()};
@@ -106,9 +106,9 @@
   const rows=P.rows||[];
   if(P.tab==='in_process')return head+tabs+search+'<section class="card" style="overflow:hidden">'+(rows.length?rows.map(inRow).join(''):'<div class="empty mut" style="padding:30px;text-align:center">Nobody in process</div>')+'<div style="padding:0 14px 10px">'+pager(P)+'</div></section>';
   const x=cur();
-  return head+tabs+search+'<div class="cd-wrap"><div class="cd-left">'+left(P)+'</div><div>'+(isApp(P.tab)&&P.chk&&P.chk.size?bulk(P):'')+
+  return head+tabs+search+'<div class="cd-wrap'+(P.open&&x?' cd-open':'')+'"><div class="cd-left">'+left(P)+'</div><div>'+(isApp(P.tab)&&P.chk&&P.chk.size?bulk(P):'')+
    (rows.length?rows.map(y=>isApp(P.tab)?appCard(y,P):poolCard(y,P)).join(''):'<div class="card empty mut" style="text-align:center;font-size:12.5px">'+emptyTxt(P)+'</div>')+pager(P)+'</div>'+
-   '<aside class="card cd-right" aria-label="Selected person">'+(x?(isApp(P.tab)?appPanel(x,P):poolPanel(x,P)):'<p class="mut small" style="margin:0">Nobody selected.</p>')+'</aside></div>'};
+   '<aside class="card cd-right" aria-label="Selected person">'+'<div class="cd-x" style="justify-content:flex-end;margin:-4px -4px 6px">'+B('Close','cdclose',{sm:1})+'</div>'+(x?(isApp(P.tab)?appPanel(x,P):poolPanel(x,P)):'<p class="mut small" style="margin:0">Nobody selected.</p>')+'</aside></div>'};
  const emptyTxt=P=>P.tab==='applicants'&&P.nr?'Every applicant here has been reviewed':isApp(P.tab)?'No applicant here':P.tab==='blacklist'?'Nobody is blacklisted':'The pool is empty';
  const pager=P=>{const M=P.meta||{},n=Math.max(1,M.last_page||1),c=M.current_page||1;if(n<=1)return '';
   let ps=[];if(n<=7)for(let i=1;i<=n;i++)ps.push(i);else{ps=[1];if(c-1>2)ps.push('…');for(let i=Math.max(2,c-1);i<=Math.min(n-1,c+1);i++)ps.push(i);if(c+1<n-1)ps.push('…');ps.push(n)}
@@ -176,7 +176,9 @@
  ACT.cdvac=k=>{const P=st();P.ptk=k||null;P.pg=1;reload(true)};
  ACT.cdqf=k=>{const P=st();P[k]=!P[k];if(k==='fg'&&P.fg)P.ex=0;if(k==='ex'&&P.ex)P.fg=0;P.pg=1;reload(false)};
  ACT.cdsrc=k=>{const P=st();P.src=k;P.pg=1;reload(false)};
- ACT.cdsel=k=>{const P=st();P.sel=k;render()};
+ ACT.cdsel=k=>{const P=st();P.sel=k;P.open=1;render()};
+ /* narrow screens (≤820px): the selected person opens as a sheet over the list; Close goes back to the list */
+ ACT.cdclose=()=>{const P=st();P.open=0;render()};
  ACT.cdchk=k=>{const P=st();P.chk=P.chk||new Set();P.chk.has(k)?P.chk.delete(k):P.chk.add(k);render()};
  ACT.cdbclr=()=>{st().chk=new Set();render()};
  const review=(codes,on)=>rpApi('POST','applied-candidates/review',{kode:codes,reviewed:on});

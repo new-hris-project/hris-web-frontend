@@ -202,6 +202,18 @@
    ['Position',esc((p.posisi||{}).nama||'')],['Department / Unit',esc([nm(p.department),nm(p.unit)].filter(Boolean).join(' / '))],['Work Location',esc(nm(p.lokasi))],
    ['Needed Date',esc(rD(p.tanggal_dibutuhkan))],['Need Category',esc(cat(p.kategori_kebutuhan))],['Headcount',esc(String(p.jumlah_kebutuhan||1))],['Active in ESS',yn(p.aktif)],
    ['Reason',esc(p.alasan_permohonan||'')],['Confidential',yn(p.is_rahasia)],['Posted to Web Career',yn(p.is_diiklankan!==false)]]));
+  /* what the manager filled in on the MSS PTK form (api-ess talent_request): portal returns it, the old app had no such form */
+  const txt=x=>x==null||x===''?'':Array.isArray(x)?x.map(txt).filter(Boolean).join(', '):typeof x==='object'?(x.nama||x.name||x.label||Object.values(x).filter(y=>y!=null&&y!=='').map(txt).join(' · ')):String(x);
+  const pre=x=>{const s=txt(x);return s?'<span style="white-space:pre-wrap">'+esc(s)+'</span>':''};
+  const lang=(p.bahasa||[]).map(b=>esc(txt(b.bahasa||b.nama||b.language))+' · written '+esc(txt(b.tulisan||b.written||'-'))+', spoken '+esc(txt(b.lisan||b.spoken||'-'))).join('<br>');
+  const age=[p.usia_min,p.usia_maks].some(x=>x!=null&&x!=='')?esc((p.usia_min??'…')+' – '+(p.usia_maks??'…')+' years'):'';
+  const mssRows=[['Kind of Hire',esc(nm(p.tipe_karyawan))],['Duration',p.durasi_bulan?esc(p.durasi_bulan+' months'):''],['Need Reason',esc(cat(txt(p.alasan_kebutuhan)))],
+   ['Replacing',p.digantikan?esc([nm(p.digantikan),(p.digantikan||{}).nik].filter(Boolean).join(' · ')):''],['Why Replaced',esc(txt(p.keterangan_penggantian).replace(/^./,c=>c.toUpperCase()))],
+   ['Last Working Day',esc(rD(p.tanggal_terakhir_bekerja))],['Budgeted',p.is_dianggarkan==null?'':yn(p.is_dianggarkan)],['Tasks & Responsibilities',pre(p.deskripsi_pekerjaan)],
+   ['Must-have Competencies',pre(p.kompetensi_wajib)],['Nice-to-have Competencies',pre(p.kompetensi_tambahan)],['Minimum Education',esc([txt(p.pendidikan_minimum),txt(p.jurusan)].filter(Boolean).join(' · '))],
+   ['Minimum Experience',p.pengalaman_minimum_tahun!=null&&p.pengalaman_minimum_tahun!==''?esc(p.pengalaman_minimum_tahun+' years'):''],['Marital Status',esc(txt(p.status_pernikahan))],['Age',age],
+   ['Languages',lang],['Industries',pre(p.preferensi_industri)],['Regions',pre(p.preferensi_wilayah)],['Companies / Universities',pre(p.preferensi_perusahaan_universitas)],['Other Information',pre(p.informasi_lain)]];
+  const mss=mssRows.some(([,x])=>x&&x!=='No')?card('Requirements (from MSS)','',kv(mssRows.filter(([,x])=>x))):'';
   const vac=v&&v.job_id?card('Job Vacancy','',kv([['Job ID',esc(v.job_id)],['Kind of Hire',esc(nm(p.tipe_karyawan))],['Posting Date',esc(rD(p.tanggal_posting||v.posted_at))],
    ['Active Date',esc(rD(v.tanggal_aktif))],['Inactive Date',esc(rD(v.tanggal_nonaktif))],['Description',v.deskripsi?'<span style="white-space:pre-wrap">'+esc(v.deskripsi)+'</span>':'']])):'';
   const apr=card('Approval ('+(A.approved||0)+' / '+(A.required||0)+')','','<div style="display:flex;flex-direction:column;gap:8px">'+(p.approvers||[]).map((a,i)=>{const s=apState(p,i),c=s==='approved'?GREEN:s==='rejected'?RED:s==='waiting'?AMBER:GREY;
@@ -226,7 +238,7 @@
   return '<div class="row" style="align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">'+esc(p.kode)+'</h2>'+
    '<p class="mut small" style="margin:2px 0 0">'+esc(((p.posisi||{}).nama||'')+' · requested by '+(nm(p.requester)||'-')+' on '+rD(p.created_at))+'</p></div>'+stB(p.status)+'</div>'+
    (me.err?'<div class="banner" role="alert" style="margin-top:10px">'+esc(me.err)+'</div>':'')+
-   '<div class="rec-dcol" style="margin-top:14px"><div>'+req+vac+jdCard(p.uraian_pekerjaan)+'</div><div>'+apr+tpl+rec+hist+'</div></div>'};
+   '<div class="rec-dcol" style="margin-top:14px"><div>'+req+mss+vac+jdCard(p.uraian_pekerjaan)+'</div><div>'+apr+tpl+rec+hist+'</div></div>'};
  const frame=(w,body,foot)=>'<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+w+'px,100%);max-height:92vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+body+'</div><div class="mf">'+foot+'</div></div></div>';
  const head=(t,sub)=>'<h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">'+esc(t)+'</h2>'+(sub?'<p class="mut small" style="margin:2px 0 12px">'+esc(sub)+'</p>':'');
  {const _m82=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='pqd')return _m82();return frame(900,detailBody(),B('Close','pqdx'))}}

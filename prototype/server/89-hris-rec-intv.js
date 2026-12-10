@@ -49,9 +49,11 @@
   ctx.prov=pv;ctx.sugg=sg;(sg||[]).forEach(x=>{if(x.nama)WHO[x.nik]=x.nama});
   ctx.iv=await Promise.all((l.data||[]).map(s=>rpApi('GET','interviews/'+s.id).then(j=>j.data)));
   await names(ctx.iv.flatMap(s=>(s.interviewers||[]).map(i=>i.nik)))});
+ // every criterion scored, except optional ones such as "Leadership (apabila memiliki subordinate)" (portal kriteria.opsional, 10-12-2026)
+ const ivAll=sc=>sc.every(x=>x.skor!=null||!!(x.kriteria&&x.kriteria.opsional));
  X.check.interview=ctx=>{const op=(ctx.iv||[]).filter(isOpen).sort((a,b)=>b.id-a.id)[0],c=ctx.c||{},out=[];
   const formItem=(lab,i,no)=>{if(!op)return {label:lab,done:false,detail:'Schedule the interview first'};if(!i)return {label:lab,done:false,detail:no};
-   const sc=scoresOf(op,i.nik),n=sc.filter(x=>x.skor!=null).length,done=i.rekomendasi!=null&&n===sc.length;
+   const sc=scoresOf(op,i.nik),n=sc.filter(x=>x.skor!=null).length,done=i.rekomendasi!=null&&ivAll(sc);
    return {label:lab,done,detail:done?'Submitted':!n&&!i.rekomendasi?'Not filled yet':'In progress · '+n+' of '+sc.length+' scored'+(i.rekomendasi?'':' · no recommendation yet')}};
   out.push(formItem('Interview Form by HR',op&&(op.interviewers||[]).find(i=>i.peran==='hr'&&on(i.pengisi_form)),'No recruiter fills this form'));
   const uf=op&&uFill(op);
@@ -61,7 +63,7 @@
   out.push({label:'Point of Hire',done:!!c.kode_poh,detail:c.kode_poh?'Set':'Not set yet'});
   return out};
  const formCard=(s,hr)=>{const i=hr?hrOf(s):uFill(s),sc=i?scoresOf(s,i.nik):[],n=sc.filter(x=>x.skor!=null).length;
-  const sub=!!i&&(hr?i.rekomendasi!=null&&n===sc.length:i.form_submitted_at!=null),st=n>0||!!(i&&i.rekomendasi!=null);
+  const sub=!!i&&(hr?i.rekomendasi!=null&&ivAll(sc):i.form_submitted_at!=null),st=n>0||!!(i&&i.rekomendasi!=null);
   const chip=!i?tag('No form filler',MU):!hr&&appr(i)?tag('Approved',G):!hr&&rejd(i)?tag('Rejected',RD):!hr&&sub?tag('Waiting approval',AM):!hr&&i.review_status==='rejected'?tag('Being revised',IN):sub?tag('Submitted',G):hr&&st?tag('In progress · '+n+' of '+sc.length,BL):tag('Not filled yet',MU);
   const done=hr?sub:appr(i),op=isOpen(s);
   let btn='';if(hr&&i&&op&&can('score_interview'))btn=B(sub||st?'Open Form':'Fill Interview Form','rivform',{sm:1,p:!sub&&!st,i:'edit',id:s.id+'|'+i.nik});

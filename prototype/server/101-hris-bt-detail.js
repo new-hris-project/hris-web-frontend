@@ -412,6 +412,11 @@
    if(no)o+=nt('red','undo',x.confirmation_status==='needs_offer'?'A city of this route changed, so the last offer no longer fits.':'Why the '+who+' rejected the last offer'+(note(x)?'<br>"'+esc(note(x))+'"':''));
    others.forEach(z=>{const zh=(l.hotels||[]).includes(z);o+='<div style="margin-top:6px">'+nt('green','taskok',esc(rowTitle(z,zh)+' stays accepted.'+(!h&&zh?' Check-in is '+btD(z.check_in)+': keep the new schedule in line with it.':h&&!zh?' The flight / transport is on '+btDTm(z.departure_at)+'.':'')))+'</div>'});
    const rq=h?[['Stay',btD(x.check_in)+' - '+btD(x.check_out)],['Rooms',x.jumlah_kamar],['Room type',x.nama_room_type_requested]]:[['Route',org(x)+' → '+dst(x)],['Departure',btDTm(x.departure_at)],[isAir(x)?'Airline':'Provider',x.nama_operator_requested||x.operator_requested_text]];
+   /* booking a reschedule: the traveller asked for a new schedule, show it next to the current one */
+   const nv=(rs&&(rs.new_dates||rs.requested_values))||{},to=(a,b,f)=>btEmpty(b)||String(a)===String(b)?f(a):f(a)+' → '+f(b);
+   if(rs&&h)rq[0]=['Stay',to(ymdOf(x.check_in),nv.check_in,btD)+' - '+to(ymdOf(x.check_out),nv.check_out,btD)];
+   if(rs&&!h){rq[1]=['Departure',to(x.departure_at,nv.departure_at,btDTm)];if(!btEmpty(x.return_at)||!btEmpty(nv.return_at))rq.splice(2,0,['Return',to(x.return_at,nv.return_at,btDTm)])}
+   if(rs&&!btEmpty(rs.reason))rq.push(['Reason',rs.reason]);
    rq.push(['Passengers',String(actPax(x).length)]);if(!btEmpty(x.deskripsi))rq.push(['Note',x.deskripsi]);
    return o+'<div class="bt-sum" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px"><div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#64748B">REQUESTED BY THE TRAVELLER</div>'+rq.filter(z=>!btEmpty(z[1])).map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+'</div>'+
     '<div class="pf-gt">'+(no?'New offer':'Booking')+'</div>'};
@@ -436,8 +441,9 @@
  ACT.btdiss=id=>srvWork('Loading…',async()=>{const r=S.v,[h_,rid,pid]=String(id).split('|'),f=find(r,h_+'|'+rid);D(r).menu=null;if(!f)return;const {t,x,h}=f,p=(x.passengers||[]).find(z=>String(z.id)===String(pid));if(!p)return;
   let ty,al;try{ty=await types();al=await agents()}catch(e){btOops(e);return}
   const rs=x.after_issue_request,repl=!!(rs&&rs.status==='issuing'),iss=issued(p),L=h?'Booking No.':'Ticket No.',nk=h?'nomor_booking':'nomor_tiket',fneed=repl||btEmpty(p.file_path)&&!(p.ticket_files||[]).length;
-  const F=[{k:'files',l:'Ticket file',t:'file',multi:repl?1:10,maxMb:5,ext:['pdf'],accept:'.pdf',req:fneed,msg:'Upload the ticket file first',w:1,hint:fneed?'PDF only':'PDF only (optional, adds to the current files)'},
-   {k:nk,l:L,t:'text',max:50,req:1},rp('harga','Ticket price',1)];
+  const doc=h?'Booking':'Ticket';
+  const F=[{k:'files',l:doc+' file',t:'file',multi:repl?1:10,maxMb:5,ext:['pdf'],accept:'.pdf',req:fneed,msg:'Upload the '+doc.toLowerCase()+' file first',w:1,hint:fneed?'PDF only':'PDF only (optional, adds to the current files)'},
+   {k:nk,l:L,t:'text',max:50,req:1},rp('harga',doc+' price',1)];
   if(!h&&!isAir(x))F.push({k:'operator_text',l:'Provider',t:'text',max:150});
   F.push(...agentF(al));
   F.push({k:'kode_dinas_metode_pembayaran',l:'Payment Method',t:'sel',req:1,msg:'Please select Payment Method',opts:()=>(ty.payment_methods||[]).map(z=>[z.kode,z.nama])});
@@ -445,7 +451,7 @@
   const ai=agentInit(x),d=Object.assign({[nk]:repl?'':p[nk]||'',harga:repl||btEmpty(p.harga)?'':String(Math.round(+p.harga)),operator_text:x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text||'',
    kode_dinas_metode_pembayaran:p.kode_dinas_metode_pembayaran||'',kode_dinas_kelas_maskapai:p.kode_dinas_kelas_maskapai||''},ai);
   const ttl=repl?'Issue Replacement: ':iss?'Re-Issue '+(h?'Booking':'Ticket')+': ':'Issue '+(h?'Booking':'Ticket')+': ';
-  form({t:ttl+(p.nama||'-'),sub:'Upload the ticket file (PDF), number and price',w:460,F,d,ok:'Submit Issue',
+  form({t:ttl+(p.nama||'-'),sub:'Upload the '+doc.toLowerCase()+' file (PDF), number and price',w:460,F,d,ok:'Submit Issue',
    go:async v=>{const b={id:p.id,id_round:x.id_current_booking_round,offer_version:x.offer_version,[nk]:String(v[nk]).trim(),harga:digits(v.harga)};
     const fl=await files64(v.files);if(fl.length)b.files=fl;
     if(!h&&!isAir(x)&&String(v.operator_text||'').trim())b.operator_text=String(v.operator_text).trim();

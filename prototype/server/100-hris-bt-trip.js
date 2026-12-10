@@ -94,6 +94,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
     if(P.sel&&P.chk&&!(j.data||[]).some(x=>String(x.id)===String(P.sel)))P.sel=null;P.chk=0},
    e=>{if(me!==P.rq)return;P.err=e.message;btOops(e)}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===r)render()}})};
  window.btReload=(r,silent)=>load(r||S.v,silent);
+ /* a screen opened again (another menu, or the requester/manager acted meanwhile) reloads its list and queue counts quietly */
+ const BTSTALE={};window.addEventListener('hashchange',()=>{BTSTALE[BTREQ]=BTSTALE[BTOM]=1});
+ const fresh=r=>{const P=st(r);if(BTSTALE[r]&&P.res&&!P.busy&&P.tab!=='real'){BTSTALE[r]=0;load(r,1)}else BTSTALE[r]=0};
  const refetch=(r,chk)=>{const P=st(r);P.page=1;P.chk=chk?1:0;load(r)};
  const dateLabel=P=>{if(!P.from)return '';if(P.rng==='week')return 'Next 7 days';if(P.rng==='month')return 'This month';const y=new Date().getFullYear();
   const same=String(P.from).slice(0,4)==y&&String(P.to).slice(0,4)==y;return btD(P.from,same?0:1)+' - '+btD(P.to,same?0:1)};
@@ -157,12 +160,12 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  /* ---------- the pages ---------- */
  const right=r=>{const P=st(r);if(!P.sel)return '<div class="bt-none"><div>'+ic('luggage',32)+'Select a business trip to see its details</div></div>';
   return window.btDetail?window.btDetail(r,P.sel):'<div class="bt-none">Trip '+esc(P.sel)+'</div>'};
- const reqView=()=>{const r=BTREQ,P=st(r);if(!P.res&&!P.busy&&!P.err)load(r);const w=+P.waiting||0;
+ const reqView=()=>{const r=BTREQ,P=st(r);fresh(r);if(!P.res&&!P.busy&&!P.err)load(r);const w=+P.waiting||0;
   const create=(btCan('ess.create')||btCan('ess.create_for_all')||btCan('ess.create_guest')||btCan('om.create'));
   const acts=(btCan('ess.reschedule')?B('Reschedule Approvals','btrsa',{i:'eventr'}):'')+(create&&window.btCreate?B('Create','btnew',{p:1,i:'plus'}):'');
   return ph('Business Trip Request',w?w+' trip'+(w===1?'':'s')+' waiting':'Trips for work, with transport and hotel',acts)+
    '<div class="bt-split'+(P.sel?' sel':'')+'"><div class="bt-left">'+listPanel(r)+'</div><div class="bt-right">'+right(r)+'</div></div>'+dock(r)};
- const omView=()=>{const r=BTOM,P=st(r);if(P.tab!=='real'&&!P.res&&!P.busy&&!P.err)load(r);
+ const omView=()=>{const r=BTOM,P=st(r);fresh(r);if(P.tab!=='real'&&!P.res&&!P.busy&&!P.err)load(r);
   const R=window.btRealCount?window.btRealCount():0;
   const tabs='<div class="bt-seg" role="tablist">'+[['todo','To Process','hour'],['real','Realization','receipt'],['hist','History','hist']].map(t=>'<button type="button" role="tab" aria-selected="'+(P.tab===t[0])+'" class="'+(P.tab===t[0]?'on':'')+'" data-act="bttab" data-id="'+t[0]+'">'+ic(t[2],15)+esc(t[1])+
    (t[0]==='real'&&R>0?'<span class="bd">'+R+'</span>':'')+'</button>').join('')+'</div>';

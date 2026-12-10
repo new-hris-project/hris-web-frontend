@@ -68,7 +68,7 @@
  const rangeTxt=(a,b)=>{const A=dt(a),Z=dt(b||a);if(!A)return '';const d=x=>x.getDate()+' '+MON[x.getMonth()];
   if(A.getTime()===Z.getTime())return d(A)+' '+A.getFullYear();if(A.getFullYear()===Z.getFullYear()&&A.getMonth()===Z.getMonth())return A.getDate()+'–'+d(Z)+' '+Z.getFullYear();
   if(A.getFullYear()===Z.getFullYear())return d(A)+' – '+d(Z)+' '+Z.getFullYear();return d(A)+' '+A.getFullYear()+' – '+d(Z)+' '+Z.getFullYear()};
- const range=(P,k,l)=>{const a=P.f[k+'_from'],b=P.f[k+'_to'],min=(new Date().getFullYear()-10)+'-01-01',max=new Date().toISOString().slice(0,10);
+ const range=(P,k,l)=>{const a=P.f[k+'_from'],b=P.f[k+'_to'],min=(new Date().getFullYear()-10)+'-01-01',max=recToday();
   return '<span class="grp" title="'+esc(l)+' date">'+ic('cal',14)+' '+esc(l)+(a?': <b style="color:#1d4ed8">'+esc(rangeTxt(a,b))+'</b>':'')+
    ' <input type="date" aria-label="'+esc(l)+' from" data-chg="cpd" data-k="'+k+'_from" value="'+esc(a||'')+'" min="'+min+'" max="'+max+'">–<input type="date" aria-label="'+esc(l)+' to" data-chg="cpd" data-k="'+k+'_to" value="'+esc(b||'')+'" min="'+min+'" max="'+max+'">'+
    (a||b?'<button type="button" class="btn sm" data-act="cprclr" data-id="'+k+'" title="Clear '+esc(l)+' filter" aria-label="Clear '+esc(l)+' filter">×</button>':'')+'</span>'};
