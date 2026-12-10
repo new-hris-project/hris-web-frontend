@@ -41,3 +41,5 @@ const _inp=inp;inp=function(f,v,err){const D=S.drawer;if(!D||D.r!==XLSP||S.modal
   return _i.apply(this,arguments)};
  /* an employee list that is still loading, or empty */
  const _r=epRender;epRender=function(box){_r.apply(this,arguments);if(!S.drawer||S.drawer.r!==XLSP)return;const lb=box.querySelector('.ep-lb');if(lb&&!box.querySelector('.ep-o'))lb.innerHTML='<div class="ep-foot mut small">'+(LSPE.set?'No employee with a posted loan that has a spare part (Loan Type › Sparepart).':'Reading the employees with a spare part loan…')+'</div>'}}
+/* Loan Type choices in Loan Code order (the user, 10-12-2026) */
+{const _of=optsFor;optsFor=function(f){const o=_of.apply(this,arguments);return f&&f.type==='ref'&&f.arg==='/tipe_pinjaman'?o.slice().sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true})):o}}
