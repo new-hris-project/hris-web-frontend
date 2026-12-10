@@ -107,7 +107,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   if(o.length&&P.status!==o[0][0]){const x=o.find(z=>z[0]===P.status);if(x)a.push(x[1])}if(P.from)a.push(dateLabel(P));return a};
  const resetF=r=>{const P=st(r),o=statusOpts(r);P.queue=null;P.from=P.to=P.rng=null;P.status=o.length?o[0][0]:(r===BTOM?'Approved':null)};
  const tile=(r,t,sel)=>{const om=r===BTOM,stx=btStatusText(t),re=btReapproval(t),dates=btD(t.start_date)+(om?' – ':' - ')+btD(t.end_date)+(btYes(t.end_date_estimated)?' (est.)':''),
-   g=+t.guest_count||0,gs=g?' · '+g+' guest'+(g>1?'s':''):'';
+   g=+t.guest_count||0,gs=g?' · '+g+(t.kode_candidate?' traveller':' guest')+(g>1?'s':''):''; // a candidate trip counts the candidate and family, not guests
   if(om){let right='';if(t.status!=='Approved')right=btStatusChip(stx);else if(!btClosed(t))right=depart(t.start_date);
    const chips=[btYes(t.cancellation_pending)?btPill('Trip cancellation pending','red'):'',re?btPill('Waiting re-approval','amber'):'',sumChip('transport',t.transport_summary),sumChip('hotel',t.hotel_summary)].join('');
    return '<button type="button" class="bt-tile om'+(sel?' on':'')+'" data-act="btsel" data-id="'+esc(t.id)+'" aria-pressed="'+(sel?'true':'false')+'"><div class="t1"><span class="tt" style="font-size:13px">'+esc(btTraveller(t))+'</span>'+right+'</div>'+

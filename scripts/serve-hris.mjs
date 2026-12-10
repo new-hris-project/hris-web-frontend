@@ -56,6 +56,8 @@ function proxy(req, res) {
   if (BRIDGE.test(req.url) && req.headers.authorization !== undefined) headers.authorization = req.headers.authorization;
   // the recruitment portal answering a call of HRIS: its internal key and the HRIS user's NIK (the backend checks both)
   if (/^\/hris-bridge\//.test(req.url)) for (const h of ['x-internal-key', 'x-nik']) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+  // ESS asks who holds a role (who gets an OM email), server to server with its secret (the user, 10-12-2026)
+  if (/^\/hris-ess\/role-holders(\?|$)/.test(req.url) && req.headers['x-service-key'] !== undefined) headers['x-service-key'] = req.headers['x-service-key'];
   busy[w]++; let done = false; const free = () => { if (!done) { done = true; busy[w]--; } };
   res.on('close', free);
   const up = http.request({ host: HOST, port, method: req.method, path: req.url, headers, timeout: 130000 }, (r) => {

@@ -426,3 +426,31 @@ Belum diuji (tidak ada data lokal): trip International (tidak ada kota `is_kota_
 - Wizard menulis "No superior: the trip will be refused" walau karyawan punya Golden Ticket (sama dengan app lama, ambiguitas #7).
 
 Skema DB: **tidak berubah** (kolom `trn_dinas_new.domestic_area`, `mst_kota.is_kota_besar`, `mst_kota.tampil_regional` sudah ada di DB lokal). Tidak perlu migrate/SQL.
+
+## Lanjutan 10-12-2026 (malam): International dan kandidat + keluarga (data dummy lokal)
+
+Data dummy lokal (izin pengguna, bukan perubahan skema): `recruitment-parity/tools/bt-dummy-intl-kandidat.sql` (ada bagian UNDO).
+- `hr_master_2026.mst_kota.is_kota_besar = 1` untuk MEDAN, JAKA, SIN, KLUMPUR (sebelumnya semua kota lokal 0).
+- Kandidat CAND2026120005 "KELUARGA KANDIDAT DUMMY" (salinan CAND2026120003, MCU fit, belum punya trip) + istri Rina + anak Dika.
+
+Diuji di UI HRIS (panel browser, user `om.uji`):
+
+| # | Skenario | Hasil |
+|---|---|---|
+| I1 | Wizard employee, International: pemilih kota hanya 4 kota besar | OK |
+| I2 | Langkah Transport: kartu "Passport · <nama>" muncul (International flight) | OK |
+| I3 | Next tanpa jam pulang → "Pick the return time"; paspor habis 12-01-2027 (trip s.d. 14-01) → "This passport expires before the trip ends" | OK |
+| I4 | Hotel partner Singapura kosong ("Nothing found"): satu-satunya hotel (Marina Bay Sands) di atas batas bintang level GILANG → pakai Other hotel | OK (aturan level) |
+| I5 | Submit → **DNS/2026/12/00009** (GILANG WIJAYA DUMMY, Medan → Singapore, International, Waiting Leader); tab Passengers: paspor X1234567 exp. 31 May 2030 | OK |
+| I6 | Atasan TEGUH approve (API ESS `PATCH dinas_request/approve`) → tampil di Accommodation & Transport, kartu Book flight KNO → SIN, dialog booking | OK (booking sama dengan trip domestik yang sudah diuji E2E) |
+| K1 | Wizard kandidat: CAND2026120005 "Can travel", mode **Candidate + family**, centang istri + anak | OK |
+| K2 | International: kolom paspor kandidat + per anggota keluarga; Next tanpa paspor kandidat → "Passport number is required for an international trip" | OK |
+| K3 | Travel: pesawat KNO → KUL 20-01-2027 untuk 3 penumpang; Review → Submit → **DNS/2026/12/00010** Approved by OM (otomatis); tab Passengers: Candidate + 2 Family dengan paspor | OK |
+| K4 | Kartu daftar trip kandidat tertulis "3 guests" | Diperbaiki (BT-12) |
+
+- **BT-12** Sebelum: kartu daftar Business Trip Request/A&T untuk trip kandidat menulis "N guest(s)", padahal penumpangnya kandidat dan keluarga. Sesudah: FE `100-hris-bt-trip.js` menulis "N traveller(s)" bila trip punya `kode_candidate`; trip tamu tetap "guest(s)". Tanpa perubahan API.
+- Observasi (tidak diubah): Review wizard employee tidak menampilkan paspor yang diisi; pemilih kota trip kandidat International menampilkan semua kota (bukan hanya kota besar); trip tetap tersimpan, jadi aturan kota besar International tidak berlaku untuk trip kandidat. Belum dibandingkan dengan app lama.
+- Masih belum diuji: dialog "All cities are in <provinsi>" (butuh semua kota besar dalam satu provinsi).
+
+Skema DB: **tidak berubah**.
+

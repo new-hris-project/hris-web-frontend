@@ -166,7 +166,7 @@
   let c;
   if(f.t==='tog')return '<label class="cd-ck'+(f.w?' w':'')+'" style="display:flex;gap:8px;align-items:center;align-self:end;font-size:13px;padding:6px 0"><input type="checkbox" data-act="pfftg" data-id="'+esc(f.k)+'"'+(v?' checked':'')+dis+'> '+esc(f.l)+'</label>';
   if(f.t==='file'&&f.multi){const fl=(FM.files||{})[f.k]||[];
-   c='<input type="file" multiple data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc((f.hint||'')+' · up to '+(f.multi||10)+' files, '+(f.maxMb||5)+'MB each'+(fl.length?' ('+fl.length+' added)':''))+'</span>'+
+   c='<input type="file" multiple data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc((f.hint||'')+((f.multi||10)>1?' · up to '+(f.multi||10)+' files, '+(f.maxMb||5)+'MB each':' · one file, max '+(f.maxMb||5)+'MB')+(fl.length?' ('+fl.length+' added)':''))+'</span>'+
     fl.map((x,i)=>'<span class="rec-chip" style="margin:4px 4px 0 0">'+esc(x.name)+'<button type="button" data-act="pffrm" data-id="'+esc(f.k+'|'+i)+'" aria-label="Remove '+esc(x.name)+'">×</button></span>').join('')}
   else if(f.t==='file'){const fl=(FM.files||{})[f.k];c='<input type="file" data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc(fl?fl.name:(f.hint||''))+'</span>'}
   else if(f.t==='sel'||f.t==='yn'){const o=f.t==='yn'?[['1','Yes'],['0','No']]:(f.opts(FM&&FM.v||{})||[]);

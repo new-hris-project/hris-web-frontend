@@ -402,12 +402,19 @@
   {k:'travel_agent_text',l:'Travel Agent name',t:'text',max:150,req:1,msg:'Travel Agent name is required',show:v=>v.agent==='__other'}];
  const agentInit=x=>!btEmpty(x.kode_travel_agent)?{agent:x.kode_travel_agent}:!btEmpty(x.travel_agent_text)?{agent:'__other',travel_agent_text:x.travel_agent_text}:{agent:''};
  const agentBody=v=>v.agent==='__other'?{travel_agent_text:String(v.travel_agent_text||'').trim(),kode_travel_agent:''}:v.agent?{kode_travel_agent:v.agent,travel_agent_text:''}:{};
+ /* Provider of a non-air transport when booking: a provider of the master is sent as its code, only a name that is not in the master as
+    text (the server refuses a typed name that is already a registered provider: "… is already registered as a provider"). */
+ const provF=list=>[{k:'prov',l:'Provider',t:'sel',opts:()=>[['__other','Other (type it yourself)']].concat(list.map(z=>[z.kode,z.nama]))},
+  {k:'operator_text',l:'Provider name',t:'text',max:150,req:1,msg:'Provider name is required',show:v=>v.prov==='__other'}];
+ const provInit=x=>{const k=!btEmpty(x.kode_operator)?x.kode_operator:btEmpty(x.operator_text)?x.kode_operator_requested:'',n=!btEmpty(x.operator_text)?x.operator_text:btEmpty(x.kode_operator)?x.operator_requested_text:'';
+  return !btEmpty(k)?{prov:k,operator_text:''}:!btEmpty(n)?{prov:'__other',operator_text:n}:{prov:'',operator_text:''}};
+ const provBody=v=>v.prov==='__other'?{operator_text:String(v.operator_text||'').trim()}:v.prov?{kode_operator:v.prov}:{};
  const sendR=(r,m,p)=>async b=>{try{return await btApi(m,p,b)}finally{again(r)}};
  const ymdOf=v=>btEmpty(v)?'':String(v).slice(0,10);
 
  /* ---------- 3.1 Book / Re-Book / Book again / Book new schedule ---------- */
  ACT.btdbook=key=>srvWork('Loading…',async()=>{const r=S.v,f=find(r,key);if(!f)return;const {t,l,x,h}=f,rs=x.after_issue_request,rebook=booked(x)&&!rs,no=needsOffer(x),who='requester',w=whatOf(x,h);
-  let al=[],op=[];try{al=await agents();if(!h&&isAir(x))op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type)}catch(e){btOops(e);return}
+  let al=[],op=[];try{al=await agents();if(!h)op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type)}catch(e){btOops(e);return}
   const eyebrow=no?'Book again · new offer':rs?'Book the new schedule':rebook?'Re-Book':'Step 1 of 3 · Book';
   const others=[].concat(l.transports||[],l.hotels||[]).filter(z=>z!==x&&booked(z)&&['confirmed','legacy_exempt'].includes(z.confirmation_status)&&!rowOff(z));
   const top=()=>{let o='<p class="small" style="margin:0 0 8px;font-weight:700;color:'+(no?'#B91C1C':'#1D4ED8')+'">'+esc(eyebrow)+'</p>';
@@ -423,19 +430,19 @@
    return o+'<div class="bt-sum" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px"><div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#64748B">REQUESTED BY THE TRAVELLER</div>'+rq.filter(z=>!btEmpty(z[1])).map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+'</div>'+
     '<div class="pf-gt">'+(no?'New offer':'Booking')+'</div>'};
   const F=[];
-  if(!h){if(isAir(x))F.push({k:'kode_operator',l:'Airline',t:'sel',opts:()=>op.map(z=>[z.kode,z.nama+'  ('+z.kode+')'])});else F.push({k:'operator_text',l:'Provider',t:'text',max:150})}
+  if(!h){if(isAir(x))F.push({k:'kode_operator',l:'Airline',t:'sel',opts:()=>op.map(z=>[z.kode,z.nama+'  ('+z.kode+')'])});else F.push(...provF(op))}
   F.push(...agentF(al));
   if(!h&&isAir(x))F.push({k:'flight_number',l:'Flight Number',t:'text',max:20});
   F.push({k:'tanggal_pesan',l:rebook?'Rebook date':'Order date',t:'date',req:h||rebook,msg:rebook?'Rebook date is required':'Order date is required'});
   F.push({k:'files',l:'Booking file',t:'file',multi:10,maxMb:5,ext:['pdf','jpg','jpeg','png','webp'],accept:'.pdf,.jpg,.jpeg,.png,.webp',req:!rebook,msg:'Select the booking file first',w:1,
    hint:rebook?'PDF / JPG / PNG / WEBP (optional, keeps the current file)':'PDF / JPG / PNG / WEBP'});
-  const d=Object.assign({kode_operator:x.kode_operator||x.kode_operator_requested||'',operator_text:x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text||'',flight_number:x.flight_number||'',
-   tanggal_pesan:rebook?btYmd(new Date()):ymdOf(x.tanggal_pesan)},agentInit(x));
+  const d=Object.assign({kode_operator:x.kode_operator||x.kode_operator_requested||'',flight_number:x.flight_number||'',
+   tanggal_pesan:rebook?btYmd(new Date()):ymdOf(x.tanggal_pesan)},agentInit(x),!h&&!isAir(x)?provInit(x):{});
   form({t:rowTitle(x,h),sub:rowWhen(x,h)+' · '+btTraveller(t),w:600,F,d,top,ok:no?'Send new offer':rebook?'Re-Book':'Book '+w,
    extra:()=>'<div class="bt-sum" style="grid-template-columns:1fr;margin:12px 0 0"><div style="font-size:11px;font-weight:700;color:#64748B">WHAT HAPPENS NEXT</div><div style="font-size:12.5px">1. The '+who+' gets this offer and accepts or rejects it.<br>2. Once accepted, you issue the '+(h?'booking':'ticket')+' and enter the price.</div></div>'+
     '<p class="mut small" style="margin:8px 0 0">The '+who+' answers this '+w+' only.</p>',
    go:async v=>{const fl=await files64(v.files),b=Object.assign({id:x.id},agentBody(v));
-    if(!h&&isAir(x)&&v.kode_operator)b.kode_operator=v.kode_operator;if(!h&&!isAir(x)&&v.operator_text)b.operator_text=v.operator_text;if(!h&&isAir(x)&&v.flight_number)b.flight_number=v.flight_number;if(v.tanggal_pesan)b.tanggal_pesan=v.tanggal_pesan;
+    if(!h&&isAir(x)&&v.kode_operator)b.kode_operator=v.kode_operator;if(!h&&!isAir(x))Object.assign(b,provBody(v));if(!h&&isAir(x)&&v.flight_number)b.flight_number=v.flight_number;if(v.tanggal_pesan)b.tanggal_pesan=v.tanggal_pesan;
     if(rebook){Object.assign(b,{id_round:x.id_current_booking_round,offer_version:x.offer_version});if(fl.length){b.file=fl[0].file;b.files=fl}return sendR(r,'PATCH',h?'replace_dinas_hotel_offer':'replace_dinas_transport_offer')(b)}
     b.files=fl;return sendR(r,'PATCH',h?'book_dinas_hotel':'book_dinas_transport')(b)}})});
 
