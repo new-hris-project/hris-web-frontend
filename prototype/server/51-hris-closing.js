@@ -23,7 +23,8 @@ async function xclLoad(p,light){const per=p.per,end=xMonthEnd(per),d={};
   xTry(()=>sapi('GET','medical/claims-payroll')).then(x=>d.med=x),
   xTry(()=>sapi('GET','payroll/rule-check?period='+per)).then(x=>d.rc=x),
   Promise.all(XCLT.map(([t,k])=>xTry(()=>sapi('GET','transactions?type='+encodeURIComponent(t)+'&counts=1&limit=1&'+(k==='period'?'period='+per:'date_to='+end))).then(x=>[t,x]))).then(x=>d.trx=x)];
- if(d.run&&!light)jobs.push((async()=>{const out=[];for(let pg=1;pg<=40;pg++){const o=await sapi('GET','payroll/runs/'+d.run.id+'/results?limit=500&page='+pg);out.push(...(o.rows||[]));if(out.length>=(+o.total||0)||!(o.rows||[]).length)break}return out})().then(v=>d.res={ok:1,v},e=>d.res={ok:0,err:e.message}));
+ /* the counts and the results with a net of zero or less, from the server: not every result of the month (the user: per page, 09-12-2026) */
+ if(d.run&&!light)jobs.push(sapi('GET','payroll/runs/'+d.run.id+'/results?summary=1').then(v=>d.res={ok:1,v},e=>d.res={ok:0,err:e.message}));
  await Promise.all(jobs);p.d=d}
 
 function xclChecks(per,d){const C=[],add=(s,t,txt,go,btn)=>C.push({s,t,txt,go,btn}),lab=r=>(IDX_R[r]||{}).l||r,few=(L,f)=>L.slice(0,5).map(f).join(', ')+(L.length>5?' and '+(L.length-5)+' more':'');
@@ -40,20 +41,20 @@ function xclChecks(per,d){const C=[],add=(s,t,txt,go,btn)=>C.push({s,t,txt,go,bt
  if(d.med&&d.med.ok){const L=(d.med.v||[]).filter(x=>x.status==='Open'&&(!x.period||x.period<=per));add(L.length?'warn':'ok','ESS medical claims are posted',L.length?L.length+' claim(s) are not posted in Medical › ESS Medical Claims: '+few(L,x=>x.employee_no)+'. Only posted claims are paid.':'No claim is waiting.','/ess_medical_claims','Open')}
  else add('na','ESS medical claims are posted',d.med?d.med.err:'');
  // 4. generated
- const R=d.res&&d.res.ok?d.res.v:[];
- add(d.run?'ok':'warn','Payroll of the month is generated',d.run?'Run '+(d.run.code||per)+' · '+(d.run.employees||R.length)+' employee(s) · status '+d.run.status+'.':'Payroll '+per+' is not generated yet.','/payroll_process',d.run?'Open':'Generate');
+ const R=d.res&&d.res.ok?d.res.v:{total:0,posted:0,nonpositive:[]};
+ add(d.run?'ok':'warn','Payroll of the month is generated',d.run?'Run '+(d.run.code||per)+' · '+(d.run.employees||R.total)+' employee(s) · status '+d.run.status+'.':'Payroll '+per+' is not generated yet.','/payroll_process',d.run?'Open':'Generate');
  // 5. everyone generated
  if(d.cand&&d.cand.ok){const L=d.cand.v||[];add(L.length?'warn':'ok','Every employee of the month is in the payroll',L.length?L.length+' employee(s) can be paid but are not generated: '+few(L,x=>x.employee_no+' '+x.full_name)+'.':'Nobody is missing.','/payroll_process','Open')}
  else add('na','Every employee of the month is in the payroll',d.cand?d.cand.err:'');
  // 6. take-home pay
- if(d.run){const L=R.filter(x=>+x.net<=0);add(L.length?'warn':'ok','Take-home pay is above zero',L.length?L.length+' employee(s) have a take-home pay of zero or less: '+few(L,x=>x.employee_no+' '+rp(+x.net||0))+'.':R.length+' result(s) checked.','/payroll_process','Open')}
+ if(d.run){const L=R.nonpositive||[];add(L.length?'warn':'ok','Take-home pay is above zero',L.length?L.length+' employee(s) have a take-home pay of zero or less: '+few(L,x=>x.employee_no+' '+rp(+x.net||0))+'.':R.total+' result(s) checked.','/payroll_process','Open')}
  // 7. special cases
  if(d.rc&&d.rc.ok){const L=d.rc.v.rows||[],pr=L.filter(x=>+x.share<1).length,nx=L.filter(x=>x.deferred).length,sp=L.filter(x=>+x.warning>0).length,cr=L.filter(x=>+x.carry>0).length;
   add('info','Special cases are reviewed',pr+' prorated · '+cr+' carried from last month · '+nx+' paid next month · '+sp+' with a warning-letter deduction. Check them before Post.',XRC,'Review')}
  // 8. comparison
  add('info','Compared with the manual or previous payroll','Optional: compare the slips with the Excel file of the manual or previous payroll, also before Post.',XCB,'Compare');
  // 9. posted
- if(d.run){const n=R.length,p=R.filter(x=>x.status==='Posted').length;add(n&&p===n?'ok':'warn','Payroll is posted',n&&p===n?'All '+n+' result(s) are posted.':p+' of '+n+' result(s) are posted.','/payroll_process','Open')}
+ if(d.run){const n=R.total,p=R.posted;add(n&&p===n?'ok':'warn','Payroll is posted',n&&p===n?'All '+n+' result(s) are posted.':p+' of '+n+' result(s) are posted.','/payroll_process','Open')}
  // 10. PPh 21 final of leavers
  if(d.fin&&d.fin.ok){const L=(d.fin.v||[]).filter(x=>(x.period||'')<=per);add(L.length?'warn':'ok','PPh 21 final of the leavers is done',L.length?L.length+' leaver(s) still need the PPh 21 final: '+few(L,x=>x.employee_no)+'. Do it after the salary of the month is posted.':'No leaver is waiting.','/pph_correction','Open')}
  else add('na','PPh 21 final of the leavers is done',d.fin?d.fin.err:'');
@@ -85,7 +86,7 @@ function xcbSheet(rows){for(let i=0;i<Math.min(15,rows.length);i++){const H=(row
 /* the item columns of a head row: "I01 - name" (not the "... Current" columns) and the take-home pay */
 function xcbItems(H){const items=[];H.forEach((h,c)=>{const m=h.match(/^([A-Z]\d+)\s*-\s*(.*)$/);if(m&&!/current$/i.test(h))items.push({c,code:m[1],name:m[2]});else if(/^(thp|take\s*home\s*pay)$/i.test(h))items.push({c,code:'THP',name:'Take-home pay'})});return items}
 async function xcbHris(p){const o=await sapi('GET','reports/payroll?menu=/salary_analysis&from='+p.per+'&to='+p.per+'&compare=1'),M={},NM={};(DB['/komponen_gaji']||[]).forEach(k=>{if(k.kode&&k.nama)NM[String(k.nama).trim().toLowerCase()]=k.kode});
- ((o.payruns||[])[0]||{rows:[]}).rows.forEach(x=>{const it={};(x.slip||[]).forEach(([c,k,a])=>{it[c]=(it[c]||0)+(+a||0)});it.THP=+((x.calc||{}).thp||0);((x.calc||{}).comp||[]).forEach(c=>{if(c[2]&&c[0])NM[String(c[0]).trim().toLowerCase()]=c[2]});M[String(x.nik)]={name:x.nama||'',st:x.status||'',it}});p.h=M;p.nm=NM}
+ ((o.payruns||[])[0]||{rows:[]}).rows.forEach(x=>{const it={};(x.slip||[]).forEach(([c,k,a])=>{let v=+a||0;if(k==='Deduction'&&/^I/i.test(String(c)))v=-v;it[c]=(it[c]||0)+v});it.THP=+((x.calc||{}).thp||0);((x.calc||{}).comp||[]).forEach(c=>{if(c[2]&&c[0])NM[String(c[0]).trim().toLowerCase()]=c[2]});M[String(x.nik)]={name:x.nama||'',st:x.status||'',it}});p.h=M;p.nm=NM}
 /* the same code; else the same name as an item of HRIS (e.g. I1102 - Biaya Driver 2 = I12); else the short code when only one column has it */
 function xcbAuto(c,items,nm,cols){if(items.has(c.code)||c.code==='THP')return c.code;const byName=nm[String(c.name).trim().toLowerCase()];if(byName&&items.has(byName))return byName;
  const p3=c.code.slice(0,3);return items.has(p3)&&cols.filter(x=>x.code.slice(0,3)===p3).length===1?p3:''}
@@ -101,14 +102,16 @@ function xcbRun(P){const S=P.sheet&&P.book?P.book[P.sheet]:null,F=S?xcbSheet(S):
 const xcbIt=k=>refFind('/komponen_gaji',k)||{},xcbItName=k=>xcbIt(k).nama||'',xcbItCat=k=>{const m=xcbIt(k);return (m.metode||'')+(m.sistem?(m.metode?' (':'System (')+m.sistem+')':'')||'-'};
 SRVX[XCB]=r=>{const P=xp(r);P.per=P.per||(SRV.lastPer||TODAY.slice(0,7));P.tol=P.tol||1;
  if(!xLoad(r,xcbHris))return xWait(r,'Compare with Manual or Previous Payroll');
- const X=xcbRun(P),sheets=P.book?Object.keys(P.book):[];
+ const sheets=P.book?Object.keys(P.book):[],X=P.book&&P.go?xcbRun(P):null;
  let h=ph('Compare with Manual or Previous Payroll','Compare the slips of HRIS (also before Post) with an Excel file of the manual or previous payroll system, per employee and per item. The file stays in this browser.')+
   '<div class="card tbar" style="margin-bottom:16px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xcbper" value="'+esc(P.per)+'"></label>'+
-  '<label class="row small" style="gap:6px">Excel file<input type="file" accept=".xlsx" data-chg="xcbfile"></label>'+
+  '<label class="row small" style="gap:6px">Excel file<input type="file" accept=".xlsx" data-chg="xcbfile" aria-describedby="xcbfn"></label>'+
+  '<span id="xcbfn" class="small" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(P.fname||'')+'">'+(P.fname?ic('file',14)+' <b style="font-weight:600">'+esc(P.fname)+'</b>':'<span class="mut">No file uploaded</span>')+'</span>'+
   (sheets.length?'<label class="row small" style="gap:6px">Sheet<select data-chg="xcbsheet">'+sheets.map(s=>'<option'+(s===P.sheet?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>':'')+
-  '<label class="row small" style="gap:6px">Difference from<input type="number" min="0" step="1" style="width:90px" data-chg="xcbtol" value="'+esc(P.tol)+'"></label>'+
-  '<span class="mut small">HRIS: '+Object.keys(P.h||{}).length+' employee(s) in '+esc(P.per)+(P.fname?' · file: '+esc(P.fname):'')+'</span></div>';
+  '<label class="row small" style="gap:6px">Difference from<input data-money type="number" min="0" step="1" style="width:90px" data-chg="xcbtol" value="'+esc(P.tol)+'"></label>'+
+  B('Check','xcbgo',{p:1,i:'check',dis:!P.book})+'<span class="mut small">HRIS: '+Object.keys(P.h||{}).length+' employee(s) in '+esc(P.per)+'</span></div>';
  if(!P.book)return h+'<section class="card"><p class="mut">Choose the Excel file of the manual or previous payroll (salary analysis: one row per employee, a column Employee ID and item columns such as "I01 - Gaji Pokok" and THP).</p></section>';
+ if(!P.go)return h+'<section class="card"><p class="mut">File uploaded. Choose the sheet and the difference, then press <b>Check</b>.</p></section>';
  if(!X)return h+'<section class="card"><p class="warn">This sheet has no column Employee ID (or NIK) with item columns such as "I01 - Gaji Pokok". Choose another sheet.</p></section>';
  const cards=[['Employees in both',X.both],['With a difference',X.emp],['Only in the file',X.onlyOld.length],['Only in HRIS',X.onlyNew.length]];
  h+='<div class="row" style="gap:12px;margin-bottom:16px;flex-wrap:wrap">'+cards.map(c=>'<div class="card" style="min-width:150px;padding:12px 16px"><div class="mut small">'+c[0]+'</div><div style="font-size:22px;font-weight:600">'+c[1]+'</div></div>').join('')+B('Download Excel','xcbxl',{sm:1,i:'download'})+'</div>';
@@ -116,7 +119,7 @@ SRVX[XCB]=r=>{const P=xp(r);P.per=P.per||(SRV.lastPer||TODAY.slice(0,7));P.tol=P
  h+='<section class="card" style="overflow:hidden;margin-bottom:16px"><div class="tbar"><b>Differences per item</b></div>'+xTable([['Item'],['Item name'],['Category'],['Employees',1],['Old payroll',1],['HRIS',1],['HRIS − old',1]],PT.map(([t,q])=>'<tr class="click" data-act="xcbit" data-id="'+esc(t)+'"><td>'+esc(t)+(P.it===t?' ◂':'')+'</td><td>'+esc(xcbItName(t))+'</td><td>'+esc(xcbItCat(t))+'</td><td class="r">'+q.n+'</td><td class="r">'+xAmt(q.a)+'</td><td class="r">'+xAmt(q.b)+'</td><td class="r">'+xAmt(q.b-q.a)+'</td></tr>'),'No difference.')+'</section>';
  const q=(P.q||'').toLowerCase(),D=X.diff.filter(d=>(!P.it||d[2]===P.it)&&(!q||(d[0]+' '+d[1]).toLowerCase().includes(q))),PS=25,pg=Math.min(P.pg||1,Math.max(1,Math.ceil(D.length/PS)));
  h+='<section class="card" style="overflow:hidden;margin-bottom:16px"><div class="tbar"><b>Differences per employee</b>'+(P.it?B('All items','xcbit',{sm:1,id:''}):'')+'<div class="sin">'+ic('search',16)+'<input data-chg="xcbq" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div><span class="mut small">'+D.length+' line(s)</span></div>'+
-  xTable([['Employee ID'],['Name'],['Item'],['Item name'],['Category'],['Old payroll',1],['HRIS',1],['HRIS − old',1]],D.slice((pg-1)*PS,pg*PS).map(d=>'<tr><td>'+esc(d[0])+'</td><td>'+esc(d[1])+'</td><td>'+esc(d[2])+'</td><td>'+esc(xcbItName(d[2]))+'</td><td>'+esc(xcbItCat(d[2]))+'</td><td class="r">'+xAmt(d[3])+'</td><td class="r">'+xAmt(d[4])+'</td><td class="r">'+xAmt(d[5])+'</td></tr>'),'No difference.')+
+  xTable([['Employee ID'],['Name'],['Join Date'],['Termination Date'],['Item'],['Item name'],['Category'],['Old payroll',1],['HRIS',1],['HRIS − old',1]],D.slice((pg-1)*PS,pg*PS).map(d=>{const e=empBy(d[0])||{};return '<tr><td>'+esc(d[0])+'</td><td>'+esc(d[1])+'</td><td class="nowrap">'+esc(e.tanggal_bergabung?dfmt(e.tanggal_bergabung):'')+'</td><td class="nowrap">'+esc(e.tanggal_resign?dfmt(e.tanggal_resign):'')+'</td><td>'+esc(d[2])+'</td><td>'+esc(xcbItName(d[2]))+'</td><td>'+esc(xcbItCat(d[2]))+'</td><td class="r">'+xAmt(d[3])+'</td><td class="r">'+xAmt(d[4])+'</td><td class="r">'+xAmt(d[5])+'</td></tr>'}),'No difference.')+
   '<div class="tbar">'+B('Previous','xcbpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(D.length/PS))+'</span>'+B('Next','xcbpg',{sm:1,id:pg+1,dis:pg*PS>=D.length})+'</div></section>';
  if(X.onlyOld.length||X.onlyNew.length)h+='<section class="card" style="margin-bottom:16px"><b>Not in both</b><p class="small">Only in the file: '+esc(X.onlyOld.slice(0,30).map(x=>x[0]+' '+x[1]).join(', ')||'-')+(X.onlyOld.length>30?' …':'')+'</p><p class="small">Only in HRIS: '+esc(X.onlyNew.slice(0,30).map(x=>x[0]+' '+x[1]).join(', ')||'-')+(X.onlyNew.length>30?' …':'')+'</p></section>';
  h+='<section class="card" style="overflow:hidden"><div class="tbar"><b>Columns of the file and the item of HRIS</b><span class="mut small">A code of HRIS is chosen when it is the same; the choice is kept in this browser.</span></div>'+
@@ -127,13 +130,15 @@ CHG.xcbtol=el=>{xp(XCB).tol=Math.max(0,+el.value||0);render()};
 CHG.xcbq=el=>{const P=xp(XCB);P.q=el.value;P.pg=1;render()};
 CHG.xcbsheet=el=>{const P=xp(XCB);P.sheet=el.value;P.pg=1;P.it='';render()};
 CHG.xcbmap=el=>{const m=xcbMapGet();m[el.dataset.k]=el.value;xcbMapSet(m);xp(XCB).pg=1;render()};
-CHG.xcbfile=async el=>{const f=el.files&&el.files[0],P=xp(XCB);if(!f)return;try{P.book=await xlsxReadAll(await f.arrayBuffer());P.fname=f.name;const names=Object.keys(P.book);P.sheet=names.find(s=>xcbSheet(P.book[s]))||names[0];P.pg=1;P.it='';render()}catch(e){toast('This file cannot be read: '+e.message)}};
+/* the comparison runs when the user presses Check after the upload (the user, 10-12-2026) */
+ACT.xcbgo=()=>{const P=xp(XCB);if(!P.book)return;P.go=true;P.pg=1;P.it='';render()};
+CHG.xcbfile=async el=>{const f=el.files&&el.files[0],P=xp(XCB);if(!f)return;try{P.book=await xlsxReadAll(await f.arrayBuffer());P.fname=f.name;P.go=false;const names=Object.keys(P.book);P.sheet=names.find(s=>xcbSheet(P.book[s]))||names[0];P.pg=1;P.it='';render()}catch(e){toast('This file cannot be read: '+e.message)}};
 ACT.xcbit=id=>{const P=xp(XCB);P.it=P.it===id?'':id;P.pg=1;render()};
 ACT.xcbpg=id=>{xp(XCB).pg=+id;render()};
 ACT.xcbxl=()=>{const P=xp(XCB),X=xcbRun(P);if(!X)return;
  saveXlsx('Compare with previous payroll '+P.per,xlsxBuild([
   {name:'Per item',rows:[['Item','Item name','Category','Employees','Old payroll','HRIS','HRIS - old']].concat(Object.entries(X.per).map(([t,q])=>[t,xcbItName(t),xcbItCat(t),q.n,q.a,q.b,q.b-q.a])),opt:{head:1,freeze:1}},
-  {name:'Per employee',rows:[['Employee ID','Name','Item','Item name','Category','Old payroll','HRIS','HRIS - old']].concat(X.diff.map(d=>[d[0],d[1],d[2],xcbItName(d[2]),xcbItCat(d[2]),d[3],d[4],d[5]])),opt:{head:1,freeze:1,textCols:[0]}},
+  {name:'Per employee',rows:[['Employee ID','Name','Join Date','Termination Date','Item','Item name','Category','Old payroll','HRIS','HRIS - old']].concat(X.diff.map(d=>{const e=empBy(d[0])||{};return [d[0],d[1],e.tanggal_bergabung||'',e.tanggal_resign||'',d[2],xcbItName(d[2]),xcbItCat(d[2]),d[3],d[4],d[5]]})),opt:{head:1,freeze:1,textCols:[0]}},
   {name:'Not in both',rows:[['Employee ID','Name','Where']].concat(X.onlyOld.map(x=>[x[0],x[1],'Only in the file']),X.onlyNew.map(x=>[x[0],x[1],'Only in HRIS'])),opt:{head:1,textCols:[0]}},
   {name:'Columns',rows:[['Column of the file','Item of HRIS']].concat(X.cols.map(c=>[c.code+' - '+c.name,c.to||'(not compared)'])),opt:{head:1}}]))};
 

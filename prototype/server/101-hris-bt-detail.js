@@ -371,7 +371,8 @@
   return '<div class="btd-c"><div class="btd-ct">'+ic('user',16)+'<span style="flex:1">Passengers</span>'+right+'</div>'+(P.length?'<div class="btd-sec" style="border:0;margin:0;padding:0;overflow-x:auto"><table style="min-width:640px"><thead><tr><th>Name</th><th>Type</th><th>KTP / NIK</th><th>Phone</th><th>Passport</th>'+(A.edit?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="mut small">No passengers</p>')+'</div>'};
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
  ACT.btddt=k=>{D(S.v).dtab=k;render()};
- ACT.btdref=()=>{const r=S.v;load(r);if(window.btReload)window.btReload(r,1)};
+ /* Refresh of a trip detail only; on the Business Trip Dashboard and Purchase Report (99-hris-bt-dash.js) Refresh keeps its own action */
+ {const _ref101=ACT.btdref;ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return _ref101?_ref101.apply(this,arguments):undefined;load(r);if(window.btReload)window.btReload(r,1)}}
  {const _m101=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btdet')return _m101();const r=S.v,s=D(r),t=s.data;if(!t)return _m101();const A=acc(r,t);
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto;background:#F8FAFC">'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0;flex:1">'+esc('Trip details · '+btTraveller(t))+'</h2><button type="button" class="bt-ib" data-act="btdetx" title="Close" aria-label="Close">'+ic('xx',16)+'</button></div>'+

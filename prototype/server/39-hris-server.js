@@ -41,7 +41,7 @@ function srvData(fields,r){const o={};Object.keys(fields).forEach(k=>{const v=r[
 function srvEmp(x){return {id:x.id,nik:x.employee_no,nama:x.full_name,status:x.employment_status,kode_perusahaan:x.company_code,nama_perusahaan:nmOf('/perusahaan',x.company_code)||'',kode_department:x.department_code,department:nmOf('/department',x.department_code)||'',
  kode_posisi:x.job_title_code,posisi:nmOf('/posisi',x.job_title_code)||'',kode_tingkat_jabatan:x.job_level_code,tingkat_jabatan:nmOf('/tingkat_jabatan',x.job_level_code)||'',kode_tipe_karyawan:x.employee_type_code,tipe_karyawan:nmOf('/tipe_karyawan',x.employee_type_code)||'',
  kode_lokasi_fisik:x.physical_location_code,lokasi_fisik:nmOf('/lokasi',x.physical_location_code)||'',kode_lokasi_payroll:x.payroll_location_code,lokasi_payroll:nmOf('/lokasi',x.payroll_location_code)||'',tanggal_bergabung:x.join_date||'',tanggal_awal:x.start_date||'',
- tanggal_resign:x.resign_date||'',kontrak_awal:x.contract_start||'',kontrak_akhir:x.contract_end||'',kode_gol:x.grade_code||'',tenaga_asing:x.is_foreign_worker===true||x.is_foreign_worker===1||x.is_foreign_worker==='Yes'?'Yes':'No'}}
+ tanggal_resign:x.resign_date||'',kontrak_awal:x.contract_start||'',kontrak_akhir:x.contract_end||'',kode_gol:x.grade_code||'',kode_terminasi:x.termination_code||'',terminasi:nmOf('/__terminasi',x.termination_code)||x.termination_code||'',tenaga_asing:x.is_foreign_worker===true||x.is_foreign_worker===1||x.is_foreign_worker==='Yes'?'Yes':'No'}}
 
 /* ---------- changes that are not connected ---------- */
 const SRVWATCH=k=>k.startsWith('/')||['payruns','thr','so','leaveBal','medBal','att','pph21Final','sevTab'].includes(k);
@@ -66,7 +66,7 @@ save=function(){if(!SRV.ready||SRV.busy)return;if(srvCheck().length)setTimeout(s
 /* ---------- loading ---------- */
 async function srvLists(){const B_=await sapi('GET','masters/bundle');
  const C=await sapi('GET','masters/collections');SRV.cols={};C.forEach(c=>{SRV.cols[c.collection]=Object.assign({full:true},c)});
- Object.keys(B_).forEach(k=>{if(!SRV.cols[k])SRV.cols[k]={collection:k,full:false,fields:{},buttons:[]};SRV.cols[k].full=B_[k].full});
+ Object.keys(B_).forEach(k=>{if(!SRV.cols[k])SRV.cols[k]={collection:k,full:false,fields:{},buttons:[]};SRV.cols[k].full=B_[k].full;SRV.cols[k].inB=1});
  /* all rows first, then the names: one list can refer to another */
  /* in the order they were added, as on port 3100: the first record is the default of some screens */
  Object.keys(B_).forEach(k=>{DB[dsOf(k)]=B_[k].rows.map((x,i)=>srvMaster(k,x,i)).sort((a,b)=>(a.id>0&&b.id>0)?a.id-b.id:0)});Object.keys(B_).forEach(k=>DB[dsOf(k)].forEach(r=>srvNames(k,r)));srvLink()}
@@ -123,6 +123,9 @@ const _pageSrv=page;page=function(){const r=S.v;if(!S.auth)return _pageSrv.apply
 ACT.srvretry=r=>{delete SRV.err[r];srvLoad(r).then(render);render()};ACT.srvemp=n=>{delete SRV.emp[n];render()};
 /* a connected screen is read again when it is opened */
 const _goSrv=go;go=function(r){if(SRV.ready&&!SRV.busy&&srvCheck().length)setTimeout(srvNot,0);const out=_goSrv.apply(this,arguments);
+ /* a master list with server paging only reads its page again, not every page of the master (2.9 MB for Organization -
+    Job Title, 09-12-2026); the whole master for the choice lists came with the start and after each change */
+ if(SRV.ready&&S.v===r&&typeof xmOn==='function'&&xmOn(r)){if(XM[r])XM[r].key='';return out}
  if(SRV.ready&&S.v===r&&!SRV.drawer&&srvOn(r)&&r!==SRVPDC&&SRV.loaded[r]&&Date.now()-(SRV.lastLoad[r]||0)>3000)srvLoad(r).then(()=>{if(S.v===r&&!S.drawer&&!S.modal)render()});return out};
 
 /* ---------- Add and Edit ---------- */
@@ -136,9 +139,16 @@ doSave=function(){const D=S.drawer;if(!D||SRV.busy)return;const route=D.r;if(!sr
  const show=(er,msg)=>{D.err=er;D.vals=vals;D.gerr=msg;render();const el=document.querySelector('[aria-invalid="true"]');if(el)el.focus()};
  if(Object.keys(E).length){show(E,'Please check the highlighted fields.');return}
  D.rid=D.rid||srvId();
- srvWork('Saving on the server…',async()=>{try{await srvSend(route,r,old,D.rid)}
+ srvWork('Saving on the server…',async()=>{let x;try{x=await srvSend(route,r,old,D.rid)}
   catch(e){const er={};Object.keys(e.errors||{}).forEach(k=>{er[k==='employee_no'?'nik':k]=esc([].concat(e.errors[k])[0])});return ()=>show(er,esc(e.message))}
-  await srvLoad(route);return ()=>{S.drawer=null;/* the unsent draft of this form is gone once it is saved, so the next Add starts empty */if(!old&&typeof adClear==='function')adClear(route);const P=pst(route);if(SRV.types[route]&&!old)P.ttab='Todo';render();toast(old?'Saved on the server.':'Added on the server.')}}).then(f=>f&&f())};
+  if(!srvPut(route,x))await srvLoad(route);return ()=>{S.drawer=null;/* the unsent draft of this form is gone once it is saved, so the next Add starts empty */if(!old&&typeof adClear==='function')adClear(route);const P=pst(route);if(SRV.types[route]&&!old)P.ttab='Todo';render();toast(old?'Saved on the server.':'Added on the server.')}}).then(f=>f&&f())};
+/* a saved master record is put in the list of the browser as the server answered it, instead of reading every page of the
+   master again (43 requests for Organization - Job Title, 09-12-2026); the shown page is read again. Not for a transaction,
+   a master with a secret field (the answer is masked) or Salary Component (its rows are worked out after reading) */
+function srvPut(route,x){const c=SRV.cols[route];if(SRV.types[route]||!c||!c.full||!x||!x.id||!x.data||route==='/komponen_gaji'||Object.values(c.fields||{}).some(f=>f&&f.secret))return false;
+ const k=dsOf(route),L=DB[k]=DB[k]||[],row=srvNames(route,srvMaster(route,x,0)),i=L.findIndex(y=>String(y.id)===String(x.id));if(i<0)L.push(row);else L[i]=row;
+ if(k==='/trn_department'||k==='/trn_posisi'){srvLink();srvKeep('/trn_department');srvKeep('/trn_posisi')}else srvKeep(k);
+ SRV.lastLoad[route]=Date.now();if(typeof XM!=='undefined'&&XM[route])XM[route].key='';return true}
 const srvDel=()=>{S.modal=null;srvInfo('Not deleted',['Records on the server are not deleted, so their history stays. Make a master record Inactive, or use Cancel for a transaction that is still open.'])};
 ACT.delok=srvDel;doBulk=function(route,act){if(act==='Delete')srvDel();else srvNot()};doImport=srvNot;
 
@@ -214,9 +224,9 @@ async function srvBoot(){const root=document.getElementById('root');root.innerHT
   /* an empty start: no sample data and no data of the browser */
   DB={};Object.keys(CFG).forEach(k=>{DB[dsOf(k)]=[]});Object.assign(DB,{perms:{},payruns:[],thr:[],leaveBal:[],medBal:[],att:[],so:[],policy:{},audit:[],__x:{}});srvUser();
   (await sapi('GET','transactions/types')).forEach(t=>{if(SRVOFF.includes(t.type))return;SRV.types[t.type]=t;LIVE.add(t.type)});
-  await srvLists();await srvEmps();Object.keys(SRV.cols).forEach(r=>{if(CFG[r]){LIVE.add(r);SRV.loaded[r]=1;SRV.lastLoad[r]=Date.now()}});
+  await srvLists();await srvEmps();Object.keys(SRV.cols).forEach(r=>{if(CFG[r]){LIVE.add(r);/* a list that is not in the start bundle (the salary masters) has no rows yet: it is read when opened (Salary by Criteria was empty once the start became fast, 09-12-2026) */const b=SRV.cols[r].inB;SRV.loaded[r]=b||r!=="/kriteria_gaji"?1:0;SRV.lastLoad[r]=b?Date.now():0}});
   S.auth=true;S.P={};
   /* a refresh stays on the menu that was open (its address after #), the user, 03-12-2026 */
-  const hv=(()=>{try{return decodeURIComponent(location.hash||'').replace(/^#/,'')}catch(e){return ''}})();S.v=hv&&hv[0]==='/'&&(CFG[hv]||IDX[hv])?hv:'/dashboard';
+  const hv=(()=>{try{return decodeURIComponent(location.hash||'').replace(/^#/,'')}catch(e){return ''}})();S.v=hv&&hv[0]==='/'&&(CFG[hv]||IDX[hv])?hv:'/dashboard';/* after a login every menu is closed; a refresh opens only the path of its menu (the user, 10-12-2026) */S.open=new Set();if(S.v!=='/dashboard')openPath(S.v);
   SRVPRE.p={};srvKeepAll();render();srvKeepAll();SRV.ready=true;if(S.v!=='/dashboard')setTimeout(()=>{try{go(S.v)}catch(e){render()}},0)}
  catch(e){console.error(e);if(SRV.me||e.status===0||e.status>=400){root.innerHTML='<div style="max-width:560px;margin:80px auto;padding:24px;font:15px/1.5 system-ui,sans-serif"><h1 style="font-size:20px">HRIS could not be opened</h1><p>'+esc(e.message)+'</p><p>Nothing was changed. Reload this page to try again.</p></div>'}}}

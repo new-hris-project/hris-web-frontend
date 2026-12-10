@@ -8,17 +8,25 @@
 
 /* ---------- C&B Diary ---------- */
 const XDIARY={'/employee_movement':'Personnel Change (PCN)','/trn_personal_salary':'Personal Salary','/ScreenSalaryAdjustment':'Salary Adjustment','/new_employee':'New Employee'};
-SRVX['/trn_cnb_diary']=r=>{if(!xLoad(r,async P=>{let out=[],before='';for(let i=0;i<10;i++){const d=await sapi('GET','audit-logs?limit=200&routes='+encodeURIComponent(Object.keys(XDIARY).join(','))+(before?'&before_id='+before:''));out=out.concat(d);if(d.length<200)break;before=d[d.length-1].id}
-  P.rows=out.filter(x=>/^(Post|Unpost|Approve|Unapprove|Cancel|Reject|Add|Upload)/i.test(x.action||''))}))return xWait(r,'C&B Diary Log');
- const P=xp(r),q=(P.q||'').toLowerCase(),R=P.rows.filter(x=>!q||[x.record,x.detail,x.user_name,x.action,XDIARY[x.route]].join(' ').toLowerCase().includes(q));
- const PS=25,pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS))),show=R.slice((pg-1)*PS,pg*PS);
+/* the server sends one page of 25 with the total; the search is done by the server (number, detail, user, action, model)
+   (up to 2,000 log rows were read at once before, 1.8 MB, 09-12-2026) */
+const XDACT='Post,Unpost,Approve,Unapprove,Cancel,Reject,Add,Upload',XDPS=25;
+const xdQ=q=>'audit-logs?routes='+encodeURIComponent(Object.keys(XDIARY).join(','))+'&actions='+XDACT+(q?'&search='+encodeURIComponent(q)+'&search_routes='+encodeURIComponent(Object.keys(XDIARY).filter(k=>XDIARY[k].toLowerCase().includes(q.toLowerCase())).join(',')):'');
+SRVX['/trn_cnb_diary']=r=>{const P=xp(r),q=(P.q||'').trim(),key=q+'#'+(P.pg||1);
+ if(P.key!==key&&P.busy!==key){P.busy=key;sapi('GET',xdQ(q)+'&page='+(P.pg||1)+'&limit='+XDPS).then(d=>{P.res=d;P.key=key;delete P.err},e=>{P.err=e.message;P.key=key}).then(()=>{if(P.busy===key)P.busy='';if(S.v===r&&!S.modal)render()})}
+ if(!P.res)return P.err?ph('C&B Diary Log','')+'<div class="banner" role="alert">'+esc(P.err)+'</div>':xWait(r,'C&B Diary Log');
+ const tot=+P.res.total||0,PS=XDPS,pg=Math.min(P.pg||1,Math.max(1,Math.ceil(tot/PS))),show=P.res.rows,R={length:tot};
  const val=v=>v==null?'':typeof v==='object'?Object.entries(v).filter(([k])=>!/^(__|version)/.test(k)).slice(0,6).map(([k,x])=>k+': '+(typeof x==='object'?JSON.stringify(x):x)).join(' · '):String(v);
  return ph('C&B Diary Log','Postings of salary and job changes (PCN, Personal Salary, Salary Adjustment, New Employee), newest first')+'<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('search',16)+'<input data-chg="xdq" placeholder="Search number, employee, user…" value="'+esc(P.q||'')+'"></div><span class="mut small">'+R.length+' record(s)</span>'+B('Download Excel','xdxl',{sm:1,i:'download'})+'</div>'+
   xTable([['Date'],['Model'],['Action'],['Record'],['Before'],['After'],['By']],show.map(x=>'<tr><td class="nowrap">'+esc(String(x.occurred_at||'').slice(0,16))+'</td><td>'+esc(XDIARY[x.route]||x.route)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.record||'')+(x.detail?'<div class="mut small">'+esc(x.detail)+'</div>':'')+'</td><td class="small">'+esc(val(x.before_value))+'</td><td class="small">'+esc(val(x.after_value))+'</td><td>'+esc(x.user_name||x.user_code||'')+'</td></tr>'),'No postings yet.')+
-  '<div class="tbar">'+B('Previous','xdpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+'</span>'+B('Next','xdpg',{sm:1,id:pg+1,dis:pg*PS>=R.length})+'</div></section>'};
+  '<div class="tbar">'+B('Previous','xcdpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+'</span>'+B('Next','xcdpg',{sm:1,id:pg+1,dis:pg*PS>=R.length})+'</div></section>'};
 CHG.xdq=el=>{const P=xp('/trn_cnb_diary');P.q=el.value;P.pg=1;render()};
-ACT.xdpg=id=>{xp('/trn_cnb_diary').pg=+id;render()};
-ACT.xdxl=()=>{const P=xp('/trn_cnb_diary');offerCsv('C&B Diary Log',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))};
+/* own name: "xdpg" is the pager of Personal Data Change (75-hris-pagination.js), so Next did nothing here (09-12-2026) */
+ACT.xcdpg=id=>{xp('/trn_cnb_diary').pg=Math.max(1,+id||1);render()};
+/* the Excel reads every row of the search when it is clicked, 200 per request */
+ACT.xdxl=()=>{const P0=xp('/trn_cnb_diary'),q=(P0.q||'').trim();srvWork('Reading the log…',async()=>{const P={rows:[]};
+  try{for(let p=1;p<=500;p++){const d=await sapi('GET',xdQ(q)+'&page='+p+'&limit=200');P.rows=P.rows.concat(d.rows);if(!d.rows.length||P.rows.length>=d.total)break}}catch(e){return ()=>toast(esc(e.message),'err')}
+  return ()=>offerCsv('C&B Diary Log',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))}).then(f=>f&&f())};
 
 /* ---------- Performance Allowance, Prorate & Leave Travel Check ---------- */
 const XRC='/payroll_rule_check';
@@ -81,23 +89,23 @@ ACT.xfall=()=>{const P=xp(XFIN);P.sel=new Set((P.cases||[]).filter(c=>!c.why).ma
  * One list of all employees with their tax data: PTKP, NPWP, PPh method (template) and KPP, in force today.
  * Tab "Not Define" shows who misses one of them. A click opens one form that saves the three records from a start date
  * (the record before ends the day before). The menus Employee PTKP, Employee PPh Method and Employee KPP open this list. */
-const XED='/employee_ptkp',XEDK={PTKP:'/ptkp',PPH_TEMPLATE:'/pph_template',KPP:'/kpp'},XEDL={PTKP:'PTKP',PPH_TEMPLATE:'PPh Method (Template)',KPP:'KPP'};
-['/employee_template_pph','/employee_kpp'].forEach(r=>{SRVX[r]=p=>{setTimeout(()=>{if(S.v===p)go(XED)},0);return srvWait(p)}});
+const XKC='/employee_kpp',XED='/employee_ptkp',XEDK={PTKP:'/ptkp',PPH_TEMPLATE:'/pph_template',KPP:'/kpp'},XEDL={PTKP:'PTKP',PPH_TEMPLATE:'PPh Method (Template)',KPP:'KPP'};
+['/employee_template_pph'].forEach(r=>{SRVX[r]=p=>{setTimeout(()=>{if(S.v===p)go(XED)},0);return srvWait(p)}});
 const xEdName=(kind,c)=>{const m=(DB[XEDK[kind]]||[]).find(x=>String(x.kode)===String(c));return c?(c+(m&&m.nama?' - '+m.nama:'')):''};
 SRVX[XED]=r=>{if(!SRV.loaded[SRVPDC]){srvLoad(SRVPDC).then(()=>{if(S.v===r)render()});return srvWait(r)}
- if(!xLoad(r,async P=>{P.cur=await sapi('GET','employees/assignments?kinds=PTKP,PPH_TEMPLATE,KPP')}))return xWait(r,'PPh-21 Employee Define');
+ if(!xLoad(r,async P=>{P.cur=await sapi('GET','employees/assignments?kinds=PTKP,PPH_TEMPLATE,KPP&latest=1')}))return xWait(r,'PPh-21 Employee Define');
  const P=xp(r),cur=P.cur||{},tab=P.et||'all',q=(P.q||'').toLowerCase(),st=P.es===undefined?'Active':P.es,co=P.ec||'';
- const rec=(k,e)=>(cur[k]||{})[e.nik],miss=e=>['PTKP','PPH_TEMPLATE','KPP'].filter(k=>!rec(k,e)).map(k=>XEDL[k]).concat(e.npwp?[]:['NPWP']);
+ const rec=(k,e)=>(cur[k]||{})[e.nik],xEnd=e=>{const x=['PTKP','PPH_TEMPLATE','KPP'].map(k=>rec(k,e)).find(x=>x&&x.effective_to);return x?x.effective_to:''},miss=e=>['PTKP','PPH_TEMPLATE','KPP'].filter(k=>!rec(k,e)).map(k=>XEDL[k]).concat(e.npwp?[]:['NPWP']);
  const all=(DB[SRVPDC]||[]).filter(e=>(!st||e.status===st)&&(!co||e.kode_perusahaan===co)&&(!q||(e.nik+' '+e.nama).toLowerCase().includes(q)));
  const nd=all.filter(e=>miss(e).length),R=tab==='nd'?nd:all,PS=pgSize(r),pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS))),show=R.slice((pg-1)*PS,pg*PS);
  const cos=[...new Set((DB[SRVPDC]||[]).map(e=>e.kode_perusahaan).filter(Boolean))].sort();
  const tabs='<div class="row" style="gap:6px;margin-bottom:14px">'+[['all','Status ('+all.length+')'],['nd','Not Define ('+nd.length+')']].map(x=>B(x[1],'xedtab',{sm:1,p:tab===x[0],id:x[0]})).join('')+B('Reload','xedrel',{sm:1})+'</div>';
- return ph('PPh-21 Employee Define','The tax data of each employee in force today: PTKP, NPWP, PPh method and KPP. Click an employee to change it from a start date.')+tabs+
+ return ph('PPh-21 Employee Define','The tax data of each employee in force today (or the last one): PTKP, NPWP, PPh method and KPP. End Date: filled when a termination is posted. Click an employee to change it from a start date.')+tabs+
   '<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('srch',16)+'<input data-chg="xedq" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+
   '<label class="row small" style="gap:6px">Company<select data-chg="xedco"><option value="">All</option>'+cos.map(c=>'<option'+(c===co?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
   '<label class="row small" style="gap:6px">Employee<select data-chg="xedst">'+[['Active','Active'],['Inactive','Inactive'],['','All']].map(o=>'<option value="'+o[0]+'"'+(o[0]===st?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+B('Download Excel','xedxl',{sm:1,i:'download'})+'</div>'+
-  xTable([['Employee ID'],['Name'],['Company'],['PTKP'],['NPWP'],['PPh Method'],['KPP'],['Start Date'],['Foreign'],['Gender'],tab==='nd'?['Not defined']:['']],show.map(e=>{const p=rec('PTKP',e),t=rec('PPH_TEMPLATE',e),k=rec('KPP',e);
-   return '<tr class="click" data-act="xedopen" data-id="'+esc(e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td><td>'+esc(e.kode_perusahaan||'')+'</td><td>'+esc(p?p.code:'')+'</td><td>'+esc(e.npwp||'')+'</td><td>'+esc(t?xEdName('PPH_TEMPLATE',t.code):'')+'</td><td>'+esc(k?xEdName('KPP',k.code):'')+'</td><td class="nowrap">'+esc(p&&p.effective_from?dfmt(p.effective_from):'')+'</td><td>'+(e.tenaga_asing?'Yes':'')+'</td><td>'+esc(e.jenis_kelamin||'')+'</td><td class="small">'+(tab==='nd'?'<span class="err">'+esc(miss(e).join(', '))+'</span>':'')+'</td></tr>'}),tab==='nd'?'Every employee is defined.':'No employee matches.')+
+  xTable([['Employee ID'],['Name'],['Company'],['PTKP'],['NPWP'],['PPh Method'],['KPP'],['Start Date'],['End Date'],['Foreign'],['Gender'],tab==='nd'?['Not defined']:['']],show.map(e=>{const p=rec('PTKP',e),t=rec('PPH_TEMPLATE',e),k=rec('KPP',e);
+   return '<tr class="click" data-act="xedopen" data-id="'+esc(e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td><td>'+esc(e.kode_perusahaan||'')+'</td><td>'+esc(p?p.code:'')+'</td><td>'+esc(e.npwp||'')+'</td><td>'+esc(t?xEdName('PPH_TEMPLATE',t.code):'')+'</td><td>'+esc(k?xEdName('KPP',k.code):'')+'</td><td class="nowrap">'+esc(p&&p.effective_from?dfmt(p.effective_from):'')+'</td><td class="nowrap">'+esc(xEnd(e)?dfmt(xEnd(e)):'')+'</td><td>'+(e.tenaga_asing?'Yes':'')+'</td><td>'+esc(e.jenis_kelamin||'')+'</td><td class="small">'+(tab==='nd'?'<span class="err">'+esc(miss(e).join(', '))+'</span>':'')+'</td></tr>'}),tab==='nd'?'Every employee is defined.':'No employee matches.')+
   pgBar37(r,R.length,PS,pg)+'</section>'};
 const pgBar37=(r,n,PS,pg)=>'<div class="tbar"><label class="row small" style="gap:6px">Rows<select data-chg="xedps" data-r="'+r+'">'+PGSZ.map(v=>'<option'+(v===PS?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+B('Previous','xedpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(n/PS))+' · '+n+' employee(s)</span>'+B('Next','xedpg',{sm:1,id:pg+1,dis:pg*PS>=n})+'</div>';
 ACT.xedtab=id=>{const P=xp(XED);P.et=id;P.pg=1;render()};
@@ -107,7 +115,7 @@ CHG.xedps=el=>{pst(XED).ps=+el.value;xp(XED).pg=1;render()};
 CHG.xedq=el=>{const P=xp(XED);P.q=el.value;P.pg=1;render()};
 CHG.xedco=el=>{const P=xp(XED);P.ec=el.value;P.pg=1;render()};
 CHG.xedst=el=>{const P=xp(XED);P.es=el.value;P.pg=1;render()};
-ACT.xedxl=()=>{const P=xp(XED),cur=P.cur||{},rec=(k,e)=>(cur[k]||{})[e.nik];offerCsv('PPh-21 Employee Define',toCsv(['Employee ID','Name','Company','Status','PTKP','NPWP','PPh Method','KPP','Start Date','Foreign','Gender'],(DB[SRVPDC]||[]).map(e=>{const p=rec('PTKP',e),t=rec('PPH_TEMPLATE',e),k=rec('KPP',e);return [e.nik,e.nama,e.kode_perusahaan||'',e.status,p?p.code:'',e.npwp||'',t?t.code:'',k?k.code:'',p?p.effective_from||'':'',e.tenaga_asing?'Yes':'',e.jenis_kelamin||'']})))};
+ACT.xedxl=()=>{const P=xp(XED),cur=P.cur||{},rec=(k,e)=>(cur[k]||{})[e.nik];offerCsv('PPh-21 Employee Define',toCsv(['Employee ID','Name','Company','Status','PTKP','NPWP','PPh Method','KPP','Start Date','End Date','Foreign','Gender'],(DB[SRVPDC]||[]).map(e=>{const p=rec('PTKP',e),t=rec('PPH_TEMPLATE',e),k=rec('KPP',e),en=[p,t,k].find(x=>x&&x.effective_to);return [e.nik,e.nama,e.kode_perusahaan||'',e.status,p?p.code:'',e.npwp||'',t?t.code:'',k?k.code:'',p?p.effective_from||'':'',en?en.effective_to:'',e.tenaga_asing?'Yes':'',e.jenis_kelamin||'']})))};
 const xEdOpts=kind=>(DB[XEDK[kind]]||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>String(x.kode!=null?x.kode:x.jenis_ptkp!=null?x.jenis_ptkp:'').replace(/[,|#]/g,' ')).filter((c,i,a)=>c&&a.indexOf(c)===i).join(',');
 ACT.xedopen=nik=>{const e=empBy(nik),cur=xp(XED).cur||{},v={};if(!e)return;['PTKP','PPH_TEMPLATE','KPP'].forEach(k=>{const x=(cur[k]||{})[nik];v[k.toLowerCase()]=x?x.code:''});v.start=TODAY;
  openModal({k:'pmf',t:esc(e.nik+' - '+e.nama),fs:'PTKP*#ptkp:sel='+xEdOpts('PTKP')+'|PPh Method (Template)*#pph_template:sel='+xEdOpts('PPH_TEMPLATE')+'|KPP*#kpp:sel='+xEdOpts('KPP')+'|Start Date*#start:date',vals:v,act:'xedsave',ctx:{nik},ok:'Save',i:'check',
@@ -116,11 +124,37 @@ PMOK.xedsave=(o,M)=>{const nik=M.ctx.nik,e=empBy(nik),cur=xp(XED).cur||{},jobs=[
  [['PTKP','ptkp'],['PPH_TEMPLATE','pph_template'],['KPP','kpp']].forEach(([k,f])=>{const x=(cur[k]||{})[nik];if(x&&x.code===o[f])return;jobs.push([k,o[f],x])});
  if(!jobs.length){S.modal=null;render();toast('Nothing changed.');return}
  if(jobs.some(j=>j[2]&&j[2].effective_from&&j[2].effective_from>=o.start)){M.err={start:'The Start Date must be after the start of the record in force ('+jobs.filter(j=>j[2]).map(j=>dfmt(j[2].effective_from)).join(', ')+').'};M.vals=o;render();return}
- xDo(XED,'Saving…',async()=>{for(const [k,code,x] of jobs){if(x)await sapi('PUT','employees/'+e.id+'/records/'+k+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});
+ xDo(XED,'Saving…',async()=>{for(const [k,code,x] of jobs){if(x&&!(x.effective_to&&x.effective_to<o.start))await sapi('PUT','employees/'+e.id+'/records/'+k+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});
    await sapi('POST','employees/'+e.id+'/records/'+k,{data:{code,effective_from:o.start}})}
   if(typeof XRECS!=='undefined')delete XRECS[nik]},()=>'Saved: '+jobs.map(j=>XEDL[j[0]]).join(', ')+'.')};
 /* the menu: one "PPh-21 Employee Define" in place of Employee PTKP, Employee PPh Method and Employee KPP */
-(function(){const walk=L=>{(L||[]).forEach(n=>{if(n.k){n.k=n.k.filter(x=>x.r!=='/employee_template_pph'&&x.r!=='/employee_kpp');walk(n.k)}if(n.r===XED)n.l='PPh-21 Employee Define'})};walk(NAV);if(IDX_R[XED])IDX_R[XED].l='PPh-21 Employee Define'})();
+(function(){const walk=L=>{(L||[]).forEach(n=>{if(n.k){n.k=n.k.filter(x=>x.r!=='/employee_template_pph');walk(n.k)}if(n.r===XED)n.l='PPh-21 Employee Define';if(n.r===XKC)n.l='Employee KPP Changes'})};walk(NAV);if(IDX_R[XED])IDX_R[XED].l='PPh-21 Employee Define';if(IDX_R[XKC])IDX_R[XKC].l='Employee KPP Changes';if(CFG[XKC])CFG[XKC].ti='Employee KPP Changes'})();
+/* ---------- Employee KPP Changes (UAT 09-12-2026): every KPP record of all employees, one page from the server; a click opens the
+ * history of one employee (Add with a start and end date, Edit, Remove) and the KPP of each month by the rule of the payroll ---------- */
+{const R0=XKC,_rec=xRecords,LQ={st:'',q:''},y0=()=>+TODAY.slice(0,4);
+ const kcLoad=url=>{if(LQ.st)return LQ.st==='ok';LQ.st='wait';sapi('GET',url).then(d=>{LQ.res=d;LQ.st='ok'},e=>{LQ.st='err';LQ.err=e.message}).then(()=>{if(S.v===R0&&!S.modal)render()});return false};
+ const src=x=>x.source_transaction_id?'Transaction #'+x.source_transaction_id:'Entered';
+ SRVX[R0]=r=>{const P=xp(r),e=P.nik&&(DB[SRVPDC]||[]).find(x=>x.nik===P.nik);
+  if(!SRV.loaded[SRVPDC]){srvLoad(SRVPDC).then(()=>{if(S.v===r)render()});return srvWait(r)}
+  if(e){const y=P.ky||y0();
+   if(!xLoad(r,async p=>{[p.rows,p.months]=await Promise.all([sapi('GET','employees/'+e.id+'/records/KPP'),sapi('GET','employees/'+e.id+'/records/KPP/months?year='+y)])}))return xWait(r,'Employee KPP Changes');
+   return _rec(r).replace(/(<section class="card tbar")/,B('Back to the list','xkcback',{sm:1,i:'undo'})+' $1')+
+    '<section class="card" style="overflow:hidden;margin-top:12px"><div class="tbar"><b>KPP per month '+y+'</b><span class="mut small">The record that counts in each month, by the rule of the payroll (the last record that starts on or before the last day of the month).</span>'+B('‹ '+(y-1),'xkcyear',{sm:1,id:y-1})+B((y+1)+' ›','xkcyear',{sm:1,id:y+1})+'</div>'+
+    xTable([['Month'],['KPP'],['Salary']],(P.months||[]).map(m=>'<tr><td>'+esc(pfmt(m.period))+'</td><td>'+esc(m.code?xEdName('KPP',m.code):'')+'</td><td>'+esc(m.payroll||'')+'</td></tr>'))+'</section>'}
+  const ps=pgSize(R0),pg=pst(R0).pg||1;
+  if(!kcLoad('employees/assignment-history?kind=KPP&page='+pg+'&limit='+ps+(LQ.q?'&search='+encodeURIComponent(LQ.q):'')))
+   return LQ.st==='err'?ph('Employee KPP Changes','')+'<div class="banner" role="alert">'+ic('alert',18)+'<span>'+esc(LQ.err||'')+'</span></div>'+B('Try again','xkcrel'):ph('Employee KPP Changes','')+'<div class="card empty" role="status">Loading from the server…</div>';
+  const p_=pager(R0,LQ.res.total);
+  return ph('Employee KPP Changes','Every KPP record of the employees, newest start first. A PCN and a termination write them too. Click an employee to see the history, the KPP of each month, or to add a change.')+
+   '<div class="card tbar" style="margin-bottom:12px"><input data-chg="xkcq" value="'+esc(LQ.q)+'" placeholder="Search NIK, name or KPP, then Enter" style="width:280px"><label class="row small" style="gap:8px">Employee<input data-chg="xrec" data-r="'+R0+'" list="xkcl" placeholder="NIK or name, to add a change" style="min-width:240px"></label><datalist id="xkcl">'+(DB[SRVPDC]||[]).slice(0,4000).map(x=>'<option value="'+esc(x.nik+' - '+x.nama)+'">').join('')+'</datalist><span class="mut small">'+LQ.res.total+' record(s)</span>'+B('Reload','xkcrel',{sm:1})+'</div>'+
+   '<section class="card" style="overflow:hidden">'+xTable([['Employee ID'],['Name'],['Company'],['Employee'],['KPP'],['Start Date'],['End Date'],['Source']],
+    LQ.res.rows.map(x=>'<tr><td><button class="lnk" data-act="xkcemp" data-id="'+esc(x.employee_no)+'">'+esc(x.employee_no)+'</button></td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td><td>'+esc(x.employment_status||'')+'</td><td>'+esc(xEdName('KPP',x.code))+'</td><td class="nowrap">'+esc(dfmt(x.effective_from))+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td><td class="small mut">'+esc(src(x))+'</td></tr>'),'No KPP records.')+p_.html+'</section>'};
+ ACT.xkcemp=id=>{const P=xp(R0);P.nik=id;P.typed='';P.st='';render()};
+ ACT.xkcback=()=>{const P=xp(R0);P.nik='';P.st='';LQ.st='';render()};
+ ACT.xkcrel=()=>{LQ.st='';render()};
+ ACT.xkcyear=id=>{const P=xp(R0);P.ky=+id;P.st='';render()};
+ CHG.xkcq=el=>{LQ.q=el.value.trim();pst(R0).pg=1;LQ.st='';render()};
+ const _pg=ACT.pg,_sz=CHG.pgsz;ACT.pg=function(id,b){if(b&&b.dataset.r===R0)LQ.st='';return _pg.apply(this,arguments)};CHG.pgsz=function(el){if(el.dataset.r===R0){LQ.st='';pst(R0).pg=1}return _sz.apply(this,arguments)}}
 
 /* ---------- Display PPh-21 Monthly / Annual and Entry PTKP Changes (concept of Blue, the user, 03-12-2026) ---------- */
 const XPM='/pph_display_monthly',XPA='/pph_display_annual',XPC='/pph_ptkp_changes';
@@ -131,8 +165,8 @@ navAdd30('tax-a',N('Display PPh-21 Monthly',XPM));navAdd30('tax-a',N('Display PP
 const XPRES={};
 async function xpResults(per){if(XPRES[per])return XPRES[per];const runs=XPRES.__runs||(XPRES.__runs=await sapi('GET','payroll/runs?type=Salary'));const run=runs.find(x=>x.period===per);if(!run)return XPRES[per]={run:null,rows:[]};
  let rows=[];for(let p=1;p<50;p++){const d=await sapi('GET','payroll/runs/'+run.id+'/results?limit=500&page='+p);rows=rows.concat(d.rows);if(rows.length>=d.total||!d.rows.length)break}return XPRES[per]={run,rows}}
-const xpN=v=>+v||0,xpPage=(r,R,P)=>{const PS=pgSize(r),pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS)));return {PS,pg,show:R.slice((pg-1)*PS,pg*PS),bar:'<div class="tbar">'+B('Previous','xppg',{sm:1,id:r+'|'+(pg-1),dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+' · '+R.length+' row(s)</span>'+B('Next','xppg',{sm:1,id:r+'|'+(pg+1),dis:pg*PS>=R.length})+'</div>'}};
-ACT.xppg=id=>{const [r,p]=String(id).split('|');xp(r).pg=+p;render()};
+const xpN=v=>+v||0,xpPage=(r,R,P)=>{const PS=pgSize(r),pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS)));return {PS,pg,show:R.slice((pg-1)*PS,pg*PS),bar:'<div class="tbar">'+B('Previous','xsypg',{sm:1,id:r+'|'+(pg-1),dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+' · '+R.length+' row(s)</span>'+B('Next','xsypg',{sm:1,id:r+'|'+(pg+1),dis:pg*PS>=R.length})+'</div>'}};
+ACT.xsypg=id=>{const [r,p]=String(id).split('|');xp(r).pg=+p;render()};
 CHG.xpmper=el=>{const r=el.dataset.r,P=xp(r);if(!el.value)return;P[r===XPA?'y':'per']=el.value;P.st='';P.pg=1;render()};
 CHG.xpmq=el=>{const r=el.dataset.r,P=xp(r);P.q=el.value;P.pg=1;render()};
 ACT.xpmtab=id=>{const [r,t]=String(id).split('|'),P=xp(r);P.tab=t;P.pg=1;render()};
@@ -155,10 +189,8 @@ ACT.xpmdet=id=>{const P=xp(XPM),x=(P.d.rows||[]).find(z=>String(z.id)===String(i
 ACT.xpmxl=r=>{const P=xp(r);if(r===XPA){const R=P.rows||[];offerCsv('Display PPh-21 Annual '+P.y,toCsv(['Employee ID','Name','Company','Months','Gross (bruto) year','PPh 21 withheld','Last month','Last month final'],R.map(x=>[x.no,x.name,x.co,x.m,x.b,x.p,x.last,x.fin?'Yes':''])));return}
  offerCsv('Display PPh-21 Monthly '+P.per,toCsv(['Employee ID','Name','Company','PTKP','TER','Gross (bruto)','Rate','PPh 21','Status'],(P.d.rows||[]).map(x=>[x.employee_no,x.full_name,x.company_code||'',x.ptkp||'',x.cat||'',x.bruto,x.rate,x.pph,x.status])))};
 SRVX[XPA]=r=>{const P=xp(r);P.y=P.y||TODAY.slice(0,4);
- if(!xLoad(r,async p=>{const runs=XPRES.__runs||(XPRES.__runs=await sapi('GET','payroll/runs?type=Salary'));const M={};
-   for(const run of runs.filter(x=>x.period.startsWith(p.y)).sort((a,b)=>a.period.localeCompare(b.period))){const d=await xpResults(run.period);
-    d.rows.forEach(x=>{const m=M[x.employee_no]||(M[x.employee_no]={no:x.employee_no,name:x.full_name,co:x.company_code||'',m:0,b:0,p:0,last:'',fin:false});m.m++;m.b+=xpN(x.bruto);m.p+=xpN(x.pph);m.last=x.period;m.fin=!!x.final;m.co=x.company_code||m.co})}
-   p.rows=Object.values(M).sort((a,b)=>a.no.localeCompare(b.no))}))return xWait(r,'Display PPh-21 Annual');
+ /* added up by the server: one row per employee, not every result of the year (the user: per page, 09-12-2026) */
+ if(!xLoad(r,async p=>{p.rows=(await sapi('GET','payroll/tax-year?year='+p.y)).sort((a,b)=>a.no.localeCompare(b.no))}))return xWait(r,'Display PPh-21 Annual');
  const q=(P.q||'').toLowerCase(),R=P.rows.filter(x=>!q||(x.no+' '+x.name).toLowerCase().includes(q)),pg=xpPage(r,R,P);
  return ph('Display PPh-21 Annual','PPh 21 of the year per employee: gross and tax of all salary months. The last month of a leaver and December are calculated as final.')+
   '<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Year<select data-chg="xpmper" data-r="'+r+'">'+[+TODAY.slice(0,4)-1,+TODAY.slice(0,4)].map(y=>'<option'+(String(y)===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label><div class="sin">'+ic('srch',16)+'<input data-chg="xpmq" data-r="'+r+'" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+B('Refresh','xpmrel',{sm:1,id:r})+B('Download Excel','xpmxl',{sm:1,i:'download',id:r})+'</div>'+
@@ -169,28 +201,29 @@ SRVX[XPC]=r=>{const P=xp(XED);P.et='all';setTimeout(()=>{if(S.v===r){go(XED);toa
 /* ---------- BPJS Membership in the way of Blue (the user, 03-12-2026) ----------
  * One list of all employees with their membership in force today: member or not, template, BU (provider), member number
  * and start of membership. A click opens the form (New when the employee has none). The BU menus open the same list. */
-const XMB={'/employee_bpjs_kesehatan':{kind:'BPJS_HEALTH',ti:'BPJS Kesehatan Membership',tpl:'/bpjs_kesehatan',bu:'/npp_bpjs_kes',reason:'/bpjs_kes_reason'},'/employee_bpjs_tk':{kind:'BPJS_EMPLOYMENT',ti:'BPJS TK Membership',tpl:'/bpjs_tk',bu:'/npp_bpjs_tk'}};
+const XMB={'/employee_bpjs_kesehatan':{kind:'BPJS_HEALTH',ti:'BPJS Kesehatan Membership',tpl:'/bpjs_kesehatan',bu:'/npp_bpjs_kes',reason:'/bpjs_kes_reason',fam:1},'/employee_bpjs_tk':{kind:'BPJS_EMPLOYMENT',ti:'BPJS TK Membership',tpl:'/bpjs_tk',bu:'/npp_bpjs_tk'}};
 Object.entries({'/employee_npp_bpjs_kesehatan':'/employee_bpjs_kesehatan','/employee_npp_bpjs_tk':'/employee_bpjs_tk'}).forEach(([a,b])=>{SRVX[a]=p=>{setTimeout(()=>{if(S.v===p)go(b)},0);return srvWait(p)}});
 const xMbOpts=c=>(DB[c]||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>String(x.kode).replace(/[,|#]/g,' ')).join(',');
 const xMbNm=(c,k)=>{const m=(DB[c]||[]).find(x=>String(x.kode)===String(k));return k?k+(m&&m.nama?' - '+m.nama:''):''};
 Object.keys(XMB).forEach(r=>{const M=XMB[r];
  SRVX[r]=p=>{if(!SRV.loaded[SRVPDC]){srvLoad(SRVPDC).then(()=>{if(S.v===p)render()});return srvWait(p)}
-  if(!xLoad(p,async P=>{P.cur=(await sapi('GET','employees/assignments?kinds='+M.kind))[M.kind]||{}}))return xWait(p,M.ti);
+  if(!xLoad(p,async P=>{P.cur=(await sapi('GET','employees/assignments?kinds='+M.kind))[M.kind]||{};if(M.fam)P.fam=await sapi('GET','employees/bpjs-family-counts')}))return xWait(p,M.ti);
   const P=xp(p),q=(P.q||'').toLowerCase(),st=P.es===undefined?'Active':P.es,ms=P.ms||'',rec=e=>P.cur[e.nik];
-  const R=(DB[SRVPDC]||[]).filter(e=>(!st||e.status===st)&&(!q||(e.nik+' '+e.nama).toLowerCase().includes(q))&&(!ms||(ms==='Yes'?rec(e)&&rec(e).is_member==='Yes':ms==='No'?rec(e)&&rec(e).is_member==='No':!rec(e))));
+  const R=(DB[SRVPDC]||[]).filter(e=>(!st||e.status===st)&&(!q||(e.nik+' '+e.nama).toLowerCase().includes(q))&&(!ms||(ms==='not'?!rec(e)||rec(e).is_member!=='Yes':ms==='Yes'?rec(e)&&rec(e).is_member==='Yes':ms==='No'?rec(e)&&rec(e).is_member==='No':!rec(e))));
   const pg=xpPage(p,R,P);
   return ph(M.ti,'The membership of each employee in force today. Click an employee to add or change it.')+
    '<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('srch',16)+'<input data-chg="xmbq" data-r="'+p+'" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+
    '<label class="row small" style="gap:6px">Employee<select data-chg="xmbst" data-r="'+p+'">'+[['Active','Active'],['Inactive','Inactive'],['','All']].map(o=>'<option value="'+o[0]+'"'+(o[0]===st?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+
-   '<label class="row small" style="gap:6px">Status<select data-chg="xmbms" data-r="'+p+'">'+[['','All'],['Yes','Active Member'],['No','Not a member'],['none','Not defined']].map(o=>'<option value="'+o[0]+'"'+(o[0]===ms?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+B('Reload','xagain',{sm:1,id:p})+B('Download Excel','xmbxl',{sm:1,i:'download',id:p})+'</div>'+
-   xTable([['Employee ID'],['Name'],['Company'],['Member'],['Template'],['Member No'],['BU (Provider)'],['Start of Membership'],['End of Membership']],pg.show.map(e=>{const x=rec(e)||{};return '<tr class="click" data-act="xmbopen" data-id="'+esc(p+'|'+e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td><td>'+esc(e.kode_perusahaan||'')+'</td><td>'+(rec(e)?esc(x.is_member==='Yes'?'Yes':'No'):'<span class="err">Not defined</span>')+'</td><td>'+esc(xMbNm(M.tpl,x.code))+'</td><td>'+esc(x.member_no||'')+'</td><td>'+esc(xMbNm(M.bu,x.registration_code))+'</td><td class="nowrap">'+esc(x.effective_from?dfmt(x.effective_from):'')+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td></tr>'}),'No employee matches.')+pg.bar+'</section>'}});
+   '<label class="row small" style="gap:6px">Status<select data-chg="xmbms" data-r="'+p+'">'+[['','All'],['Yes','Active Member'],['No','Not a member'],['none','Not defined']].map(o=>'<option value="'+o[0]+'"'+(o[0]===ms?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+B('Add','xmbadd',{sm:1,p:1,i:'plus',id:p})+B('Reload','xagain',{sm:1,id:p})+B('Download Excel','xmbxl',{sm:1,i:'download',id:p})+'</div>'+
+   xTable([['Employee ID'],['Name'],['Company'],['Member'],['Template'],['Member No'],['BU (Provider)'],['Start of Membership'],['End of Membership']].concat(M.fam?[['Additional Members']]:[]),pg.show.map(e=>{const x=rec(e)||{};return '<tr class="click" data-act="xmbopen" data-id="'+esc(p+'|'+e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td><td>'+esc(e.kode_perusahaan||'')+'</td><td>'+(rec(e)?esc(x.is_member==='Yes'?'Yes':'No'):'<span class="err">Not defined</span>')+'</td><td>'+esc(xMbNm(M.tpl,x.code))+'</td><td>'+esc(x.member_no||'')+'</td><td>'+esc(xMbNm(M.bu,x.registration_code))+'</td><td class="nowrap">'+esc(x.effective_from?dfmt(x.effective_from):'')+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td>'+(M.fam?'<td>'+B(((P.fam||{})[e.nik]||0)+' · Manage','xmfopen',{sm:1,id:e.nik})+'</td>':'')+'</tr>'}),'No employee matches.')+pg.bar+'</section>'}});
 CHG.xmbq=el=>{const P=xp(el.dataset.r);P.q=el.value;P.pg=1;render()};
 CHG.xmbst=el=>{const P=xp(el.dataset.r);P.es=el.value;P.pg=1;render()};
 CHG.xmbms=el=>{const P=xp(el.dataset.r);P.ms=el.value;P.pg=1;render()};
 ACT.xmbxl=r=>{const M=XMB[r],P=xp(r);offerCsv(M.ti,toCsv(['Employee ID','Name','Company','Status','Member','Template','Member No','BU','Start of Membership','End of Membership'],(DB[SRVPDC]||[]).map(e=>{const x=(P.cur||{})[e.nik]||{};return [e.nik,e.nama,e.kode_perusahaan||'',e.status,x.is_member||'',x.code||'',x.member_no||'',x.registration_code||'',x.effective_from||'',x.effective_to||'']})))};
 ACT.xmbopen=id=>{const [r,nik]=String(id).split('|'),M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];if(!e)return;
  const v=x?{is_member:x.is_member||'Yes',code:x.code||'',registration_code:x.registration_code||'',member_no:x.member_no||'',start:x.effective_from||TODAY,reason_code:x.reason_code||''}:{is_member:'Yes',start:TODAY};
- openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),fs:'Member*#is_member:sel=Yes,No|Template#code:sel=,'+xMbOpts(M.tpl)+'|BU (Provider)#registration_code:sel=,'+xMbOpts(M.bu)+'|Member No#member_no|Start of Membership*#start:date'+(M.reason?'|Reason when not a member#reason_code:sel=,'+xMbOpts(M.reason):''),vals:v,act:'xmbsave',ctx:{r,nik},ok:'Save',i:'check'})};
+ openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),fs:xMbFs(M),vals:v,act:'xmbsave',ctx:{r,nik},ok:'Save',i:'check'})};
+const xMbFs=M=>'Member*#is_member:sel=Yes,No|Template#code:sel=,'+xMbOpts(M.tpl)+'|BU (Provider)#registration_code:sel=,'+xMbOpts(M.bu)+'|Member No#member_no|Start of Membership*#start:date'+(M.reason?'|Reason when not a member#reason_code:sel=,'+xMbOpts(M.reason):'');
 PMOK.xmbsave=(o,Mo)=>{const {r,nik}=Mo.ctx,M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];
  const data={is_member:o.is_member,code:o.code||'',registration_code:o.registration_code||'',member_no:o.member_no||''};if(M.reason)data.reason_code=o.reason_code||'';
  const newRec=!x||x.is_member!==o.is_member||(x.code||'')!==(o.code||'')||(x.effective_from||'')!==o.start;
@@ -199,6 +232,45 @@ PMOK.xmbsave=(o,Mo)=>{const {r,nik}=Mo.ctx,M=XMB[r],e=empBy(nik),x=(xp(r).cur||{
   else if(!newRec)await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data});
   else{await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data)})}
   if(typeof XRECS!=='undefined')delete XRECS[nik]},()=>'The membership is saved.')};
+/* Add (UAT 09-12-2026): a membership for an employee chosen with the employee picker, saved as a click on the row would */
+ACT.xmbadd=r=>{const M=XMB[r];openModal({k:'pmf',t:esc('Add · '+M.ti),fs:'Employee*#emp:emp|'+xMbFs(M),vals:{is_member:'Yes',start:TODAY},act:'xmbadd',ctx:{r},ok:'Save',i:'check'})};
+PMOK.xmbadd=(o,Mo)=>{const e=o.emp&&empBy(o.emp);if(!e){Mo.err={emp:'Choose an employee.'};Mo.vals=o;render();return}
+ Mo.ctx={r:Mo.ctx.r,nik:e.nik};PMOK.xmbsave(o,Mo)};
+/* BPJS Kesehatan additional members (UAT 09-12-2026, as the old HRIS): each member in force in a month adds the "Additional
+ * Member (%)" of the BPJS Kesehatan Template (default 1%) to the BPJS deduction of the employee in the payroll, on the same
+ * base and maximum wage; the employee pays it. "Additional Member Item" empty = with the employee share (D06).
+ * The relation is from the Family Relation master; a member can be taken from the family data of the employee. */
+addF('/bpjs_kesehatan','Additional Member (%) - empty = 1#tambahan_pct:pct|Additional Member Item - empty = D06#tambahan_item:ref=/komponen_gaji>tambahan_item','karyawan');
+const XMFD={},xMfClean=v=>String(v==null?'':v).replace(/[,|#()]/g,' ').trim();
+const xMfRel=k=>{const m=(DB['/family_relation']||[]).find(x=>String(x.kode)===String(k));return m?m.nama:String(k||'')};
+/* the family data may hold the old words (Ibu, Ayah, Istri): the same synonyms as New Employee give the master name */
+const xMfFamRel=k=>{const n=xMfRel(k);return typeof neSyn==='function'?neSyn('/family_relation',n):n};
+const xMfFamL=nik=>((XMFD[nik]||{}).fam||[]).map(f=>xMfClean(f.nama)+' - '+xMfClean(xMfFamRel(f.rel)));
+ACT.xmfopen=async nik=>{const e=empBy(nik);if(!e)return;
+ try{if(!SRV.loaded['/family_relation'])await srvLoad('/family_relation');
+  const L=await sapi('GET','employees/'+e.id+'/bpjs-family');let fam=[];
+  try{const d=await sapi('GET','employees/'+e.id);fam=((d.details||{}).family||[]).map(x=>x.data||{}).filter(x=>x.nama)}catch(_){/* no right to the personal data: the name is typed */}
+  XMFD[nik]={L,fam};xMfShow(nik)}catch(err){srvInfo('Not loaded',[err.message])}};
+function xMfShow(nik){const e=empBy(nik),D=XMFD[nik];
+ openModal({k:'info',w:820,t:esc('Additional Members · '+e.nik+' - '+e.nama),b:'<p class="mut small">Family members above the ones covered with the employee. Each member in force in a month adds the Additional Member (%) of the BPJS Kesehatan Template (default 1%) to the BPJS Kesehatan deduction of the employee in the payroll, on the same base and maximum wage. The employee pays it.</p>'+
+  '<div class="row" style="margin:8px 0">'+B('Add Member','xmfadd',{sm:1,p:1,i:'plus',id:nik})+'</div>'+
+  xTable([['Name'],['Relation'],['Start'],['End'],['In force today'],['Note'],['']],D.L.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(xMfRel(x.relation_code))+'</td><td class="nowrap">'+esc(dfmt(x.effective_from))+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td><td>'+(x.effective_from<=TODAY&&(!x.effective_to||x.effective_to>=TODAY)?'Yes':'No')+'</td><td>'+esc(x.note||'')+'</td><td class="nowrap">'+B('Edit','xmfedit',{sm:1,id:nik+'|'+x.id})+' '+B('Remove','xmfdel',{sm:1,d:1,id:nik+'|'+x.id})+'</td></tr>'),'No additional member.')})}
+function xMfForm(nik,x){const rels=(DB['/family_relation']||[]).filter(r=>r.status!=='Inactive'&&r.aktif!=='Inactive').map(r=>xMfClean(r.nama)),fam=xMfFamL(nik);
+ openModal({k:'pmf',t:esc((x?'Edit':'Add')+' Additional Member · '+nik),fs:(x||!fam.length?'':'From family data#fam:sel=,'+fam.join(',')+'|')+'Name (or from family data)#name|Relation (or from family data)#rel:sel=,'+rels.join(',')+'|Start*#start:date|End#end:date|Note#note',
+  vals:x?{name:x.name,rel:xMfClean(xMfRel(x.relation_code)),start:x.effective_from,end:x.effective_to||'',note:x.note||''}:{start:TODAY.slice(0,8)+'01'},act:'xmfsave',ctx:{nik,x},ok:'Save',i:'check'})}
+ACT.xmfadd=nik=>xMfForm(nik,null);
+ACT.xmfedit=id=>{const [nik,mid]=String(id).split('|'),x=((XMFD[nik]||{}).L||[]).find(z=>String(z.id)===mid);if(x)xMfForm(nik,x)};
+PMOK.xmfsave=(o,Mo)=>{const {nik,x}=Mo.ctx,e=empBy(nik),D=XMFD[nik];let name=(o.name||'').trim(),rel=o.rel||'';
+ if(o.fam){const f=D.fam[xMfFamL(nik).indexOf(o.fam)];if(f){name=name||String(f.nama).trim();rel=rel||xMfClean(xMfFamRel(f.rel))}}
+ const rm=(DB['/family_relation']||[]).find(r=>xMfClean(r.nama)===rel),err={};
+ if(!name)err.name='Fill the name or choose a member from the family data.';if(!rm)err.rel='Choose the relation.';if(o.end&&o.end<o.start)err.end='The end is before the start.';
+ if(Object.keys(err).length){Mo.err=err;Mo.vals=o;render();return}
+ const data={name,relation_code:String(rm.kode),effective_from:o.start,effective_to:o.end||'',note:o.note||''};
+ xDo('/employee_bpjs_kesehatan','Saving…',()=>x?sapi('PUT','employees/'+e.id+'/bpjs-family/'+x.id,{version:x.version,is_active:true,data}):sapi('POST','employees/'+e.id+'/bpjs-family',{data}),
+  ()=>{setTimeout(()=>ACT.xmfopen(nik),400);return 'The additional member is saved.'})};
+ACT.xmfdel=id=>{const [nik,mid]=String(id).split('|'),e=empBy(nik),x=((XMFD[nik]||{}).L||[]).find(z=>String(z.id)===mid);if(!x||!e)return;
+ if(!confirm('Remove '+x.name+'? The member then counts in no month, also when a month is calculated again. To stop from a month, fill the End instead.'))return;
+ xDo('/employee_bpjs_kesehatan','Removing…',()=>sapi('PUT','employees/'+e.id+'/bpjs-family/'+x.id,{version:x.version,is_active:false,data:{}}),()=>{setTimeout(()=>ACT.xmfopen(nik),400);return 'The member is removed.'})};
 /* the BU menus are part of the membership list */
 (function(){const walk=L=>{(L||[]).forEach(n=>{if(n.k){n.k=n.k.filter(x=>x.r!=='/employee_npp_bpjs_kesehatan'&&x.r!=='/employee_npp_bpjs_tk');walk(n.k)}if(n.r==='/employee_bpjs_kesehatan')n.l='BPJS Kesehatan Membership';if(n.r==='/employee_bpjs_tk')n.l='BPJS TK Membership'})};walk(NAV)})();
 /* PPh 21 Policy: the months of the occupational expense (biaya jabatan) of the final tax (the user, 03-12-2026: as Blue) */

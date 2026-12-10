@@ -62,7 +62,8 @@ async function saveXlsx(name,bytes){const fn=String(name).replace(/[\\\/:*?"<>|]
 
 /* ---------- 3. Upload rules: Excel, dd-mm-yyyy, master codes ---------- */
 const UPSKIP=['family','education','experience','allow','nik_rehire','salary_widget'];
-const upCols=c=>c.upF||(c.F||[]).filter(f=>!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||['deskripsi','keterangan','alasan','ket','reason'].includes(f.k)));
+/* f.noUp: a field the form fills itself and locks (e.g. Loan Amount per month = Loan Amount / Tenor), so it is no column of the upload */
+const upCols=c=>c.upF||(c.F||[]).filter(f=>!f.noUp&&!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||['deskripsi','keterangan','alasan','ket','reason'].includes(f.k)));
 function upHead(f){let s=en(f.l).replace(/\*$/,'');if(f.type==='ref')s+=' (Code)';else if(f.type==='emp')s+=' (Employee ID)';else if(f.type==='date')s+=' (dd-mm-yyyy)';else if(f.type==='bool')s+=' (Yes/No)';else if(['num','money','pct'].includes(f.type))s+=' (number)';else if(f.type==='sel'&&f.opts&&f.opts.join('/').length<40)s+=' ('+f.opts.join('/')+')';return s+(f.req?' *':'')}
 const upActive=r=>refRows(r).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive');
 /* The choices of a "sel" column are always the choices of the form. f.upm = the master they come from: its code can be used too.
@@ -89,7 +90,8 @@ function upCheck(route,rows){const c=CFG[route],F=upCols(c),head=F.map(upHead),e
    else if(f.type==='emp'){const e=(DB['/personal_data_center']||[]).find(y=>y.nik===v);if(!e)E.push([col,'Employee ID '+v+' not found']);else if(e.status!=='Active'&&!(typeof UP_INACTIVE_OK!=='undefined'&&UP_INACTIVE_OK.has(route))&&!(typeof upLeaver37==='function'&&upLeaver37(route,e)))E.push([col,'Employee '+v+' is not active']);else o[f.k]=v}
    else if(f.type==='bool'){if(!['Yes','No'].includes(v))E.push([col,'use Yes or No']);else o[f.k]=v}
    else if(f.type==='sel'){const L=upSel(f),x=L.find(y=>y.v===v)||(f.upm&&L.find(y=>y.c===v))||upPick(L,v,y=>f.upm?y.c||y.v:y.v,y=>y.v)||upPick(L,v,y=>y.n,y=>y.n);if(!x)E.push([col,(f.upm?'“'+v+'” is not an active choice in '+en((CFG[f.upm]||{}).ti||f.upm)+'. Use one of: ':'use one of: ')+L.map(y=>y.c?y.c+' - '+y.n:y.v).join(', ')]);else o[f.k]=x.v}
-   else if(['num','money','pct'].includes(f.type)){const n=raw&&typeof raw==='object'?raw.num:+v.replace(/[^\d.-]/g,'');if(isNaN(n)||v.replace(/[\d.,\s-]/g,'')!=='')E.push([col,'“'+v+'” is not a number']);else o[f.k]=n}
+   /* a rupiah amount typed as text may have thousand separators (1.500.000), read the same way as in the form (moneyPaste) */
+   else if(['num','money','pct'].includes(f.type)){const n=raw&&typeof raw==='object'?raw.num:f.type==='money'&&typeof moneyPaste==='function'?+moneyPaste(v):+v.replace(/[^\d.-]/g,'');if(isNaN(n)||v.replace(/[\d.,\s-]/g,'')!=='')E.push([col,'“'+v+'” is not a number']);else o[f.k]=n}
    else o[f.k]=v});
   c.F.forEach(f=>{if(o[f.k]===undefined)o[f.k]=''});
   if(!E.length&&c.upNorm){const V=c.upNorm(o)||{};Object.keys(V).forEach(k=>{const j=F.findIndex(f=>f.k===k);E.push([head[j<0?0:j].replace(' *',''),V[k]])})}

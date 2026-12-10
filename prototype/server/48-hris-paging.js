@@ -164,7 +164,8 @@ const xPctT=v=>(v>0?'+':'')+v.toLocaleString('id-ID',{maximumFractionDigits:1})+
 const xIncTable=x=>xTable([['Code'],['Salary Component'],['Before',1],['After',1],['Change',1]],x.rows.filter(y=>y[2]||y[3]).map(y=>'<tr><td class="mut">'+esc(y[0])+'</td><td>'+esc(y[1])+'</td><td class="r">'+xAmt(y[2])+'</td><td class="r">'+(y[3]!==y[2]?'<b>'+xAmt(y[3])+'</b>':xAmt(y[3]))+'</td><td class="r small">'+(y[3]!==y[2]?esc(xRpT(y[3]-y[2]))+(y[2]?'<br><span class="mut">'+esc(xPctT((y[3]-y[2])/y[2]*100))+'</span>':''):'<span class="mut">—</span>')+'</td></tr>'))+
  '<div class="row jb" style="margin-top:10px"><b>Total fixed pay</b><span>'+xAmt(x.now)+' → <b>'+xAmt(x.aft)+'</b> <span class="chip">'+esc(xRpT(x.diff))+' ('+esc(xPctT(x.pct))+')</span></span></div>';
 /* PCN list: the change in Rp and %; the salary is read once for the list */
-const _vtrx48i=V.trx;V.trx=route=>{if(route===XPCN&&typeof xSal==='function')xSal(TODAY);let h=_vtrx48i(route);if(route!==XPCN||typeof h!=='string')return h;
+/* (the salary of every employee, 452 KB, is not read for the list any more: xInc below reads the package of the rows on the page, 09-12-2026) */
+const _vtrx48i=V.trx;V.trx=route=>{let h=_vtrx48i(route);if(route!==XPCN||typeof h!=='string')return h;
  return h.replace(/(<button class="btn sm" data-act="xpcnsal" data-id="(\d+)">[\s\S]*?<\/button><div class="mut" style="margin-top:4px">)([\s\S]*?)(<\/div>)/g,(m,a,id,b,z)=>{const r=rowOf(XPCN,id),x=r&&xInc(r);
   return (x?'<b>'+esc(xRpT(x.diff))+'</b> <span class="mut">('+esc(xPctT(x.pct))+')</span><br>':'')+a+b+'<br>'+(['Open','Approved'].includes(x&&x.s.status)?'approved and posted with this PCN':'')+z})};
 /* PCN and New Employee detail: the salary at the bottom */
@@ -275,3 +276,37 @@ const _doSave48d=doSave;doSave=function(){const D=S.drawer;if(!D||!xIsDraft(D.id
 const _delok48d=ACT.delok;ACT.delok=function(){const ids=((S.modal&&S.modal.ctx)||[]).map(String),r=S.v;if(SRV.types[r]&&ids.length&&ids.every(xIsDraft)){S.modal=null;
  srvWork('Deleting…',async()=>{const bad=[];for(const i of ids){try{await sapi('DELETE','drafts/'+xDraftId(i))}catch(e){bad.push(e.message)}}await srvLoad(r);
   return ()=>{pst(r).sel=new Set();render();toast((ids.length-bad.length)+' draft(s) deleted.',bad.length?'err':undefined);if(bad.length)srvInfo('Some drafts were not deleted',bad)}}).then(f=>f&&f());return}return _delok48d.apply(this,arguments)};
+
+/* ---------- Salary Change upload: sheet Salary Items, as the Salary Items of the form (the user, 09-12-2026) ----------
+ * One row per Individual salary item (not the basic salary: that is the column New Basic Salary of sheet Upload). The rows of
+ * one employee and effective date become the Salary Items of the row of sheet Upload with that employee and date. The items
+ * are the ones the form lets you type (Individual, and the performance allowance items of Payroll Policy: xpItemOk). */
+const XSKS='Salary Items',XSKH=['Employee (Employee ID) *','Effective Date (dd-mm-yyyy) *','Salary Component (Code) *','New Amount (number) *'];
+let XSKIT=null;
+const _upTpl48s=upTemplate;upTemplate=function(route){if(route!==SKR)return _upTpl48s.apply(this,arguments);const xb=xlsxBuild;
+ xlsxBuild=function(sheets){sheets.splice(1,0,{name:XSKS,rows:[XSKH],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[24,26,26,20]}});const cl=sheets.find(x=>x.name==='Code list');
+  if(cl){cl.rows.push(['Sheet '+XSKS+': one row per salary item; the items of one employee and effective date belong to the row of sheet Upload with the same employee and date. The basic salary is the column New Basic Salary of sheet Upload.','',''],['','','']);
+   cl.opt.bold.push(cl.rows.length);cl.rows.push(['Salary Component (Code)','Code','Name']);refRows('/komponen_gaji').filter(k=>k.aktif!=='Inactive'&&!BASIC.includes(k.kode)&&!xpItemOk(k.kode)).forEach(k=>cl.rows.push(['',k.kode,k.nama||'']));cl.rows.push(['','',''])}
+  return xb.apply(this,arguments)};try{return _upTpl48s.apply(this,arguments)}finally{xlsxBuild=xb}};
+/* the sheet is read before the rows of sheet Upload are checked; a problem in it stops the whole file */
+function xskRead(book){const A=book&&book[XSKS];if(!A||A.length<2)return {g:{}};const h=Array.from(A[0]).map(cellS),bad=[],g={};
+ if(XSKH.some((x,i)=>h[i]!==x))return {fatal:'Sheet '+XSKS+': the columns do not match the template. Download the Template again.'};
+ A.slice(1).forEach((r,i)=>{const a=Array.from(r),v=j=>cellS(a[j]),rn=r.rn||i+2;if(!a.some(x=>cellS(x)!==''))return;const p=[],d=upDate(a[1]),k=v(2).toUpperCase(),raw=a[3];
+  const n=raw&&typeof raw==='object'?raw.num:+(typeof moneyPaste==='function'?moneyPaste(v(3)):v(3));
+  if(!v(0))p.push('Employee is empty');if(!d)p.push('Effective Date “'+v(1)+'” is not dd-mm-yyyy');
+  if(!k)p.push('Salary Component is empty');else if(BASIC.includes(k))p.push(k+' is the basic salary: use the column New Basic Salary of sheet Upload');else{const e=xpItemOk(k);if(e)p.push('Salary Component '+k+' '+e)}
+  if(v(3)===''||!(n>=0)||/[a-z]/i.test(v(3)))p.push('New Amount “'+v(3)+'” is not a number');
+  if(p.length){bad.push('Sheet '+XSKS+' row '+rn+': '+p.join('; '));return}
+  const key=v(0)+'|'+d,G=g[key]||(g[key]={rows:[],items:{}});if(k in G.items){bad.push('Sheet '+XSKS+' row '+rn+': '+k+' is entered twice for this employee and date');return}G.items[k]=n;G.rows.push(rn)});
+ return bad.length?{fatal:bad.slice(0,10).join(' · ')+(bad.length>10?' · … and '+(bad.length-10)+' more':'')}:{g}}
+{const c=CFG[SKR];if(c){const n0=c.upNorm;c.upNorm=o=>{const E=n0?n0(o)||{}:{};const G=XSKIT&&XSKIT[o.nik+'|'+o.tanggal_efektif];if(G){G.used=1;o.sk_items=JSON.stringify(G.items)}return E}}}
+const _rvList48=rvList;rvList=function(route,rows,book){if(route!==SKR)return _rvList48.apply(this,arguments);const X=xskRead(book);if(X.fatal)return {fatal:X.fatal};
+ XSKIT=X.g;try{const R=_rvList48.apply(this,arguments);if(R.fatal)return R;
+  const left=Object.keys(XSKIT).filter(k=>!XSKIT[k].used);if(left.length)return {fatal:'Sheet '+XSKS+' row '+XSKIT[left[0]].rows.join(', ')+': there is no row in sheet Upload with Employee '+left[0].split('|')[0]+' and Effective Date '+dmy(left[0].split('|')[1])+(left.length>1?' (and '+(left.length-1)+' more).':'.')};
+  if(R.rev&&R.rev.sheets)R.rev.sheets=R.rev.sheets.map(x=>x.s===XSKS?{s:XSKS,n:Object.values(XSKIT).reduce((a,G)=>a+G.rows.length,0)}:x);return R}finally{XSKIT=null}};
+/* "Save as draft" in the dialog "Leave this form?" (closing a form with changes) saves on the server too, as the button
+   Save as Draft of the form; before, it kept the draft only on the screen and showed "Not saved" (the user, 10-12-2026) */
+const _drsavem48=ACT.drsavem;ACT.drsavem=function(){const M=S.modal,D=S.drawer;if(!M||!D||!SRV.ready||!SRV.types[D.r])return _drsavem48.apply(this,arguments);if(SRV.busy)return;
+ const v=Object.assign({},M.vals||{});delete v.__status;const r=D.r,id=xIsDraft(D.id)?xDraftId(D.id):null;S.modal=null;
+ srvWork('Saving the draft on the server…',async()=>{try{await sapi('POST','drafts',Object.assign({route:r,data:v},id?{id}:{}))}catch(e){return ()=>srvInfo('The draft was not saved',[e.message])}
+  if(typeof adClear==='function')adClear(r);pst(r).ttab='Draft';await srvLoad(r);return ()=>{S.drawer=null;render();toast('Saved as draft on the server. Status "Drafts" lists it for everyone with this menu; Save sends it as a record.')}}).then(f=>f&&f())};

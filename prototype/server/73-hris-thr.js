@@ -10,7 +10,7 @@
    - THR List: everything together, read only.
    THR & Bonus › Generate asks the cut-off date, Service Period by Month or by Date (proportional days) and PPh 21 Yes/No. */
 const XTHR='/thr_setup',XTSP='/thr_service_period',XTIM='/thr_item';
-const THRTABS=[['pol','Policy'],['sp','Service Period'],['im','THR Item Master'],['name','THR Name'],['item','THR Item'],['list','THR List']];
+const THRTABS=[['pol','Policy'],['sp','Service Period'],['im','THR Item Master'],['name','THR Name'],['item','THR Item'],['mem','Member List'],['list','THR List']];
 const thrCln=s=>String(s==null?'':s).replace(/[|#>*:,]/g,' ').replace(/\s+/g,' ').trim();
 const thrJs=s=>{try{const v=JSON.parse(s||'[]');return Array.isArray(v)?v:[]}catch(e){return []}};
 const thrTypeName={F:'F - Formula',A:'A - Average',E:'E - Editable'};
@@ -21,7 +21,7 @@ async function thrLoad(p){const all=c=>srvAll('modules/records?collection='+enco
  if(!p.spSel||!p.sp.some(x=>x.id===p.spSel))p.spSel=(p.sp.find(x=>x.status==='Active')||p.sp[0]||{}).id}
 function thrPage(r){const P=xp(XTHR);if(!xLoad(XTHR,thrLoad))return xWait(XTHR,'THR Setup');
  const tabs='<div class="row" role="tablist" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">'+THRTABS.map(([k,l])=>'<button class="btn sm'+(P.tab===k?' p':'')+'" role="tab" aria-selected="'+(P.tab===k)+'" data-act="thrtab" data-id="'+k+'" type="button">'+l+'</button>').join('')+B('Reload','xagain',{sm:1,id:XTHR})+'</div>';
- const body={pol:thrPol,sp:thrSp,im:thrIm,name:thrName,item:thrItem,list:thrList}[P.tab](P);
+ const body={pol:thrPol,sp:thrSp,im:thrIm,name:thrName,item:thrItem,mem:thrMem,list:thrList}[P.tab](P);
  return ph('THR Setup','Policy → Service Period → THR Item Master → THR Name → THR Item. THR List shows the whole setup.')+tabs+body}
 ACT.thrtab=id=>{xp(XTHR).tab=id;render()};
 const thrCard=(t,sub,btns,inner)=>'<section class="card" style="overflow:hidden;margin-bottom:14px"><div class="tbar"><div><b>'+esc(t)+'</b>'+(sub?'<div class="mut small">'+sub+'</div>':'')+'</div><div class="row" style="gap:6px;flex-wrap:wrap">'+(btns||'')+'</div></div>'+inner+'</section>';
@@ -81,7 +81,7 @@ const THRAP={post:{Open:['Approved','Canceled'],Approved:['Active','Open'],Activ
 const THRBT={post:{'Open>Approved':['Approve','Approve'],'Open>Canceled':['Cancel','Edit'],'Approved>Active':['Post','Post'],'Approved>Open':['Unapprove','Approve'],'Active>Approved':['Unpost','Unpost'],'Active>Inactive':['Make inactive','Delete'],'Inactive>Active':['Make active','Edit']},
  approve:{'Open>Active':['Approve','Approve'],'Open>Canceled':['Cancel','Edit'],'Approved>Active':['Post','Post'],'Approved>Open':['Unapprove','Approve'],'Active>Open':['Unapprove','Approve'],'Active>Inactive':['Make inactive','Delete'],'Inactive>Active':['Make active','Edit']}};
 const thrFlow=(m,x)=>{const M=THRAP[m.approval]?m.approval:'post';return (THRAP[M][x.status]||[]).map(s=>{const b=THRBT[M][x.status+'>'+s];return b&&(m.buttons||[]).includes(b[1])?B(b[0],'xmst',{sm:1,id:x.id+'|'+s,r:XTHR}):''}).join('')};
-const thrWho=d=>(d.member||'All Employee')+(d.member==='Religion'?': '+String(d.agama||'').split(',').filter(Boolean).map(c=>nmOf('/agama',c)||c).join(', '):d.member==='Employee'?': '+String(d.karyawan||'').split(/[,\s]+/).filter(Boolean).length+' employee(s)':'');
+const thrWho=d=>(d.member||'All Employee')+(d.member==='Criteria'?': '+(d.member_by||'-')+' · '+thrJs(d.members).length+' combination(s)':'')+(d.member==='Religion'?': '+String(d.agama||'').split(',').filter(Boolean).map(c=>nmOf('/agama',c)||c).join(', '):d.member==='Employee'?': '+String(d.karyawan||'').split(/[,\s]+/).filter(Boolean).length+' employee(s)':'');
 function thrName(P){const m=XMOD[XTHR]||{buttons:[]};
  return thrCard('THR Name','The THRs and bonuses of the company. Open → Approve → Post; only a posted (Active) THR Name can be generated. Its items are set in the THR Item tab while it is Open.',thrMay('Add')?B('New','thrnmadd',{sm:1,p:1,i:'plus'}):'',
   xTable([['Code'],['THR Name'],['Description'],['Type'],['Member Type'],['Employee Types'],['Items',1],['Status'],['']],P.rows.map(x=>{const d=x.data,old=!d.member;
@@ -90,12 +90,12 @@ function thrName(P){const m=XMOD[XTHR]||{buttons:[]};
     thrFlow(m,x)+'</div></td></tr>'}),'No THR Name yet. Click New, e.g. THR Idul Fitri.'))}
 const thrNmForm=x=>{const d=x?x.data:{member:'All Employee',jenis:'THR',ref_date:'Join Date',tka_rule:'Not paid'},rel=refRows('/agama').map(a=>a.kode+' '+(a.nama||'')).join(', '),typ=refRows('/tipe_karyawan').map(a=>a.kode+' '+(a.nama||'')).join(', ');
  openModal({k:'pmf',t:x?'Edit THR Name '+esc(d.kode):'New THR Name',w:720,sub:'Religion codes: '+esc(rel||'-')+'. Employee type codes: '+esc(typ||'-')+'.',
-  fs:(x?'':'THR Code*#kode|')+'THR Name*#nama|Description#ket:area|Type*#jenis:sel=THR,Bonus|Member Type*#member:sel=All Employee,Employee,Religion|Religions (Member Type Religion; codes, comma)#agama|Employees (Member Type Employee; employee IDs, comma)#karyawan:area|Employee Types (codes, comma; blank = all)#tipe|Service counted from*#ref_date:sel=Join Date,Start Date|Foreign workers (TKA)*#tka_rule:sel=Not paid,Paid|Paid after leaving if left at most this many days before the cut-off (blank = not paid)#term_days:num',
-  vals:Object.assign({},d,{term_days:d.term_days==null?'':d.term_days}),act:'thrnm',ctx:{x},ok:'Save',i:'check'})};
+  fs:(x?'':'THR Code*#kode|')+'THR Name*#nama|Description#ket:area|Type*#jenis:sel=THR,Bonus|Member Type*#member:sel=All Employee,Employee,Religion,Criteria|Religions (Member Type Religion; codes, comma)#agama|Employees (Member Type Employee; employee IDs, comma)#karyawan:area|Employee Types (codes, comma; blank = all)#tipe|Service counted from*#ref_date:sel=Join Date,Start Date|Foreign workers (TKA)*#tka_rule:sel=Not paid,Paid|Eligible for Allowance: months of service (blank = THR Policy)#min_mos:num|Eligible for Allowance: days (blank = THR Policy)#min_days:num|Process Terminated Employee*#proc_term:sel=Yes,No|Max. days for a terminated employee (left at most this many days before the cut-off; blank = not paid)#term_days:num',
+  vals:Object.assign({},d,{term_days:d.term_days==null?'':d.term_days,min_mos:d.min_mos==null?'':d.min_mos,min_days:d.min_days==null?'':d.min_days,proc_term:d.proc_term||'Yes'}),act:'thrnm',ctx:{x},ok:'Save',i:'check'})};
 ACT.thrnmadd=()=>thrNmForm(null);ACT.thrnmedit=id=>{const x=xp(XTHR).rows.find(z=>z.id===+id);if(x)thrNmForm(x)};
 PMOK.thrnm_v=o=>{const E={};if(o.member==='Religion'&&!o.agama)E.agama='Fill the religion codes.';if(o.member==='Employee'&&!o.karyawan)E.karyawan='Fill the employee IDs.';return E};
 PMOK.thrnm=(o,M)=>{const x=M.ctx.x,up=s=>String(s||'').split(/[,\s]+/).map(v=>v.trim()).filter(Boolean).join(',');
- const d={nama:o.nama,ket:o.ket,jenis:o.jenis,member:o.member,agama:o.member==='Religion'?up(o.agama).toUpperCase():'',karyawan:o.member==='Employee'?up(o.karyawan):'',tipe:up(o.tipe).toUpperCase(),ref_date:o.ref_date,tka_rule:o.tka_rule,term_days:o.term_days===''?'':o.term_days};
+ const d={nama:o.nama,ket:o.ket,jenis:o.jenis,member:o.member,agama:o.member==='Religion'?up(o.agama).toUpperCase():'',karyawan:o.member==='Employee'?up(o.karyawan):'',tipe:up(o.tipe).toUpperCase(),ref_date:o.ref_date,tka_rule:o.tka_rule,term_days:o.term_days===''?'':o.term_days,min_mos:o.min_mos===''?'':o.min_mos,min_days:o.min_days===''?'':o.min_days,proc_term:o.proc_term||'Yes'};
  if(!x){d.kode=String(o.kode).toUpperCase();d.items='[]'}
  thrSave('Saving…',async()=>{const r=x?await sapi('PUT','modules/records/'+x.id,{version:x.version,data:d}):await sapi('POST','modules/records',{collection:XTHR,request_id:srvId(),data:d});xp(XTHR).nm=r.id;return r},'THR Name saved.')};
 ACT.thrnmitems=id=>{Object.assign(xp(XTHR),{nm:+id,tab:'item'});render()};
@@ -106,7 +106,7 @@ function thrItem(P){const x=P.rows.find(z=>z.id===P.nm),d=x?x.data:{},R=x?thrJs(
  if(!x)return thrCard('THR Item','Make a THR Name first.','','');
  if(!d.member)return thrCard('THR Item',esc(d.kode)+' is an old setup with components; make a new THR Name to use THR Items.',pick,'');
  return thrCard('THR Item',(may?'':'Only an Open THR Name can be changed: Unpost and Unapprove it first. ')+'F = formula of salary items; A = average of the formula over the posted months from Start to End Period; E = Editable: the amount uploaded in Other Income & Deduction of the month (a bonus).',pick+(may?B('New','thritadd',{sm:1,p:1,i:'plus'}):''),
-  xTable([['Item Code'],['Item Name'],['Type'],['Formula'],['Service Period'],['Service Period Name'],['Start Period'],['End Period'],['']],R.map((it,i)=>'<tr><td><b>'+esc(it.code)+'</b></td><td>'+esc(thrImName(P,it.code))+'</td><td>'+esc(it.type)+'</td><td class="small">'+esc(it.type==='E'?'':it.formula||'')+'</td><td>'+esc(it.type==='E'?'':it.period||'None')+'</td><td class="small">'+esc(it.type==='E'?'':spN(it.period))+'</td><td>'+esc(it.start||'')+'</td><td>'+esc(it.end||'')+'</td><td><div class="row" style="gap:4px">'+(may?B('Edit','thritedit',{sm:1,id:i})+B('Delete','thritdel',{sm:1,id:i,d:1}):'')+'</div></td></tr>'),'No item yet. Click New, e.g. T01, type F, formula I01+I02.'))}
+  xTable([['Item Code'],['Item Name'],['Type'],['Formula'],['Service Period'],['Service Period Name'],['Start Period'],['End Period'],['']],R.map((it,i)=>'<tr><td><b>'+esc(it.code)+'</b></td><td>'+esc(thrImName(P,it.code))+'</td><td>'+esc(it.type)+'</td><td class="small">'+esc(it.type==='E'?'':it.formula||'')+(it.tpl?'<div class="mut">'+String(it.tpl).split('\n').map(esc).join('<br>')+'</div>':'')+'</td><td>'+esc(it.type==='E'?'':it.period||'None')+'</td><td class="small">'+esc(it.type==='E'?'':spN(it.period))+'</td><td>'+esc(it.start||'')+'</td><td>'+esc(it.end||'')+'</td><td><div class="row" style="gap:4px">'+(may?B('Edit','thritedit',{sm:1,id:i})+B('Delete','thritdel',{sm:1,id:i,d:1}):'')+'</div></td></tr>'),'No item yet. Click New, e.g. T01, type F, formula I01+I02.'))}
 const thrImName=(P,c)=>{const x=P.im.find(z=>z.data.kode===c);return x?(x.data.nama||nmOf('/komponen_gaji',c)||''):(nmOf('/komponen_gaji',c)||'')};
 CHG.thrnm=el=>{xp(XTHR).nm=+el.value;render()};
 const thrItForm=i=>{const P=xp(XTHR),x=P.rows.find(z=>z.id===P.nm);if(!x)return;const R=thrJs(x.data.items),it=i==null?{type:'F',period:''}:R[i],
@@ -114,14 +114,14 @@ const thrItForm=i=>{const P=xp(XTHR),x=P.rows.find(z=>z.id===P.nm);if(!x)return;
  if(!IM.length){srvInfo('THR Item',['There is no active item in THR Item Master. Add one there first.']);return}
  const sal=refRows('/komponen_gaji').filter(k=>k.kode&&k.aktif!=='Inactive').slice(0,80).map(k=>k.kode+' '+(k.nama||'')).join(', ');
  openModal({k:'pmf',t:(i==null?'New item of ':'Edit item of ')+esc(x.data.kode),w:760,sub:'Formula: salary item codes with + - * and numbers, e.g. I01+I02+I16 or 2*I01 or 0.5*I01. Salary items: '+esc(sal),
-  fs:'Item*#code:sel='+IM.join(',')+'|Type*#type:sel=F - Formula,A - Average,E - Editable|Formula (type F and A)#formula|Service Period (type F and A)#period:sel='+SPs.join(',')+'|Start Period (type A)#start:month|End Period (type A)#end:month',
-  vals:{code:IM.find(v=>v.split(' - ')[0]===it.code)||'',type:thrTypeName[it.type]||'',formula:it.formula||'',period:SPs.find(v=>v.split(' - ')[0]===(it.period||'None'))||'None',start:it.start||'',end:it.end||''},act:'thrit',ctx:{x,i},ok:'Save',i:'check'})};
+  fs:'Item*#code:sel='+IM.join(',')+'|Type*#type:sel=F - Formula,A - Average,E - Editable|Formula (type F and A; for every salary template not listed below)#formula|Formula per Salary Template (type F and A; one per line: SILVER = I01+I02+I16+I99)#tpl:area|Service Period (type F and A)#period:sel='+SPs.join(',')+'|Start Period (type A)#start:month|End Period (type A)#end:month',
+  vals:{code:IM.find(v=>v.split(' - ')[0]===it.code)||'',type:thrTypeName[it.type]||'',formula:it.formula||'',tpl:it.tpl||'',period:SPs.find(v=>v.split(' - ')[0]===(it.period||'None'))||'None',start:it.start||'',end:it.end||''},act:'thrit',ctx:{x,i},ok:'Save',i:'check'})};
 ACT.thritadd=()=>thrItForm(null);ACT.thritedit=id=>thrItForm(+id);
 PMOK.thrit_v=o=>{const E={},t=String(o.type)[0];if(t!=='E'&&!o.formula)E.formula='Fill the formula, e.g. I01+I02.';if(t==='A'){if(!o.start)E.start='Fill the start period.';if(!o.end)E.end='Fill the end period.';if(o.start&&o.end&&(o.end<o.start||o.start.slice(0,4)!==o.end.slice(0,4)))E.end='In the same year as the start, not before it.'}return E};
 const thrPutItems=(x,R)=>thrSave('Saving…',()=>sapi('PUT','modules/records/'+x.id,{version:x.version,data:{items:JSON.stringify(R)}}),'THR Item saved.');
 PMOK.thrit=(o,M)=>{const {x,i}=M.ctx,R=thrJs(x.data.items),t=String(o.type)[0],code=String(o.code).split(' - ')[0].trim(),per=String(o.period).split(' - ')[0].trim();
  if(R.some((z,j)=>z.code===code&&j!==i)){toast('The item '+code+' is already in this THR Name.','err');return}
- const row={code,type:t,formula:t==='E'?'':o.formula.toUpperCase().replace(/\s+/g,''),period:t==='E'||per==='None'?'':per,start:t==='A'?o.start:'',end:t==='A'?o.end:''};if(i==null)R.push(row);else R[i]=row;thrPutItems(x,R)};
+ const row={code,type:t,formula:t==='E'?'':o.formula.toUpperCase().replace(/\s+/g,''),tpl:t==='E'?'':String(o.tpl||'').split(/[\n;]+/).map(l=>l.trim().toUpperCase().replace(/\s*=\s*/,' = ').replace(/\s*([+*-])\s*/g,'$1')).filter(Boolean).join('\n'),period:t==='E'||per==='None'?'':per,start:t==='A'?o.start:'',end:t==='A'?o.end:''};if(i==null)R.push(row);else R[i]=row;thrPutItems(x,R)};
 ACT.thritdel=id=>{const P=xp(XTHR),x=P.rows.find(z=>z.id===P.nm);if(!x)return;const R=thrJs(x.data.items);R.splice(+id,1);thrPutItems(x,R)};
 
 /* ----- THR List ----- */
@@ -137,10 +137,38 @@ function thrList(P){const spN=c=>{const s=P.sp.find(z=>z.data.kode===c);return s
 {const _a=ACT.xpay;ACT.xpay=(id,b)=>{const r=b.dataset.r,P=xp(r);if(id!=='generate'||!XPAY[r]||XPAY[r][0]!=='THR')return _a(id,b);if(SRV.busy)return;
   const C=refRows('/perusahaan').map(c=>c.kode),T=P.setup||[];if(!T.length){srvInfo('THR type',['There is no active (posted) THR Name. Add one in THR Setup first.']);return}
   openModal({k:'pmf',t:'Generate '+XPAY[r][1]+' '+pfmt(P.per),w:680,sub:'Posted employees are not changed. By Month: the ratio of the Service Period template. By Date: below 12 months the days / proportional days; from 12 months the template ratio.',
-   fs:'THR Type*#code:sel='+T.map(x=>x.data.kode).join(',')+'|Cut-off Date (THR date)*#cutoff:date|Service Period*#by:sel=by Month,by Date|Proportional days (by Date)#days:num|Payment*#pay:sel=Cash,Monthly (with the salary)|PPh 21 (Cash)*#pph:sel=Yes,No|Pay % of the THR (first payment)#pct:num|THR Lalu (pay the rest)*#lalu:sel=No,Yes|Loan from THR*#loan:sel=No,by Schedule,by Percentage|Loan % (by Percentage)#lpct:num|Next installment*#seq:sel=Also in the THR month,From the next month|Company*#co:sel=All companies,'+C.join(',')+'|Only these employees (IDs, comma; blank = all)#emp:area',
-   vals:{co:'All companies',code:xThrCode(P,T),cutoff:xThrCut(P,T),by:'by Month',days:365,pph:'Yes',pay:'Cash',pct:100,lalu:'No',loan:'No',lpct:100,seq:'Also in the THR month'},act:'thrgen',ctx:{r,C},ok:'Generate',i:'play'})}}
-PMOK.thrgen_v=o=>{const E={};if(o.by==='by Date'&&!(o.days>=1&&o.days<=400))E.days='From 1 to 400, e.g. 365.';if(!(o.pct>=1&&o.pct<=100))E.pct='From 1 to 100. 100 = the whole THR.';if(o.loan==='by Percentage'&&!(o.lpct>=1&&o.lpct<=100))E.lpct='From 1 to 100.';return E};
+   fs:'THR Type*#code:sel='+T.map(x=>x.data.kode).join(',')+'|Cut-off Date (THR date)*#cutoff:date|Service Period*#by:sel=by Month,by Date|Proportional days (by Date)#days:num|Payment*#pay:sel=Cash,Monthly (with the salary)|PPh 21 (Cash)*#pph:sel=Yes,No|Pay % of the THR (first payment)#pct:num|THR Lalu (pay the rest)*#lalu:sel=No,Yes|Company*#co:sel=All companies,'+C.join(',')+'|Only these employees (IDs, comma; blank = all)#emp:area',
+   vals:{co:'All companies',code:xThrCode(P,T),cutoff:xThrCut(P,T),by:'by Month',days:365,pph:'Yes',pay:'Cash',pct:100,lalu:'No'},act:'thrgen',ctx:{r,C},ok:'Generate',i:'play'})}}
+PMOK.thrgen_v=o=>{const E={};if(o.by==='by Date'&&!(o.days>=1&&o.days<=400))E.days='From 1 to 400, e.g. 365.';if(!(o.pct>=1&&o.pct<=100))E.pct='From 1 to 100. 100 = the whole THR.';return E};
 PMOK.thrgen=(o,M)=>{const r=M.ctx.r,P=xp(r),emp=String(o.emp||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);
- const body=Object.assign({type:'THR',period:P.per,companies:o.co==='All companies'?M.ctx.C:[o.co],limit:XPART,code:o.code,cutoff:o.cutoff,service_by:o.by==='by Date'?'Date':'Month',prop_days:+o.days||365,pph:o.pph!=='No',payment:String(o.pay).startsWith('Monthly')?'Monthly':'Cash',pay_pct:+o.pct||100,thr_lalu:o.lalu==='Yes'},o.loan==='No'?{}:{loan_by:o.loan==='by Schedule'?'Schedule':'Percent',loan_pct:+o.lpct||100,loan_seq:String(o.seq).startsWith('From')?'Next':'Same'},emp.length?{employees:emp}:{});
+ const body=Object.assign({type:'THR',period:P.per,companies:o.co==='All companies'?M.ctx.C:[o.co],limit:XPART,code:o.code,cutoff:o.cutoff,service_by:o.by==='by Date'?'Date':'Month',prop_days:+o.days||365,pph:o.pph!=='No',payment:String(o.pay).startsWith('Monthly')?'Monthly':'Cash',pay_pct:+o.pct||100,thr_lalu:o.lalu==='Yes'},emp.length?{employees:emp}:{});
  xDo(r,'Calculating on the server…',async()=>{let n=0,x={next:0};const errs=[];do{x=await sapi('POST','payroll/generate',Object.assign({},body,{after:x.next}));n+=x.employees;(x.errors||[]).forEach(e=>errs.push(e));srvBusy('Calculating… '+n+' employee(s) done')}while(x.next!=null);x.employees=n;x.errs=errs;return x},
   x=>{P.run=x.id;P.errs=x.errs||[];return x.employees+' employee(s) calculated.'+(P.errs.length?' '+P.errs.length+' failed: '+P.errs.slice(0,3).map(e=>e.employee_no+' '+e.message).join('; '):'')})};
+
+/* ----- Member List (Blue's Allowance Group "Group Member By" + Member List; the user, 10-12-2026) -----
+   Member Type Criteria: choose the criteria, then tick the combinations of their values that get this THR. */
+const THRCR=[['Company','/perusahaan'],['Organization','/department'],['Job Level','/tingkat_jabatan'],['Job Title','/posisi'],['Location','/lokasi'],['Employment Type','/tipe_karyawan'],['Religion','/agama']];
+const THRCMAX=3000;
+const thrCombos=by=>{let out=[[]];for(const k of by){const m=(THRCR.find(c=>c[0]===k)||[])[1],V=refRows(m).filter(r=>r.kode&&r.aktif!=='Inactive').map(r=>[String(r.kode),r.nama||'']);
+ out=out.flatMap(a=>V.map(v=>a.concat([v])));if(out.length>THRCMAX)return null}return out};
+function thrMem(P){const x=P.rows.find(z=>z.id===P.nm),d=x?x.data:{},may=x&&x.status==='Open'&&(XMOD[XTHR]||{buttons:[]}).buttons.includes('Edit');
+ const pick='<label class="row small" style="gap:6px">THR Name <select data-chg="thrnm" aria-label="THR Name" style="width:auto">'+P.rows.map(z=>'<option value="'+z.id+'"'+(z.id===P.nm?' selected':'')+'>'+esc(z.data.kode+' - '+(z.data.nama||''))+' ('+esc(z.status)+')</option>').join('')+'</select></label>';
+ if(!x)return thrCard('Member List','Make a THR Name first.','','');
+ if(d.member!=='Criteria')return thrCard('Member List','The Member Type of '+esc(d.kode)+' is '+esc(d.member||'All Employee')+'. Choose Member Type Criteria in the THR Name tab to tick the members by Company, Organization, Job Level, Job Title, Location, Employment Type or Religion.',pick,'');
+ if(P.mfor!==x.id){P.mfor=x.id;P.mby=String(d.member_by||'').split(',').map(v=>v.trim()).filter(Boolean);P.msel=new Set(thrJs(d.members).map(v=>String(v).toUpperCase()));P.mq=''}
+ const by=THRCR.map(c=>c[0]).filter(k=>P.mby.includes(k)),C=by.length?thrCombos(by):[],q=String(P.mq||'').toLowerCase();
+ const crit='<div class="cks" role="group" aria-label="Group Member By" style="margin:0 0 10px">'+THRCR.map(([k])=>'<label><input type="checkbox" data-chg="thrmby" value="'+esc(k)+'"'+(by.includes(k)?' checked':'')+(may?'':' disabled')+'> '+esc(k)+'</label>').join('')+'</div>';
+ const key=a=>a.map(v=>v[0]).join(';').toUpperCase();
+ const L=(C||[]).filter(a=>!q||a.some(v=>(v[0]+' '+v[1]).toLowerCase().includes(q)));
+ const btn=may?B('Tick all shown','thrmall',{sm:1,id:'1'})+B('Untick all shown','thrmall',{sm:1,id:'0'})+B('Save','thrmsave',{sm:1,p:1,i:'check'}):'';
+ const inner=crit+(C===null?'<p class="warn">More than '+THRCMAX+' combinations: choose fewer criteria.</p>':!by.length?'<p class="mut">Choose the criteria (Group Member By).</p>':
+  '<div class="tbar"><input data-chg="thrmq" value="'+esc(P.mq||'')+'" placeholder="Search code or name..." aria-label="Search the combinations" style="max-width:280px"><span class="mut small">'+P.msel.size+' ticked · '+C.length+' combination(s)</span></div>'+
+  xTable([[''],...by.map(k=>[k])],L.slice(0,500).map(a=>{const k=key(a);return '<tr><td><input type="checkbox" data-chg="thrmck" value="'+esc(k)+'" aria-label="'+esc(k)+'"'+(P.msel.has(k)?' checked':'')+(may?'':' disabled')+'></td>'+a.map(v=>'<td>'+esc(v[0])+(v[1]&&v[1]!==v[0]?' <span class="mut small">'+esc(v[1])+'</span>':'')+'</td>').join('')+'</tr>'}),'No combination found.')+(L.length>500?'<p class="mut small">The first 500 of '+L.length+' are shown: search to find the others.</p>':''));
+ return thrCard('Member List',(may?'':'Only an Open THR Name can be changed: Unpost and Unapprove it first. ')+'An employee gets this THR when his values of the chosen criteria are a ticked combination.',pick+btn,'<div style="padding:12px 16px">'+inner+'</div>')}
+CHG.thrmby=el=>{const P=xp(XTHR);P.mby=P.mby.filter(v=>v!==el.value).concat(el.checked?[el.value]:[]);P.msel=new Set();render()};
+CHG.thrmq=el=>{xp(XTHR).mq=el.value;render()};
+CHG.thrmck=el=>{const P=xp(XTHR);el.checked?P.msel.add(el.value):P.msel.delete(el.value)};
+ACT.thrmall=id=>{const P=xp(XTHR),by=THRCR.map(c=>c[0]).filter(k=>P.mby.includes(k)),C=thrCombos(by)||[],q=String(P.mq||'').toLowerCase();
+ C.filter(a=>!q||a.some(v=>(v[0]+' '+v[1]).toLowerCase().includes(q))).forEach(a=>{const k=a.map(v=>v[0]).join(';').toUpperCase();id==='1'?P.msel.add(k):P.msel.delete(k)});render()};
+ACT.thrmsave=()=>{const P=xp(XTHR),x=P.rows.find(z=>z.id===P.nm);if(!x)return;const by=THRCR.map(c=>c[0]).filter(k=>P.mby.includes(k));
+ thrSave('Saving…',async()=>{const r=await sapi('PUT','modules/records/'+x.id,{version:x.version,data:{member:'Criteria',member_by:by.join(','),members:JSON.stringify([...P.msel])}});P.mfor=null;return r},'Member List saved.')};

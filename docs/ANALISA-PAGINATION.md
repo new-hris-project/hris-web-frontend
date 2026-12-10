@@ -111,3 +111,19 @@
 **Backend baru:** `GET modules/records?where[field]=a,b` (salah satu nilai) atau `where[field]=a..b` (rentang). Isi modul terenkripsi, jadi server membuka per 1.000 baris lalu menyaring. Hanya field milik modul itu yang diterima; field lain diabaikan.
 
 **Cari di modul tanpa karyawan** (Contract Letter, kandidat, setup THR/Exit, dll.): `search` mencari di isi field yang sudah dibuka server. Sebelumnya pencarian di modul ini selalu kosong karena hanya mencari NIK/nama karyawan.
+
+### Layar yang masih membaca atau menggambar semua data (09-12-2026, port 3300)
+
+| Layar | Sebelum | Sesudah | Perbaikan |
+|---|---|---|---|
+| Daftar master (Organization - Job Title, Organization - Location, Job Title, Organization, City, Education Institution) | Semua halaman master dibaca ulang saat dibuka (Job Title: 43 request, 2,9 MB) | 1 request, 7–10 KB | Daftar berpaging hanya membaca halamannya lagi; master lengkap untuk dropdown tetap dari awal login dan setelah simpan (`39-hris-server.js`) |
+| PCN | `salaries?date=` gaji semua karyawan, 452 KB | 1 request | Panggilan sisa `xSal(TODAY)` dihapus; kolom gaji memakai paket per baris di halaman (`48-hris-paging.js`) |
+| C&B Diary Log | Sampai 2.000 log (10 request, 1,8 MB) | 1 request, 15 KB | Server: `audit-logs?page=&actions=&search=&search_routes=`; Excel membaca semua saat diklik. Tombol Next sebelumnya tidak jalan (nama aksi `xdpg` bentrok dengan Personal Data Change) |
+| Reminders | Semua reminder, 425 KB | 1 request, 10 KB | Server: `reminders?page=&limit=&kind=&due=&search=`, jumlah per jenis dan overdue dari server; Excel membaca semua |
+| Loan Elimination | 3.005 pinjaman, 1,1 MB, 7 dtk, 3.005 baris digambar | 1 request, 9 KB, 0,2 dtk, 25 baris | Server: `payroll/loans?page=&limit=&search=` (saldo hanya dihitung untuk halaman itu) |
+| WLKP Report | 1.775 baris digambar | 25 baris per halaman, tetap di bawah judul perusahaan/lokasi | Paging di browser (data dihitung server); Excel semua |
+| Exit Analysis | Tabel By organization 223 baris | 25 per halaman (juga By job level, Termination reason) | Paging di browser; Excel semua |
+| KPP Master | 204 baris | 25 per halaman | Paging di browser (`src/37zb-pph.js`) |
+| Salary by Schedule, Other Income & Deduction, Termination Policy | Diukur lambat (98 / 67 / 80 dtk) | 0,3–0,6 dtk, 1–2 request | Tidak bisa diulang: layar sudah berpaging. Waktu tunggu itu adalah antrean di belakang request layar lain (pembacaan ulang master di atas) |
+
+Total, angka per status dan hasil cari sama dengan cara lama (dicek: Reminders 1.075 / overdue 821, C&B Diary 1.758, Loan 3.005).

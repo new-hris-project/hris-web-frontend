@@ -89,8 +89,41 @@ function fieldVal(f,r){if(!r)return '';if(f.type==='ref'||f.type==='emp'){const 
 function inp(f,v,err){v=v==null?'':v;const id='f_'+f.k,a=' id="'+id+'" name="'+f.k+'"'+(f.req?' aria-required="true"':'')+(err?' aria-invalid="true" aria-describedby="'+id+'_e"':'');let h;
  if(['sel','ref','emp','bool'].includes(f.type))h='<select'+a+'><option value="">'+(f.type==='emp'?'Select employee':'Select '+esc(en(f.l).replace(/\s*\(.*\)/,'')))+'</option>'+optsFor(f,v).map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(v)?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
  else if(f.type==='area')h='<textarea'+a+'>'+esc(v)+'</textarea>';
- else{const t={date:'date',month:'month',num:'number',money:'number',pct:'number',email:'email',time:'time'}[f.type]||'text';h='<input'+a+' type="'+t+'" value="'+esc(v)+'"'+(t==='number'?' step="any" inputmode="decimal"':'')+'>'}
+ else{const t={date:'date',month:'month',num:'number',money:'number',pct:'number',email:'email',time:'time'}[f.type]||'text';h='<input'+a+' type="'+t+'" value="'+esc(v)+'"'+(t==='number'?' step="any" inputmode="decimal"':'')+(f.type==='money'?' data-money':'')+'>'}
  return '<label class="lbl'+(f.type==='area'?' full':'')+'" for="'+id+'"><span>'+esc(en(f.l))+(f.req?' <span class="req" aria-hidden="true">*</span>':'')+'</span>'+h+(err?'<span class="err" id="'+id+'_e">'+err+'</span>':'')+'</label>'}
+
+/* ===== money input (UAT #17, 09-12-2026): rupiah amounts show Indonesian thousand separators (1.234.567) while typing.
+ * Any <input data-money> stays type="number" in the HTML; when it enters the page it becomes a text box that shows
+ * the formatted amount, but its .value still reads and writes the raw number ("1234567" or "1234567.5"), so every
+ * form, check and save sees exactly the values it saw before. Typing: "," is the decimal comma, "." is ignored
+ * (the dots are put in by the box). Pasting also takes 1,234,567.00 or Rp 1.234.567. */
+const MONEY_D=typeof HTMLInputElement!=='undefined'?Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'):null;
+const MONEY_SIG=/[\d,-]/;
+function moneyFmt(raw){const s=String(raw==null?'':raw).trim(),m=/^(-?)(\d*)(?:\.(\d*))?$/.exec(s);if(!m)return s;
+ return m[1]+m[2].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(m[3]!==undefined?','+m[3]:'')}
+function moneyRaw(t){t=String(t==null?'':t);if(!/^-?[\d.,]*$/.test(t))return t;const i=t.indexOf(',');
+ return i<0?t.replace(/\./g,''):t.slice(0,i).replace(/\./g,'')+'.'+t.slice(i+1).replace(/[.,]/g,'')}
+function moneyPaste(t){let s=String(t||'').replace(/rp\.?/ig,'').replace(/[\s ]/g,'');const neg=/^-|^\(.*\)$/.test(s);s=s.replace(/[^\d.,]/g,'');if(!/\d/.test(s))return null;
+ const d=s.includes('.'),c=s.includes(',');let dec=null;if(d&&c)dec=s.lastIndexOf('.')>s.lastIndexOf(',')?'.':',';
+ else if(d||c){const p=s.split(d?'.':',');if(p.length===2&&p[1].length!==3)dec=d?'.':','}
+ let r;if(dec){const i=s.lastIndexOf(dec);r=s.slice(0,i).replace(/[.,]/g,'')+'.'+s.slice(i+1).replace(/[.,]/g,'')}else r=s.replace(/[.,]/g,'');return (neg?'-':'')+r}
+let MONEY_LAST=null;const moneyKey=el=>el.id||el.name||JSON.stringify(el.dataset);
+function moneyCaret(el,sig){const t=MONEY_D.get.call(el);let i=0,c=0;while(i<t.length&&c<sig){if(MONEY_SIG.test(t[i]))c++;i++}try{el.setSelectionRange(i,i)}catch(x){}}
+function moneyType(el){const t=MONEY_D.get.call(el),pos=el.selectionStart==null?t.length:el.selectionStart;let sig=0;for(let i=0;i<pos;i++)if(MONEY_SIG.test(t[i]))sig++;
+ let b=t.replace(/[^\d,]/g,'');const ci=b.indexOf(',');if(ci>=0)b=b.slice(0,ci+1)+b.slice(ci+1).replace(/,/g,'');
+ const out=moneyFmt((/^\s*-/.test(t)?'-':'')+b.replace(',','.'));if(out!==t){MONEY_D.set.call(el,out);moneyCaret(el,sig)}MONEY_LAST={k:moneyKey(el),sig}}
+function moneyUp(el){if(el.__mny||!MONEY_D)return;el.__mny=1;const v=MONEY_D.get.call(el);try{el.type='text'}catch(x){}el.setAttribute('inputmode','decimal');el.setAttribute('autocomplete','off');
+ Object.defineProperty(el,'value',{configurable:true,get(){return moneyRaw(MONEY_D.get.call(this))},set(x){MONEY_D.set.call(this,moneyFmt(x))}});el.value=v;
+ // a screen drawn again while typing: keep the caret where it was
+ if(document.activeElement===el&&MONEY_LAST&&MONEY_LAST.k===moneyKey(el))moneyCaret(el,MONEY_LAST.sig)}
+if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){
+ const up=n=>{if(n.nodeType!==1)return;if(n.matches('input[data-money]'))moneyUp(n);else if(n.firstElementChild)n.querySelectorAll('input[data-money]').forEach(moneyUp)};
+ new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(up)}).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('DOMContentLoaded',()=>up(document.documentElement));
+ document.addEventListener('input',e=>{if(e.target&&e.target.__mny)moneyType(e.target)},true);
+ document.addEventListener('paste',e=>{const el=e.target;if(!el||!el.__mny)return;const r=moneyPaste((e.clipboardData||window.clipboardData).getData('text'));e.preventDefault();if(r==null)return;
+  const s=el.selectionStart==null?MONEY_D.get.call(el).length:el.selectionStart,z=el.selectionEnd==null?s:el.selectionEnd;
+  el.setRangeText(r.replace('.',','),s,z,'end');el.dispatchEvent(new Event('input',{bubbles:true}))},true)}
 
 /* ===== UI bits ===== */
 const B=(label,act,o)=>{o=o||{};return '<button class="btn'+(o.p?' p':'')+(o.d?' d':'')+(o.ok?' ok':'')+(o.sm?' sm':'')+'" data-act="'+act+'"'+(o.id!==undefined?' data-id="'+esc(o.id)+'"':'')+(o.r?' data-r="'+esc(o.r)+'"':'')+(o.dis?' disabled':'')+' type="button">'+(o.i?ic(o.i,16):'')+label+'</button>'};

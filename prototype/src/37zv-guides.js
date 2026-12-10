@@ -188,7 +188,7 @@ GUIDES['/guide_reports']={mod:'/report_center',ti:'Reports Guide',su:'Laporan ap
   gdL('BPJS Kesehatan','/rpt_bpjs_kes')+', '+gdL('Jamsostek','/rpt_jamsostek')+', '+gdL('BPJS Premium','/bpjs_premium')+' — iuran BPJS.',
   gdL('TER Report','/report_ter')+' — PPh 21 bulanan.']))+
  gdSt('2','Tahunan dan khusus',gdUl([gdL('Final','/report_final')+' — PPh 21 tahunan / 1721-A1.',gdL('THR Analysis','/thr_analysis')+' — THR per karyawan.']))+
- gdSt('3','Laporan sendiri',gdUl([gdL('Report Builder','/report_builder')+' dan '+gdL('PDC Report Builder','/pdc_report_builder')+' — pilih kolom dan filter, simpan untuk dipakai lagi.']))+
+ gdSt('3','Laporan sendiri',gdUl(['Setiap menu laporan punya Report Builder sendiri — pilih kolom dan filter, simpan untuk dipakai lagi.']))+
  gdSt('!','Yang perlu diingat',gdUl(['Laporan gaji hanya menampilkan data sesuai data scope user.','Laporan payroll memakai data yang sudah di-Post.']))};
 
 GUIDES['/guide_access']={mod:'/user_manager',ti:'User & Access Guide',su:'User, role, hak akses dan data scope.',body:()=>

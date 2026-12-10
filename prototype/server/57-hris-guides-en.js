@@ -191,7 +191,7 @@
    L_('BPJS Kesehatan','/rpt_bpjs_kes')+', '+L_('Jamsostek','/rpt_jamsostek')+', '+L_('BPJS Premium','/bpjs_premium')+' — the BPJS contributions.',
    L_('TER Report','/report_ter')+' — the monthly PPh 21.']))+
   st('2','Yearly and special',ul([L_('Final','/report_final')+' — the yearly PPh 21 / 1721-A1.',L_('THR Analysis','/thr_analysis')+' — THR per employee.']))+
-  st('3','Your own reports',ul([L_('Report Builder','/report_builder')+' and '+L_('PDC Report Builder','/pdc_report_builder')+' — choose the columns and filters, and save them to use again.']))+
+  st('3','Your own reports',ul(['Every report menu has its own Report Builder — choose the columns and filters, and save them to use again.']))+
   st('!',remember,ul(['Salary reports show only the data of the data scope of the user.','Payroll reports use the posted data.','The titles of the Excel reports stay in Indonesian.'])));
 
  G('/guide_access','Users, roles, rights and data scope.',()=>

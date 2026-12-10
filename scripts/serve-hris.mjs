@@ -41,8 +41,8 @@ const SCREENS = { ...SAFE, 'content-security-policy': SAFE['content-security-pol
 if (UAT) SCREENS['content-security-policy'] += "; script-src-attr 'unsafe-inline'";
 const answer = (res, status, message) => { if (res.headersSent) { res.destroy(); return; } res.writeHead(status, { ...SAFE, 'content-type': 'application/json' }); res.end(JSON.stringify({ success: false, code: 'SERVER', message })); };
 
-// only what the API needs; addresses claimed by a browser (X-Forwarded-…) are not passed on
-const PASS = ['accept', 'content-type', 'content-length', 'cookie', 'origin', 'sec-fetch-site', 'user-agent', 'x-csrf-token'];
+// only what the API needs (accept-encoding: a large report answer comes compressed); addresses claimed by a browser (X-Forwarded-…) are not passed on
+const PASS = ['accept', 'accept-encoding', 'content-type', 'content-length', 'cookie', 'origin', 'sec-fetch-site', 'user-agent', 'x-csrf-token'];
 // the bridge for ESS (exit clearance and exit interview) and the recruitment portal: on only with HRIS_BRIDGE=on in the backend
 const BRIDGE = /^\/hris-(ess|bridge)\/[a-z0-9/_-]+(\?[^#]*)?$/i;
 function proxy(req, res) {

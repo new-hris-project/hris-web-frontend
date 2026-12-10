@@ -31,7 +31,8 @@ function payLines(x){const c=x.calc||{},gross=+c.gross||(+c.basic||+x.upah||0),j
  return {inc,ded,non,ti,td,tn,thp,thpUpah:thp-varAmt,thpNon:varAmt-ik,thpIk:ik,jkk,jht,jpE,bruto:+c.bruto||ti,rate:+c.rate||0,ptkp:c.ptkp||ptkpOf(x.nik)}}
 const empAny=nik=>(DB['/personal_data_center']||[]).find(e=>e.nik===nik)||{};
 const idNo=e=>{const c=((pmX(e.nik)||{}).idcard||[]).find(z=>/KTP/.test(z.tipe));return String((c&&c.no)||e.no_ktp||e.nik_ktp||e.npwp||'').replace(/\D/g,'')};
-const kppOf=nik=>{const R=(DB['/employee_kpp']||[]).filter(x=>x.nik===nik).sort((a,b)=>String(b.start_date).localeCompare(a.start_date));const k=R[0]&&R[0].mapped_kpp;const m=refRows('/kpp').find(x=>x.kode===k||x.kode_kpp===k);return {code:k||'',name:m?(m.nama||m.nama_kpp||''):''}};
+/* the KPP of the employee on a date (default: the latest); an employee without a KPP record gets no name (it matched the first KPP before, 09-12-2026) */
+const kppOf=(nik,at)=>{const R=(DB['/employee_kpp']||[]).filter(x=>x.nik===nik&&(!at||!x.start_date||String(x.start_date)<=String(at))).sort((a,b)=>String(b.start_date).localeCompare(a.start_date));const k=R[0]&&R[0].mapped_kpp;const m=k?refRows('/kpp').find(x=>x.kode===k||x.kode_kpp===k):null;return {code:k||'',name:m?(m.nama||m.nama_kpp||''):''}};
 const postedRuns=()=>(DB.payruns||[]).filter(r=>r.rows.some(x=>x.is_posted==='Yes')).sort((a,b)=>b.period.localeCompare(a.period));
 const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const perLabel=p=>MONTHS_EN[+p.slice(5,7)-1]+' '+p.slice(0,4);
@@ -72,15 +73,21 @@ ACT.slprint=()=>slPrint(pst('/salary_slip').sel||[]);
 ACT.slprintall=()=>{const P=pst('/salary_slip'),run=(DB.payruns||[]).find(r=>r.period===P.per),q=(P.q||'').toLowerCase();slPrint(run.rows.filter(x=>x.is_posted==='Yes'&&(!P.co||(x.kode_perusahaan||empAny(x.nik).kode_perusahaan)===P.co)&&(!q||(x.nik+' '+x.nama).toLowerCase().includes(q))).map(x=>x.nik))};
 
 /* ---------- 2. Salary Analysis — employee detail in the client format ---------- */
-const SA_ATTR=[['No.',5],['Company Code',9],['Company Name',28],['Organization Code',17],['Organization Name',24],['Job Level Code',8],['Job Title Code',11],['Job Title Name',22],['Employment Type',12],['Location Code',10],['Location Name',20],['KPP Code',12],['KPP Name',16],['Employee ID',13],['Employee Name',24],['Join Date',11],['End Date',11],['PTKP',7],['Birth Date',11],['NPWP',18],['Religion',10],['Currency',8]];
-function saAttr(x,i){const e=empAny(x.nik),k=kppOf(x.nik);return [i+1,xT(x.kode_perusahaan||e.kode_perusahaan),x.nama_perusahaan||e.nama_perusahaan,xT(e.kode_department||''),x.nama_department||e.department,xT(e.kode_tingkat_jabatan||''),xT(x.kode_posisi||e.kode_posisi),x.nama_posisi||e.posisi,x.tipe_karyawan||e.tipe_karyawan,xT(x.kode_lokasi_payroll||e.kode_lokasi_payroll||e.kode_lokasi_fisik),x.nama_lokasi_payroll||e.lokasi_payroll||e.lokasi_fisik,xT(k.code),k.name,xT(x.nik),x.nama,xD(x.tanggal_bergabung||e.tanggal_bergabung),xD(x.tanggal_resign||e.tanggal_resign||e.tanggal_akhir_kontrak),(payLines(x).ptkp),xD(e.tanggal_lahir),xT(idNo(e)),e.agama||'','IDR']}
+const SA_ATTR=[['No.',5],['Company Code',9],['Company Name',28],['Organization Code',17],['Organization Name',24],['Job Level Code',8],['Job Title Code',11],['Job Title Name',22],['Employment Type',12],['Location Code',10],['Location Name',20],['KPP Code',12],['KPP Name',16],['Employee ID',13],['Employee Name',24],['Join Date',11],['End Date',11],['PTKP',7],['Birth Date',11],['NPWP',18],['Religion',10],['Currency Item',8]];
+function saAttr(x,i){const e=empAny(x.nik),k=kppOf(x.nik,x.tanggal_periode||'');return [i+1,xT(x.kode_perusahaan||e.kode_perusahaan),x.nama_perusahaan||e.nama_perusahaan,xT(e.kode_department||''),x.nama_department||e.department,xT(e.kode_tingkat_jabatan||''),xT(x.kode_posisi||e.kode_posisi),x.nama_posisi||e.posisi,x.tipe_karyawan||e.tipe_karyawan,xT(x.kode_lokasi_payroll||e.kode_lokasi_payroll||e.kode_lokasi_fisik),x.nama_lokasi_payroll||e.lokasi_payroll||e.lokasi_fisik,xT(k.code),k.name,xT(x.nik),x.nama,xD(x.tanggal_bergabung||e.tanggal_bergabung),xD(x.tanggal_resign||e.tanggal_resign||e.kontrak_akhir||e.tanggal_akhir_kontrak),(payLines(x).ptkp),xD(e.tanggal_lahir),xT(String(e.npwp||'').replace(/\D/g,'')||idNo(e)),e.agama||'','IDR']}
 function saBuild(run,co){const R=run.rows.filter(x=>x.is_posted==='Yes'&&(!co||(x.kode_perusahaan||empAny(x.nik).kode_perusahaan)===co)),LL=R.map(payLines);
- const items=(key)=>{const m=new Map();LL.forEach(l=>l[key].forEach(z=>{if(!m.has(z.code))m.set(z.code,z.nama)}));return [...m].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))};
- const incI=items('inc'),dedI=items('ded').filter(([c])=>LL.some(l=>l.ded.some(z=>z.code===c&&z.amt))),nonI=items('non');const CUR=new Set(['I01'].concat(incI.map(z=>z[0]).filter(c=>!['I56','I59'].includes(c))));
+ /* As the client's Salary Analysis format (09-12-2026): every income and deduction item of the master, also when nobody has it this month,
+    ordered by code as text (I11, I1101, I13); its group from the master's Income/Deduction, and Income NonTHP for the items the payroll pays
+    outside THP. A "Current" column for every item except the ones the system or a schedule calculates. */
+ const KG=refRows('/komponen_gaji').filter(k=>k.aktif!=='Inactive'&&/^[ID]/.test(k.kode||'')),NONC=new Set(payLines({calc:{ptkp:'-'}}).non.map(z=>z.code));
+ const items=(key)=>{const m=new Map();LL.forEach(l=>l[key].forEach(z=>{if(!m.has(z.code))m.set(z.code,z.nama)}));
+  KG.forEach(k=>{if(!m.has(k.kode)&&(NONC.has(k.kode)?'non':k.iod==='Deduction'?'ded':'inc')===key&&!LL.some(l=>['inc','ded','non'].some(g=>g!==key&&l[g].some(z=>z.code===k.kode))))m.set(k.kode,k.nama)});
+  return [...m].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)};
+ const hasCur=(c,key)=>{const k=refFind('/komponen_gaji',c);return k?!/^(System|Items by Schedule)$/i.test(k.metode||''):key==='inc'&&!['I56','I59'].includes(c)};
  const val=(l,key,c)=>l[key].filter(z=>z.code===c).reduce((a,z)=>a+z.amt,0);
- const curVal=(x,c,l)=>typeof salCur==='function'?salCur(x.nik,run.period,c,val(l,'inc',c),x.calc):c==='I01'?+(empAny(x.nik).upah||x.upah||0):val(l,'inc',c);
- const incCols=[];incI.forEach(([c,n])=>{incCols.push({c,l:c+' - '+n,f:(x,l)=>val(l,'inc',c)});if(CUR.has(c))incCols.push({c,l:c+' - '+n+' Current',f:(x,l)=>curVal(x,c,l)})});
- const dedCols=dedI.map(([c,n])=>({c,l:c+' - '+n,f:(x,l)=>val(l,'ded',c)})),nonCols=nonI.map(([c,n])=>({c,l:c+' - '+n,f:(x,l)=>val(l,'non',c)}));
+ const curVal=(x,c,l,key)=>typeof salCur==='function'?salCur(x.nik,run.period,c,val(l,key,c),x.calc):c==='I01'?+(empAny(x.nik).upah||x.upah||0):val(l,key,c);
+ const cols=key=>{const out=[];items(key).forEach(([c,n])=>{out.push({c,l:c+' - '+n,f:(x,l)=>val(l,key,c)});if(hasCur(c,key))out.push({c,l:c+' - '+n+' Current',f:(x,l)=>curVal(x,c,l,key)})});return out};
+ const incCols=cols('inc'),dedCols=cols('ded'),nonCols=cols('non');
  return {R,LL,incCols,dedCols,nonCols}}
 function saXlsx(run,co){const {R,LL,incCols,dedCols,nonCols}=saBuild(run,co),A=SA_ATTR.length,h1=[],h2=[],merges=[];
  SA_ATTR.forEach((a,i)=>{h1.push({v:a[0],s:XS.hd});h2.push({v:'',s:XS.hd});merges.push(colL(i)+'1:'+colL(i)+'2')});

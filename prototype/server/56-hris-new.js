@@ -143,13 +143,20 @@ L(XRM,{t:'xrm',ti:'Reminders',c:'',f:''});LIVE.add(XRM);navAdd30('emp-d',N('Remi
 /* Reminder Setup: the days before per kind; Birthday and Work Anniversary only when set up (the user, 04-12-2026) */
 L('/reminder_setup',{ti:'Reminder Setup',c:'',f:''});navAdd30(IDX['g:emp-s-1']?'emp-s-1':'emp-s',N('Reminder Setup','/reminder_setup'));
 const XRMK=['Contract','Probation','Document','Certificate','Birthday','Work Anniversary'];
-SRVX[XRM]=r=>{const P=xp(r);P.d=P.d||'';P.s=P.s||'';
- if(!xLoad(r,async p=>{p.rows=await sapi('GET','reminders'+(p.d?'?days='+p.d:''))}))return xWait(r,'Reminders');
- const R=P.rows.filter(x=>(!P.k||x.kind===P.k)&&(!P.s||(P.s==='over'?x.days_left<0:x.days_left>=0))&&(!P.q||(x.employee_no+' '+x.full_name+' '+x.what).toLowerCase().includes(P.q.toLowerCase())));
- const cnt=k=>P.rows.filter(x=>x.kind===k).length,over=P.rows.filter(x=>x.days_left<0).length,
+/* the server sends one page of the filter, with the counts of the whole list (425 KB at once before, 09-12-2026) */
+const xrmQ=P=>(P.d?'&days='+P.d:'')+(P.k?'&kind='+encodeURIComponent(P.k):'')+(P.s?'&due='+P.s:'')+(P.q?'&search='+encodeURIComponent(P.q):'');
+const xrmKey=P=>[xrmQ(P),pst(XRM).pg||1,pgSize(XRM)].join('#');
+function xrmFetch(P){const key=xrmKey(P);P.busy=key;sapi('GET','reminders?page='+(pst(XRM).pg||1)+'&limit='+pgSize(XRM)+xrmQ(P)).then(d=>{
+  const last=Math.max(1,Math.ceil((+d.total||0)/pgSize(XRM)));if((pst(XRM).pg||1)>last&&d.total){pst(XRM).pg=last;return}P.res=d;P.key=key;delete P.err},e=>{P.err=e.message;P.key=key})
+ .then(()=>{if(P.busy===key)P.busy='';if(S.v===XRM&&!S.modal)render()})}
+SRVX[XRM]=r=>{const P=xp(r);P.d=P.d||'';P.s=P.s||'';const key=xrmKey(P);
+ if(P.key!==key&&P.busy!==key)xrmFetch(P);
+ if(!P.res)return P.err&&P.key===key?ph('Reminders','')+'<div class="banner" role="alert">'+esc(P.err)+'</div>':xWait(r,'Reminders');
+ const R=P.res.rows,C=P.res.counts||{},cnt=k=>C[k]||0,over=+P.res.overdue||0,busy=P.key!==key,
   left=n=>n<0?'<span class="chip c-bad"><i></i>'+(-n)+' days over</span>':n<=7?'<span class="chip c-bad"><i></i>'+n+' days</span>':n<=30?'<span class="chip c-warn"><i></i>'+n+' days</span>':'<span class="chip"><i></i>'+n+' days</span>';
  const end=x=>x.kind==='Probation'?'End Probation':x.kind==='Contract'?'End Contract':x.kind==='Birthday'?'Birthday':x.kind==='Work Anniversary'?'Anniversary':'Expiry';
- const pg=pager(r,R.length),rows=R.slice(pg.s,pg.s+pg.n);
+ const pg=pager(r,+P.res.total||0),rows=R;
+ if(busy)pg.html=pg.html.replace('</span></span>','</span><span role="status" class="chip">Loading…</span></span>');
  return ph('Reminders','Contracts (PKWT) and probation that end, ID documents (passport, KITAS, ...) and training certificates that expire within the chosen days, and those already past and not followed up yet (a renewed contract or document leaves the list by itself). Lifetime ID cards are left out.')+
   '<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">'+XRMK.filter(k=>k.length<12||cnt(k)).map(k=>'<div class="card" style="padding:10px 14px"><div class="mut small">'+k+'</div><b>'+cnt(k)+'</b></div>').join('')+'<div class="card" style="padding:10px 14px"><div class="mut small">Overdue</div><b style="color:var(--bad,#c62828)">'+over+'</b></div></div>'+
   '<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><label class="small">Within <select data-chg="xrmd"><option value="">the days of Reminder Setup</option>'+[30,60,90,180].map(d=>'<option value="'+d+'"'+(d===+P.d?' selected':'')+'>'+d+' days</option>').join('')+'</select></label>'+
@@ -158,9 +165,10 @@ SRVX[XRM]=r=>{const P=xp(r);P.d=P.d||'';P.s=P.s||'';
   '<input data-chg="xrmf" data-k="q" value="'+esc(P.q||'')+'" placeholder="Search..." style="width:180px"><span style="flex:1"></span>'+B('Download Excel','xrmxl',{sm:1,i:'dl'})+'</div>'+
   '<section class="card" style="overflow:hidden">'+xTable([['Left'],['Emp ID'],['Emp Name'],['Join Date'],['Kind'],['End Probation / Contract / Expiry'],['What'],['Reviewed By'],['Emp Type'],['Job Level'],['Job Title'],['Organization'],['Location'],['Company']],
    rows.map(x=>'<tr'+(x.days_left<0?' style="background:rgba(198,40,40,.08)"':'')+'><td>'+left(x.days_left)+'</td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(dfmt(x.join_date))+'</td><td>'+esc(x.kind)+'</td><td'+(x.days_left<0?' style="color:var(--bad,#c62828);font-weight:600"':'')+' title="'+esc(end(x))+'">'+esc(dfmt(x.date))+'</td><td>'+esc(x.what)+'</td><td>'+esc(x.reviewed_by||'—')+'</td><td>'+esc(x.employee_type||'')+'</td><td>'+esc(x.job_level||'')+'</td><td>'+esc(x.job_title||'')+'</td><td>'+esc(x.organization||'')+'</td><td>'+esc(x.location||'')+'</td><td>'+esc(x.company||x.company_code||'')+'</td></tr>'),'Nothing ends within '+P.d+' days.')+pg.html+'</section>'};
-CHG.xrmd=el=>{xp(XRM).d=parseInt(el.value)||'';pst(XRM).pg=1;xAgain(XRM)};
+CHG.xrmd=el=>{xp(XRM).d=parseInt(el.value)||'';pst(XRM).pg=1;render()};
 CHG.xrmf=el=>{xp(XRM)[el.dataset.k]=el.value;pst(XRM).pg=1;render()};
-ACT.xrmxl=()=>{const P=xp(XRM),hd=v=>({v,s:XS.hd});saveXlsx('Reminders '+TODAY,xlsxBook([{name:'Reminders',rows:[['Days left','Emp ID','Emp Name','Join Date','Kind','End Probation / Contract / Expiry','What','Reviewed By','Emp Type','Job Level','Job Title','Organization','Location','Company'].map(hd)].concat(P.rows.map(x=>[x.days_left,x.employee_no,x.full_name,x.join_date||'',x.kind,x.date,x.what,x.reviewed_by||'',x.employee_type||'',x.job_level||'',x.job_title||'',x.organization||'',x.location||'',x.company||x.company_code||'']))}]))};
+/* the Excel reads the whole list of the chosen days when it is clicked */
+ACT.xrmxl=async()=>{const P0=xp(XRM);let all;try{all=await sapi('GET','reminders'+(P0.d?'?days='+P0.d:''))}catch(e){toast(esc(e.message),'err');return}const P={rows:all},hd=v=>({v,s:XS.hd});saveXlsx('Reminders '+TODAY,xlsxBook([{name:'Reminders',rows:[['Days left','Emp ID','Emp Name','Join Date','Kind','End Probation / Contract / Expiry','What','Reviewed By','Emp Type','Job Level','Job Title','Organization','Location','Company'].map(hd)].concat(P.rows.map(x=>[x.days_left,x.employee_no,x.full_name,x.join_date||'',x.kind,x.date,x.what,x.reviewed_by||'',x.employee_type||'',x.job_level||'',x.job_title||'',x.organization||'',x.location||'',x.company||x.company_code||'']))}]))};
 
 /* ---------- Letters from the employee data: Surat Keterangan Kerja, Paklaring and SK ----------
    Printed from the browser (save as PDF); the number and the signer are typed in. Nothing is saved. (the user, 04-12-2026) */
@@ -204,13 +212,15 @@ const XWL='/wlkp_report';
 L(XWL,{t:'xwl',ti:'WLKP Report',c:'',f:''});LIVE.add(XWL);navAdd30('rpt-emp',N('WLKP Report (Disnaker)',XWL));XNEW.push(XWL);
 SRVX[XWL]=r=>{const P=xp(r);P.dt=P.dt||TODAY;
  if(!xLoad(r,async p=>{p.res=await sapi('GET','reports/wlkp?date='+p.dt+(p.co?'&company_code='+encodeURIComponent(p.co):''))}))return xWait(r,'WLKP Report');
- const R=P.res.rows,cos=(DB['/perusahaan']||[]),g={};R.forEach(x=>{const k=x.company_code+'|'+(x.location_code||'');(g[k]=g[k]||[]).push(x)});
+ /* one page of the rows is drawn, still under the heading of its company and location (1,700+ rows, 09-12-2026); the Excel keeps all */
+ const gk=x=>x.company_code+'|'+(x.location_code||''),ord={};P.res.rows.forEach(x=>{const k=gk(x);if(!(k in ord))ord[k]=Object.keys(ord).length});
+ const R=P.res.rows.map((x,i)=>[x,i]).sort((a,b)=>ord[gk(a[0])]-ord[gk(b[0])]||a[1]-b[1]).map(z=>z[0]),pg=pager(r,R.length),cos=(DB['/perusahaan']||[]),g={};R.slice(pg.s,pg.s+pg.n).forEach(x=>{const k=gk(x);(g[k]=g[k]||[]).push(x)});
  return ph('WLKP Report (Disnaker)','Manpower on a date per company and work location: men and women by employment status, citizenship, highest education and age, for the WLKP report at wajiblapor.kemnaker.go.id. Employees without gender, education or birth date show as Not filled.')+
   '<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><label class="small">On <input type="date" data-chg="xwlf" data-k="dt" value="'+P.dt+'"></label><select data-chg="xwlf" data-k="co" aria-label="Company"><option value="">All companies</option>'+cos.map(c=>'<option value="'+esc(c.kode||'')+'"'+(c.kode===P.co?' selected':'')+'>'+esc(c.nama||'')+'</option>').join('')+'</select>'+
   '<span class="mut small">'+P.res.employees+' employees</span><span style="flex:1"></span>'+B('Excel','xwlxl',{sm:1})+B('Reload','xagain',{sm:1,id:r})+'</div>'+
   (Object.keys(g).length?Object.keys(g).map(k=>{const [c,l]=k.split('|');return '<section class="card" style="overflow:hidden;margin-bottom:12px"><div style="padding:10px 14px;font-weight:700">'+esc(nmOf('/perusahaan',c)||c)+' · '+esc(l?nmOf('/lokasi',l)||l:'No work location')+'</div>'+
-   xTable([['Table'],['Item'],['Men',1],['Women',1],['Gender not filled',1],['Total',1]],g[k].map(x=>'<tr><td class="mut">'+esc(x.table)+'</td><td>'+esc(x.item)+'</td><td class="r">'+x.male+'</td><td class="r">'+x.female+'</td><td class="r">'+x.not_filled+'</td><td class="r"><b>'+x.total+'</b></td></tr>'),'')+'</section>'}).join(''):'<section class="card" style="padding:16px">No employee on this date.</section>')};
-CHG.xwlf=el=>{const P=xp(XWL);P[el.dataset.k]=el.value;xAgain(XWL)};
+   xTable([['Table'],['Item'],['Men',1],['Women',1],['Gender not filled',1],['Total',1]],g[k].map(x=>'<tr><td class="mut">'+esc(x.table)+'</td><td>'+esc(x.item)+'</td><td class="r">'+x.male+'</td><td class="r">'+x.female+'</td><td class="r">'+x.not_filled+'</td><td class="r"><b>'+x.total+'</b></td></tr>'),'')+'</section>'}).join(''):'<section class="card" style="padding:16px">No employee on this date.</section>')+(R.length?'<section class="card">'+pg.html+'</section>':'')};
+CHG.xwlf=el=>{const P=xp(XWL);P[el.dataset.k]=el.value;pst(XWL).pg=1;xAgain(XWL)};
 ACT.xwlxl=()=>{const P=xp(XWL),hd=v=>({v,s:XS.hd});saveXlsx('WLKP '+P.dt,xlsxBook([{name:'WLKP',rows:[['Company','Work location','Table','Item','Men','Women','Gender not filled','Total'].map(hd)].concat(P.res.rows.map(x=>[nmOf('/perusahaan',x.company_code)||x.company_code,x.location_code?nmOf('/lokasi',x.location_code)||x.location_code:'',x.table,x.item,x.male,x.female,x.not_filled,x.total]))}]))};
 
 /* ---------- Salary Analysis (UAT of the user, 04-12-2026) ----------
@@ -220,7 +230,7 @@ ACT.xwlxl=()=>{const P=xp(XWL),hd=v=>({v,s:XS.hd});saveXlsx('WLKP '+P.dt,xlsxBoo
 if(!SAD.some(x=>x[0]==='co_loc'))SAD.push(['co_loc','Company + Location']);
 {const SAR='/salary_analysis',_v=V.salan;
  V.salan=route=>{const P=pst(route),tab=P.sat||'sum';
-  (DB.payruns||[]).forEach(r=>(r.rows||[]).forEach(x=>{if(x.co_loc==null)x.co_loc=(x.nama_perusahaan||'-')+' · '+(x.nama_lokasi_fisik||'-')}));
+  (DB.payruns||[]).forEach(r=>xRowsNow(r).forEach(x=>{if(x.co_loc==null)x.co_loc=(x.nama_perusahaan||'-')+' · '+(x.nama_lokasi_fisik||'-')}));
   /* a helper column only: not a change to send (it raised 'Not saved' on the next menu, the user, 05-12-2026) */
   if(typeof srvKeep==='function'&&DB.payruns)srvKeep('payruns');
   const tabs='<div class="seg" style="margin-bottom:14px">'+[['sum','Summary'],['det','Employee Detail (Upah & Non Upah)'],['thr','THR']].map(t=>'<button class="'+(tab===t[0]?'on':'')+'" data-act="satab" data-id="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
@@ -524,35 +534,64 @@ EN['Cari NIK...']='Search employee ID...';
    master, in the order of the criteria), Amount, Effective From (optional). Rows of one item form one Salary by Criteria. A new amount of a
    combination with an Effective From keeps the old amount until the day before (history), as Revision Date on the screen does.
    All rows are checked first; when one is wrong nothing is saved. */
-{const KGX='/kriteria_gaji',H=['Salary Item Code','Criteria (e.g. Location + Job Level)','Start Date (YYYY-MM-DD, new item)','Value 1','Value 2','Value 3','Amount','Effective From (YYYY-MM-DD, optional)'];
+{const KGX='/kriteria_gaji';
+ /* the columns follow the form of Salary by Criteria (the setting: start, end, location by, schedule, salary decision, Follows PCN,
+  * Schedule Interval, prorate, status; the amounts: one value per criterion, at most 4). The file is read by the column titles, so a
+  * file of the earlier template (three values, dates as YYYY-MM-DD) is still read. Dates as dd-mm-yyyy, as every other template. */
+ const KC=[['code','Salary Item Code *'],['crit','Criteria (e.g. Location + Job Level)'],['v1','Value 1 (Code) *'],['v2','Value 2 (Code)'],['v3','Value 3 (Code)'],['v4','Value 4 (Code)'],['amt','Amount (number) *'],['ef','Effective From (dd-mm-yyyy)'],
+  ['sd','Start Date (dd-mm-yyyy)'],['ed','End Date (dd-mm-yyyy)'],['lb','Location by (Work Location/Payroll Location)'],['jd','Paid by Salary by Schedule (Yes/No)'],['ds','Paid from Salary Decision (Yes/No)'],['pcn','Follows PCN (Yes/No)'],['ji','Schedule Interval (first;every)'],['pr','Prorate (Yes/No)'],['st','Status (Active/Inactive)']];
+ const kgT=h=>String(h==null?'':h).replace(/\*/g,'').replace(/\(.*$/,'').trim().toLowerCase(),KT=new Map(KC.map(c=>[kgT(c[1]),c[0]]));
+ const kgItems=()=>refRows('/komponen_gaji').filter(k=>k.aktif!=='Inactive'&&/criteria/i.test(k.metode||''));
  const _pg=page;page=function(){const h=_pg.apply(this,arguments);if(S.v!==KGX||typeof h!=='string'||!h.includes('data-act="kgnew"'))return h;
   return h.replace(/(<button[^>]*data-act="kgnew")/,B('Template','kgxtpl',{i:'dl'})+'<label class="btn" style="position:relative">'+ic('upload',14)+'Upload Excel<input type="file" accept=".xlsx" data-chg="kgxup" style="position:absolute;width:1px;height:1px;opacity:0"></label>$1')};
- ACT.kgxtpl=()=>saveXlsx('Salary by Criteria template',xlsxBook([{name:'Salary by Criteria',rows:[H.map(v=>({v,s:XS.hd})),['I40','Location + Job Level','2026-01-01','JKT','M1','',1500000,'']]}]));
+ ACT.kgxtpl=()=>{const head=KC.map(c=>c[1]),codes=[['Code lists for Salary by Criteria','',''],['One row per combination. Rows of one Salary Item Code form one Salary by Criteria. Value 1..4 = code (or name) of the master, in the order of the criteria.','',''],
+   ['Criteria, Start Date and the settings are needed for a new item; for an item that exists an empty setting keeps the current value. Dates as dd-mm-yyyy (e.g. 01-01-2027).','',''],['','',''],['Salary Item Code','Code','Name']],bold=[0,4];
+  kgItems().forEach(k=>codes.push(['',k.kode,k.nama||'']));codes.push(['','',''],['Criteria (max. 4, joined with +)','Criterion','Master']);bold.push(codes.length-1);KRIT37.forEach(k=>codes.push(['',k[0],en((CFG[k[2]]||{}).ti||k[2]||'')]));
+  saveXlsx('Salary by Criteria template',xlsxBuild([{name:'Salary by Criteria',rows:[head],opt:{head:1,freeze:1,textCols:[0,1,2,3,4,5,7,8,9,14],widths:head.map(h=>Math.min(40,Math.max(14,h.length+2)))}},{name:'Code list',rows:codes,opt:{bold,widths:[34,22,44]}}]))};
  const day=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
- const dt=v=>{const s=String(v||'').trim();if(/^\d{4}-\d\d-\d\d$/.test(s))return s;const n=+s;return n>20000&&n<80000?new Date(Date.UTC(1899,11,30)+n*864e5).toISOString().slice(0,10):s};
+ const dt=v=>{const s=String(v||'').trim();if(!s)return '';if(/^\d{4}-\d\d-\d\d$/.test(s))return s;const m=s.match(/^(\d{2})-(\d{2})-(\d{4})$/);if(m)return m[3]+'-'+m[2]+'-'+m[1];const n=+s;return n>20000&&n<80000?new Date(Date.UTC(1899,11,30)+n*864e5).toISOString().slice(0,10):null};
+ const one=(v,L)=>{if(v==='')return '';const x=L.find(o=>o.toLowerCase()===v.toLowerCase());return x||null};
  CHG.kgxup=async el=>{const f=el.files&&el.files[0];el.value='';if(!f)return;let rows;try{rows=await xlsxRead(await f.arrayBuffer())}catch(e){toast('This file cannot be read: '+e.message);return}
-  const R=(rows||[]).slice(1).map(a=>a.map(v=>String(v==null?'':v).trim())).filter(a=>a.some(Boolean));if(!R.length){toast('The file has no rows.');return}
-  const bad=[],by={},items=refRows('/komponen_gaji');
-  R.forEach((a,i)=>{const n=i+2,code=a[0],k=items.find(x=>String(x.kode)===code);if(!k){bad.push('Row '+n+': salary item '+(code||'(empty)')+' is not in Salary Item.');return}
-   if(k.metode&&k.metode!=='Items by Criteria')bad.push('Row '+n+': '+code+' has the method '+k.metode+', not Items by Criteria.');
-   const old=(DB[KGX]||[]).find(r=>r.kode===code&&r.aktif!=='Inactive'),defs=kgDefs(a[1]||(old&&old.kriteria)||'');
+  const H=((rows||[])[0]||[]).map(kgT),at={},bad=[];H.forEach((h,i)=>{if(!h)return;const k=KT.get(h);if(!k)bad.push('Column “'+rows[0][i]+'” is not in the template. Download the Template again.');else if(at[k]==null)at[k]=i});
+  ['code','v1','amt'].forEach(k=>{if(at[k]==null)bad.push('Column “'+KC.find(c=>c[0]===k)[1].replace(' *','')+'” is missing. Download the Template again.')});if(bad.length){srvInfo('Not uploaded',bad);return}
+  const R=(rows||[]).slice(1).map(a=>{const o={};KC.forEach(([k])=>{o[k]=at[k]==null?'':String(a[at[k]]==null?'':a[at[k]]).trim()});return o}).filter(o=>KC.some(([k])=>o[k]!==''));if(!R.length){toast('The file has no rows.');return}
+  const by={},all=refRows('/komponen_gaji');
+  R.forEach((a,i)=>{const n=i+2,code=a.code,k=all.find(x=>String(x.kode)===code);if(!k){bad.push('Row '+n+': salary item '+(code||'(empty)')+' is not in Salary Item.');return}
+   if(!/criteria/i.test(k.metode||''))bad.push('Row '+n+': '+code+' has the method '+(k.metode||'(empty)')+', not Items by Criteria.');
+   const old=(DB[KGX]||[]).find(r=>r.kode===code&&r.aktif!=='Inactive'),defs=a.crit?kgDefs(a.crit):by[code]?by[code].defs:kgDefs((old&&old.kriteria)||'');
    if(!defs.length){bad.push('Row '+n+': write the criteria, e.g. Location + Job Level.');return}
+   if(kgLabels(a.crit||'').length>4){bad.push('Row '+n+': at most 4 criteria.');return}
+   if(a.crit&&kgLabels(a.crit).length!==defs.length){bad.push('Row '+n+': a criterion of “'+a.crit+'” is not known. Use the names of the Code list.');return}
+   if(by[code]&&by[code].defs.map(d=>d[0]).join('+')!==defs.map(d=>d[0]).join('+')){bad.push('Row '+n+': '+code+' has other criteria in an earlier row.');return}
    if(old&&kgDefs(old.kriteria).map(d=>d[0]).join('+')!==defs.map(d=>d[0]).join('+')){bad.push('Row '+n+': '+code+' already uses the criteria '+kgDefs(old.kriteria).map(d=>d[0]).join(' + ')+'.');return}
-   const v=defs.map((d,j)=>{const raw=a[3+j]||'',m=refRows(d[2]).find(x=>String(x[rk(d[2])])===raw||String(x[rn(d[2])]||x.nama||'').toLowerCase()===raw.toLowerCase());if(!m)bad.push('Row '+n+': '+d[0]+' "'+raw+'" is not in the master.');return m?String(m[rk(d[2])]):''});
-   const amt=+String(a[6]).replace(/[^0-9.-]/g,'');if(!(amt>=0)||a[6]==='')bad.push('Row '+n+': fill the amount.');
-   const sd=dt(a[2]),ef=dt(a[7]);if(!old&&!/^\d{4}-\d\d-\d\d$/.test(sd))bad.push('Row '+n+': a new item needs the Start Date.');if(ef&&!/^\d{4}-\d\d-\d\d$/.test(ef))bad.push('Row '+n+': the Effective From is not a date.');
-   const g=by[code]||(by[code]={code,old,defs,sd,rows:[]});if(g.rows.some(x=>kgKey(x.v)===kgKey(v)))bad.push('Row '+n+': this combination is twice in the file.');g.rows.push({v,amt,ef})});
+   const v=defs.map((d,j)=>{const raw=a['v'+(j+1)]||'',m=refRows(d[2]).find(x=>String(x[rk(d[2])])===raw||String(x[rn(d[2])]||x.nama||'').toLowerCase()===raw.toLowerCase());if(!m)bad.push('Row '+n+': '+d[0]+' “'+raw+'” is not in the master.');return m?String(m[rk(d[2])]):''});
+   defs.length<4&&['v1','v2','v3','v4'].slice(defs.length).forEach(c=>{if(a[c])bad.push('Row '+n+': '+code+' has '+defs.length+' criteria, so leave '+KC.find(z=>z[0]===c)[1].replace(/ \(.*$/,'')+' empty.')});
+   const amt=+(typeof moneyPaste==='function'?moneyPaste(a.amt):String(a.amt).replace(/[^0-9.-]/g,''));if(a.amt===''||!(amt>=0)||String(a.amt).replace(/[\d.,\s-]/g,'')!=='')bad.push('Row '+n+': fill the amount as a number.');
+   const ef=dt(a.ef);if(ef===null)bad.push('Row '+n+': the Effective From “'+a.ef+'” is not dd-mm-yyyy.');
+   /* the setting, as in the form: one value per item, an empty cell keeps the current value (or the default of a new item) */
+   const set={},sv=(f,v,msg)=>{if(v==null){bad.push('Row '+n+': '+msg);return}if(v!=='')set[f]=v};
+   sv('start_date',dt(a.sd),'the Start Date “'+a.sd+'” is not dd-mm-yyyy.');sv('end_date',dt(a.ed),'the End Date “'+a.ed+'” is not dd-mm-yyyy.');
+   sv('lokasi_dasar',one(a.lb,['Work Location','Payroll Location']),'Location by: use Work Location or Payroll Location.');sv('jadwal',one(a.jd,['Yes','No']),'Paid by Salary by Schedule: use Yes or No.');
+   sv('dari_sk',one(a.ds,['Yes','No']),'Paid from Salary Decision: use Yes or No.');sv('pcn',one(a.pcn,['Yes','No']),'Follows PCN: use Yes or No.');
+   sv('jadwal_interval',!a.ji||/^\d{1,3}(;\d{1,3})?$/.test(a.ji)?a.ji:null,'Schedule Interval: months as first;every, e.g. 36;24.');sv('prorate',one(a.pr,['Yes','No']),'Prorate: use Yes or No.');sv('aktif',one(a.st,['Active','Inactive']),'Status: use Active or Inactive.');
+   const g=by[code]||(by[code]={code,old,defs,set:{},rows:[]});
+   Object.keys(set).forEach(f=>{if(g.set[f]!=null&&g.set[f]!==set[f])bad.push('Row '+n+': '+code+' has another '+({start_date:'Start Date',end_date:'End Date',lokasi_dasar:'Location by',jadwal:'Paid by Salary by Schedule',dari_sk:'Paid from Salary Decision',pcn:'Follows PCN',jadwal_interval:'Schedule Interval',prorate:'Prorate',aktif:'Status'}[f]||f)+' in an earlier row ('+g.set[f]+'). One value per item.');else g.set[f]=set[f]});
+   if(g.rows.some(x=>kgKey(x.v)===kgKey(v)))bad.push('Row '+n+': this combination is twice in the file.');g.rows.push({v,amt,ef:ef||''})});
+  Object.values(by).forEach(g=>{const s=Object.assign({start_date:'',end_date:''},g.old?{start_date:g.old.start_date,end_date:g.old.end_date||''}:{},g.set);
+   if(!g.old&&!g.set.start_date)bad.push(g.code+': a new item needs the Start Date.');if(s.end_date&&s.start_date&&s.end_date<s.start_date)bad.push(g.code+': the End Date is before the Start Date.');
+   if(!g.old&&(DB[KGX]||[]).some(x=>x.kode===g.code&&x.aktif!=='Inactive'&&x.start_date===s.start_date))bad.push(g.code+': this salary item already has a setting starting on that date.')});
   if(bad.length){srvInfo('Not uploaded: '+bad.length+' problem(s)',bad.slice(0,40));return}
   const G=Object.values(by);openModal({k:'confirm',t:'Upload '+R.length+' amount(s) for '+G.length+' salary item(s)?',b:G.map(g=>esc(g.code)+(g.old?' (update)':' (new)')+': '+g.rows.length+' combination(s)').join('<br>'),ok:'Upload',act:'kgxok',i:'upload'});XKGUP=G};
  let XKGUP=[];
  ACT.kgxok=()=>{S.modal=null;const R=DB[KGX]||(DB[KGX]=[]);
-  XKGUP.forEach(g=>{let r=g.old;if(!r){r={id:R.reduce((a,x)=>Math.max(a,+x.id||0),0)+1,kode:g.code,komponen_gaji:nmOf('/komponen_gaji',g.code),kriteria:g.defs.map(d=>d[0]).join(' + '),start_date:g.sd,end_date:'',prorate:'Yes',aktif:'Active',amounts:'[]',created_at:nowS(),created_by:meName()};R.push(r)}
+  XKGUP.forEach(g=>{let r=g.old;if(!r){r={id:R.reduce((a,x)=>Math.max(a,+x.id||0),0)+1,kode:g.code,komponen_gaji:nmOf('/komponen_gaji',g.code),kriteria:g.defs.map(d=>d[0]).join(' + '),start_date:'',end_date:'',lokasi_dasar:'Work Location',jadwal:'No',dari_sk:'No',pcn:'',jadwal_interval:'',prorate:'Yes',aktif:'Active',amounts:'[]',created_at:nowS(),created_by:meName()};R.push(r)}
+   Object.assign(r,g.set);if(g.old)Object.assign(r,{updated_by:meName()});
    const A=kgAmounts(r.amounts),Hs=kgHist(r);
    g.rows.forEach(x=>{const k=kgKey(x.v),i=A.findIndex(y=>kgKey(y.v)===k);
     if(i<0){A.push(Object.assign({v:x.v,upah:x.amt},x.ef?{from:x.ef}:{}));return}
     const o=A[i];if(+o.upah===x.amt&&!x.ef)return;
     if(x.ef&&x.ef>(o.from||r.start_date)&&+o.upah!==x.amt){Hs.push({k,v:o.v,upah:o.upah,from:o.from||r.start_date,to:day(x.ef,-1),by:meName(),at:nowS()});A[i]={v:x.v,upah:x.amt,from:x.ef}}else A[i]=Object.assign({},o,{upah:x.amt})});
-   r.amounts=JSON.stringify(A);if(Hs.length)r.hist=JSON.stringify(Hs);r.updated_at=nowS()});
+   r.amounts=JSON.stringify(A);if(Hs.length)r.hist=JSON.stringify(Hs);r.updated_at=nowS();if(CFG[KGX]&&CFG[KGX].calc)CFG[KGX].calc(r)});
   audit({action:'Upload',route:KGX,record:XKGUP.map(g=>g.code).join(', '),detail:XKGUP.reduce((a,g)=>a+g.rows.length,0)+' amount(s)'});XKGUP=[];save();render();toast('Uploaded. The amounts are saved on the server.')}}
 
 /* ---------- View first, then Edit; Delete of what was never used (the user, 05-12-2026) ----------

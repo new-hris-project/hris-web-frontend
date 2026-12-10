@@ -53,7 +53,8 @@ L('/trn_pelanggaran',{ti:'Violation',su:'Warning letters for employee violations
  seedFn:()=>[['VIO/2026/0001',EMPN(12),EMPN_(12),'2026-08-12','2026-08-12','2027-02-11','','Approved','','V01','Repeated lateness','SP1','Warning Letter 1'],['VIO/2026/0002',EMPN(26),EMPN_(26),'2026-11-03','2026-11-03','2027-05-02','','Open','Absent 3 days without notice','V02','Absence without notice','SP2','Warning Letter 2']]});
 L('/employee_loan',{ti:'Employee Loan',su:'Manage employee loan data',add:'Add',q:'Search employee...',st:1,stv:'Open,Approved',period:'effective_date',btn:'Template|Upload',acts:'Approve|Unposting',seedAll:1,
  c:'Nik|Name|Total|Created By|Created At',f:'Employee*:emp>nik,name|Loan Type*:ref=/tipe_pinjaman>loan_type|Handover Date:date|Effective Date*:date|Loan Amount*#total:money|Tenor (months)#tenor:num|Amount (per month)#amount_per_month:money',xk:['status','loan_type','effective_date','tenor','amount_per_month'],
- calc:r=>{if(!r.amount_per_month&&r.tenor)r.amount_per_month=Math.ceil(r.total/r.tenor)},
+ /* always Loan Amount / Tenor, rounded up; the field is locked (UAT 09-12-2026; the server fills it the same way) */
+ calc:r=>{const n=+r.tenor||1;if(+r.total>0)r.amount_per_month=Math.floor(+r.total/n)},
  seedFn:()=>[[EMPN(12),EMPN_(12),6000000,'[USER]','2026-06-01 10:00','Approved','KOP','2026-06-01',12,500000],[EMPN(20),EMPN_(20),3000000,'[USER]','2026-11-18 09:30','Open','DRT','2026-11-01',6,500000]]});
 L('/ScreenSalaryAdjustment',{ti:'Salary Adjustment',su:'Manage salary adjustment data',add:'Add',q:'Search NIK...',st:1,stv:'Open,Approved',period:'periode',btn:'Template|Upload',acts:'Approve|Delete',
  c:'Nik|Nama|Periode|Nama Komponen Gaji|Upah|Deskripsi|Status|Created|Updated',f:'Employee*:emp>nik,nama|Tanggal Periode*#periode:date|Komponen Gaji*:ref=/komponen_gaji>kode_komponen_gaji,nama_komponen_gaji|Upah*:money|Deskripsi:area',xk:['kode_komponen_gaji'],
