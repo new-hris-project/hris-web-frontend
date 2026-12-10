@@ -8,7 +8,8 @@
  *  - Save to Excel reads the employees of the search in parts of 200 when it is clicked. */
 const XSDP={done:new Set(),term:{},wait:null,err:'',edu:false};
 const XSDSEC=Object.keys(XPSM).join(',')+',other_status',XSDPZ=200;
-const xSedNeedEdu=()=>{const A=(pst('/search_employee').attrs)||{};return !!(A.pendidikan||A.edu)};
+/* Facecard always shows the education (UAT 10-12-2026: it was empty after the faster start) */
+const xSedNeedEdu=()=>{if(S.v==='/rpt_facecard')return true;const A=(pst('/search_employee').attrs)||{};return !!(A.pendidikan||A.edu)};
 /* the details of a list of employees, as the old loader put them into the profile of each employee */
 function xSedApply(d,niks,pcn,trm){const set=new Set(niks),M=XPSM;
  (DB[SRVPDC]||[]).forEach(e=>{if(!set.has(e.nik))return;if((d.poh||{})[e.nik])e.poh=d.poh[e.nik];const X=pmX(e.nik);
@@ -47,3 +48,9 @@ seStdCard=function(P,std){if(!SRV.ready)return '';if(!xSedLoad())return '<div cl
 /* Save to Excel: every employee of the search, read in parts when it is clicked */
 const _seexp101=ACT.seexp;ACT.seexp=async()=>{const P=pst('/search_employee'),std=P.std&&SESTD.find(t=>t.id===P.std);if(!std)return _seexp101();
  const E=xSedEmps(P);srvBusy('Reading '+E.length+' employee(s)…');try{await xSedRead(E.map(e=>e.nik))}catch(e){srvBusy();toast(e.message,'err');return}srvBusy();_seexp101()};
+/* Facecard (UAT 10-12-2026): the job history and the job experience are read for the employee on screen and for the ticked
+   employees before Print / Excel (the faster start reads no details of all employees any more) */
+{const FC='/rpt_facecard',_v=V.rface;
+ V.rface=function(route){const P=pst(FC),cur=P.cur;if(SRV.ready&&cur&&!XSDP.done.has(cur)&&!XSDP['fc'+cur]){XSDP['fc'+cur]=1;xSedRead([cur]).catch(()=>{}).then(()=>{delete XSDP['fc'+cur];if(S.v===FC)render()})}return _v.apply(this,arguments)};
+ const wrap=a=>{const f=ACT[a];ACT[a]=async function(){const sel=(pst(FC).sel||[]).slice();if(SRV.ready&&sel.length){try{await xSedRead(sel)}catch(e){srvInfo('Facecard',[e.message||String(e)]);return}}return f.apply(this,arguments)}};
+ wrap('fcprint');wrap('fcxl')}

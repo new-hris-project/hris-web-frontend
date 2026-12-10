@@ -498,6 +498,8 @@ html:has(.rv-md),body:has(.rv-md){overflow:hidden}.ov.c:has(>.rv-md){padding:0;a
 .tr-why{display:block;margin-top:4px;font-size:11.5px}
 /* reports */
 .sl-list{max-height:560px;overflow:auto}.sl-it{display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--line2)}.sl-it.on{background:var(--ps)}
+/* the recruitment shortlist (90-hris-rec-short.js) also styles .sl-list with overflow:hidden; the salary slip list keeps its scroll (10-12-2026) */
+.sl-list:has(> .sl-it){max-height:560px;overflow:auto;border:0;border-radius:0;margin-top:0;background:transparent}
 .sl-it button{all:unset;cursor:pointer;display:flex;flex-direction:column;flex:1}.sl-it small{color:var(--mut);font-size:11.5px}.sl-it button:focus-visible{outline:2px solid var(--pri)}
 .sl-prev{padding:24px;overflow:auto}
 .slip-doc{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;max-width:760px;margin:0 auto;font-size:13px;line-height:1.45}

@@ -57,7 +57,7 @@ const _validate21=validate;validate=function(route,vals,id){const E=_validate21(
   if(e&&vals.after&&vals.after===e.kode_posisi)E.after='Same as the current job title';
   if(e&&vals.after_location&&vals.after_location===e.kode_lokasi_fisik)E.after_location='Same as the current work location';
   if(e&&vals.after_payroll_location&&vals.after_payroll_location===e.kode_lokasi_payroll)E.after_payroll_location='Same as the current payroll location';
-  if(vals.tanggal_awal_lokasi_fisik&&vals.tanggal_efektif&&vals.tanggal_awal_lokasi_fisik<vals.tanggal_efektif)E.tanggal_awal_lokasi_fisik='Must be on or after the Effective Date'}
+  /* the Work Location may start before the Effective Date (the user, 10-12-2026); the server allows it too */}
  if(route==='/pcn_type'&&vals.req_changes===undefined)vals.req_changes='';
  return E};
 /* posting a company change and showing it in the change table */
