@@ -14,6 +14,11 @@ const recBox=h=>'<div class="rec-sec">'+h+'</div>';
 let RPK=null;
 /* today as YYYY-MM-DD in the browser's own time zone (toISOString is UTC: 00:00-07:00 WIB gave yesterday) */
 const recToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* the signer of a letter (the user, 10-12-2026): the members of the User Group with the button (mcu: Approve of Recruitment Process,
+   contract: Approve of C&B Approval). None or one: go(null), HRIS fills the only one in; several: the user picks one, go(nik). */
+const recSigner=async(role,title,go)=>{let L;try{L=await sapi('GET','recruitment-signers/'+role)||[]}catch(e){return toast(e.message,'err')}
+ if(L.length<2)return go(null);
+ recPick({t:title,search:async q=>{q=q.toLowerCase();return L.filter(x=>!q||(x.nama+' '+x.nik).toLowerCase().includes(q)).map(x=>[String(x.nik),x.nama+' ('+x.nik+')'])},done:nik=>go(nik)})};
 const recPick=o=>{RPK=Object.assign({rows:[],busy:true,back:S.modal&&S.modal.k!=='recpick'?S.modal:null},o);openModal({k:'recpick'});recPickRun('')};
 const recPickRun=async q=>{const me=RPK;if(!me)return;me.busy=true;me.q=q;recPickDraw();
  try{const rows=await me.search(q);if(RPK!==me||me.q!==q)return;me.rows=rows}catch(e){if(RPK===me){me.rows=[];me.err=e.message}}

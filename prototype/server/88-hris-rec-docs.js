@@ -95,7 +95,10 @@
  ACT.rmcan=id=>{const m=mcu(id);if(!m)return;recAsk({t:'Cancel MCU',ok:'Yes',d:1,msg:m.id_mcu_sebelumnya?'Cancel this second opinion? The earlier Unfit stands again.':'Cancel this MCU?',go:()=>X.act('Saving…',()=>rpApi('POST','mcus/'+m.id+'/cancel'))})};
  ACT.rmrep=id=>dl('mcus/'+id+'/report','mcu-report-'+id+'.pdf');
  ACT.rmlet=id=>{const ctx=X.ctx();if(!ctx.c.kode_perusahaan)return toast('The company is not picked yet: payroll picks it on the C&amp;B proposal (Offering).','err');const had=!!ctx.c.nomor_mcu;
-  dlPost('mcus/'+id+'/letter',{},'surat-mcu-'+id+'.pdf').then(ok=>{if(ok&&!had)X.reload()})};
+  const get=nik=>dlPost('mcus/'+id+'/letter',nik?{nik_penandatangan:nik}:{},'surat-mcu-'+id+'.pdf').then(ok=>{if(ok&&!had)X.reload()});
+  // the signer is kept with the letter the first time; later downloads reuse it
+  const m=mcu(id);if(m&&m.nik_penandatangan)return get(null);
+  recSigner('mcu','Signer of the MCU letter',get)};
  const result=(m,corr)=>{if(!m)return;const lab_=(m.lab||{}).nama||m.kode_lab||'-';
   recForm({t:corr?'Correct MCU Result':'Record MCU Result',sub:lab_+' · '+rD(m.tanggal,1),w:620,d:{hasil:corr?m.hasil:'fit',catatan:corr?m.catatan||'':''},
    F:[{k:'hasil',l:'Result',t:'sel',req:1,opts:()=>[['fit','Fit'],['fit_with_note','Fit with Note'],['unfit','Unfit']]},

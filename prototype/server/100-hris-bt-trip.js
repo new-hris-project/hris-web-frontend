@@ -4,7 +4,7 @@
    PATCH dinas_request/reschedule/decision, GET|PATCH dinas_realization, PATCH dinas_realization_cancel, GET dinas_types.
    Rights (User Group): menu /ess_dinas_reservation (view) + Add (create) / Edit (edit, reschedule) / Approve (confirm) / Delete (cancel) /
    Unpost (refund) / Post (finish); menu /ess_transport_accommodation (view) + Edit (book, edit) / Add (create_room) / Post (issue, close) /
-   Delete (cancel). The detail of a trip is in 101, the create wizard in 102. Texts are those of the old screens. */
+   Delete (cancel). The detail of a trip is in 101, the create wizard in 105. Texts are those of the old screens. */
 const BTREQ='/ess_dinas_reservation',BTOM='/ess_transport_accommodation';
 /* the old access keys → the HRIS menu buttons (BusinessTripAccess::ACTIONS) */
 const BTKEY={

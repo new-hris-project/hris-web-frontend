@@ -359,3 +359,70 @@ Pemohon adalah TEGUH (9959542361), karyawan shipping SS09, di **mobile ESS** (si
 - api-ess `tests/Unit`: 120 OK, 2 gagal `DinasConfigurationSqlTest` (sudah gagal sebelum perubahan).
 
 Skema DB: **tidak berubah**.
+
+## Lanjutan 10-12-2026 (sore): wizard Create trip (employee, guest, candidate)
+
+Spec: `recruitment-parity/specs/spec-bt-C-create.md`. Aturan create **diambil dari api-hris `72a54e7a`** (`~/api-laravel/api-hris`, hanya dibaca), atas persetujuan pengguna 10-12-2026.
+
+| # | Perubahan | Repo |
+|---|---|---|
+| BT-8 | Wizard Create trip: employee, guest, candidate (`105-hris-bt-create.js`) | frontend |
+| BT-9 | Aturan create api-hris: `domestic_area` (National/Regional), kota International harus kota besar, lokasi transport opsional untuk pemohon, `return_date` per tujuan multi trip, tiket pulang ≤ return date, hotel satu provinsi | backend |
+| BT-10 | Hak per jenis trip (`create` / `create_for_all` / `create_guest`) + batas Dinas Special Access | backend |
+| BT-11 | `GET kota?area=national|regional|international&kode_provinsi=` dan `GET provinsi` terbuka untuk wizard | backend |
+
+### Perbaikan (Sebelum → Sesudah)
+- **BT-8** Sebelum: tombol **Create** di Business Trip Request tidak melakukan apa-apa (`window.btCreate` belum ada). Sesudah: panel kanan "New business trip" → pilih jenis (hanya jenis yang diizinkan; satu jenis langsung ke wizard) → langkah Trip / Transport / Hotel / Review (employee & guest) atau Candidate & family / Travel / Review (kandidat). Teks, validasi, dan payload mengikuti spec §1–§3. Setelah sukses: toast "Business trip created", list dimuat ulang, dan trip baru terbuka di panel detail.
+- **BT-9** Sebelum (hris-backend): `domestic_area` tidak disimpan; tiket pesawat tanpa bandara ditolak ("origin and destination location are required"); multi trip dengan End date ditolak ("return date is only for a round trip"); tiket pulang harus tepat di hari return date; hotel hanya di kota tujuan. Sesudah: `DinasRuleService` = salinan api-hris (C2 `check_domestic_area`, C3 `check_international_cities`, lokasi opsional kecuali OM, `return_date` multi trip + cek "previous end date", `return_at` ≤ return date, E4 hotel satu provinsi).
+- **BT-10** Sebelum: `POST trn_dinas` hanya kunci `create`, semua karyawan aktif bisa dipilih. Sesudah: kunci `create`, `create_for_all`, `create_guest` (salah satu); guest butuh `create_guest` ("You are not allowed to create a guest trip"), employee butuh `create`/`create_for_all` ("You are not allowed to create an employee trip"); tanpa `create_for_all` hanya diri sendiri + Dinas Special Access (`GET dinas_employees` juga disaring).
+- **BT-11** Sebelum: `GET provinsi` ditolak proxy Business Trip (404) dan `GET kota` mengabaikan `area` → Regional tidak bisa dipakai, pemilih kota tidak tersaring. Sesudah: `area` didukung (`is_kota_besar` / `tampil_regional`), `GET provinsi` masuk `LOOKUP` proxy.
+
+### Perubahan field & kontrak data (untuk developer / AI)
+Backend hris-backend (belum di-commit):
+- `app/Services/DinasRuleService.php`: **salinan utuh api-hris `72a54e7a`** (konstanta `NATIONAL`/`REGIONAL`; `check()` menambah `check_domestic_area` dan, saat create, `check_international_cities`; `kota()` mengembalikan `k.*` + `kode_negara`). api-employee-self-service sudah identik (file "Keep in sync"), tidak diubah.
+- `app/Http/Controllers/DinasOMCreateController.php`: salinan api-hris (`HEADER` + `domestic_area`; `CREATE_KEY`, `CREATE_FOR_ALL_KEY`, `CREATE_GUEST_KEY`; `creatable_niks()`; cek per jenis di `create_dinas`). **Beda dengan api-hris:** baris `requireDataScope()` dihapus (hris-backend tidak punya `DataScopeGate`), sama seperti Dashboard/Medical.
+- `app/Services/AccessKeyService.php` **(baru)**: salinan api-hris (`keys`, `holds_any`, `holders`) + jalur HRIS: bila request internal HRIS (`hris_internal_nik` = NIK), `holds_any` membaca atribut `hris_internal_keys`.
+- `app/Http/Controllers/Hris/LegacyModuleController.php`: sub-request diberi atribut `hris_internal_keys` = kunci lama yang dipegang user lewat tombol User Group (`LegacyModuleAccess::keys`). Berlaku juga untuk Medical (tidak ada route Medical yang memakai `holds_any`).
+- `app/Http/Controllers/HrMasterController.php::get_kota`: param `area` (`national`/`international` → `aktif=1` + `is_kota_besar=1`; `regional` → `aktif=1` + `tampil_regional=1`; `national`/`regional` juga `domestic`). Bagian `with_kecamatan` api-hris **tidak** disalin (bukan untuk Business Trip).
+- `app/Http/Controllers/Hris/BusinessTripController.php`: `LOOKUP` + `GET provinsi`.
+- `config/access_routes.php`: `GET kota` + `create`, `create_for_all`, `create_guest`, `om_dinas_reservation.create`, `ess_transport_accommodation.book|edit`; `GET provinsi` + `create`, `create_for_all`, `create_guest`; `POST trn_dinas` = `[create, create_for_all, create_guest]`; `GET dinas_types|dinas_locations|dinas_operators|dinas_hotels|dinas_companies|dinas_employees` + `create_guest`.
+- `lang/{en,id}/domain.php`: 8 kunci `dinas_*` baru dari api-hris (area National/Regional/International, "previous end date").
+- Peta hak HRIS tidak berubah: `BusinessTripAccess::ACTIONS` sudah memetakan ketiga kunci create ke tombol **Add** menu `/ess_dinas_reservation` dan `om_dinas_reservation.create` ke **Add** `/ess_transport_accommodation`. Akibatnya user dengan Add = `create_for_all` (semua karyawan aktif); pembatasan Special Access hanya berlaku untuk pemanggil ESS/API langsung (ambiguitas #1 spec, rekomendasi dipakai).
+
+Frontend (belum di-commit):
+- `prototype/server/105-hris-bt-create.js` **(baru)**, didaftarkan di `scripts/build-hris-server.mjs`. Mengisi `window.btCreate` (dipanggil tombol Create di `100`). Komentar `100` diperbarui (wizard di 105, bukan 102).
+- Payload `POST trn_dinas` sesuai spec §2.5: `domestic_area` hanya Domestic; `employee` hanya employee trip; `guests[]` dengan `ref` `guest_N`; `return_date` per tujuan untuk round dan tujuan multi yang bukan kembali ke kota asal; transport `kode_operator_requested` / `operator_requested_text`, lokasi atau teks (`origin_location`/`origin_text`, opsional untuk tipe berlokasi), `is_extra:1`, rental `return_at` = dropoff, bus PP = baris tambahan kedua; hotel `kode_hotel` atau `hotel_lainnya`, `breakfast_requested` hanya bila dipilih.
+- Payload `POST dinas_candidate` sesuai spec §3.4, dengan dua keputusan ambiguitas: hotel kandidat lewat `GET dinas_hotels?kode_kota=&kode_candidate=` (bukan `ess_hotel`, #4) dan **paspor keluarga** (`family[].passport_number|passport_expiry`) bisa diisi bila trip International (#6). Lokasi transport kandidat tetap wajib di form (#5, apa adanya).
+- Lookup yang dipakai: `dinas_types`, `dinas_employees?text=`, `dinas_companies?text=`, `provinsi?page=1&limit=100&text=` (hanya `INA`), `kota?area=&kode_provinsi=&text=&limit=50` (kandidat: `kota?page=1&limit=30&aktif=1&text=`), `dinas_operators?kode_transport_type=`, `dinas_locations?kode_kota=&kode_location_type=&text=&limit=50`, `dinas_hotels?kode_kota=&nik=`, `dinas_candidates?text=`, `dinas_candidate_family?kode=`.
+
+### Matriks pengujian (E2E di panel browser, user `om.uji`, 10-12-2026)
+
+| # | Skenario | Hasil |
+|---|---|---|
+| W1 | Create → pilih jenis (Employee/Guest/Candidate, alur chip) | OK |
+| W2 | Next tanpa isian → toast "Not complete yet / Choose who travels" | OK |
+| W3 | Employee round, Regional SUMUT, PAD → Medan, pesawat GA **tanpa bandara asal** (opsional) + bandara tujuan KNO, rental tambahan (dropoff), hotel partner Swiss-Belinn Medan 2 kamar + sarapan → **DNS/2026/12/00005** | OK; DB: `domestic_area=REGIONAL`, `origin_location NULL`, rental `return_at`, `HT047` 2 kamar, status Waiting Leader, approver = atasan FAJAR |
+| W4 | Guest: dialog tamu (validasi Name/KTP/Phone wajib), 2 tamu, "Pick the company that pays…", single trip + estimasi pulang, bus (validasi "Fill in from and to"), tamu per tiket, hotel lain + smoking → **DNS/2026/12/00006** | OK |
+| W5 | Multi trip DINDA: Medan → PAD → Huta Padang → Medan, End date per tujuan; validasi "The start date must not be before the end date of the previous destination" dan "A multi trip must end back at Medan"; tujuan pulang tanpa End date; pesawat + 2 bus; 2 hotel (tanggal otomatis per tujuan) → **DNS/2026/12/00007** | OK (sebelum port ditolak server) |
+| W6 | Kandidat CAND2026120003 (sudah punya trip → pill "Candidate already has dinas …", hanya "Family only"); validasi family-only, "The family needs an intercity transport"; panel baris transport (Origin/Destination wajib, KNO → AEG, GA) + hotel lain → **DNS/2026/12/00008** | OK, langsung **Approved** |
+| W7 | Setelah submit: list dimuat ulang dan detail trip baru terbuka | OK (4 trip) |
+| W8 | Mobile/API ESS: `GET dinas_request` DINDA → 00007, TEGUH → 00006 (Pending Superior); atasan `PATCH dinas_request/approve` (FITRI → 00007, EKO → 00006) | OK, keduanya Approved |
+| W9 | Server: Regional dengan kota dua provinsi → "A Regional trip stays inside one province…"; National dengan kota non kota besar → "Medan is not on the National list…"; tanpa Add → 403 | OK (`BusinessTripTest`) |
+
+Belum diuji (tidak ada data lokal): trip International (tidak ada kota `is_kota_besar=1`, jadi kartu paspor dan "Guest passports" hanya dicek lewat kode), dialog "All cities are in <provinsi>" (pemilih National kosong), kandidat "Candidate + family" (tidak ada kandidat lain yang lolos MCU dan belum punya trip).
+
+### Test
+- `tests/Feature/Hris/BusinessTripTest.php`: 5 OK (baru: `test_the_create_rules_and_lookups_from_api_hris`, dijalankan di proses terpisah karena dalam satu proses PHPUnit koneksi ESS kehilangan baris yang disimpan dalam transaksi create setelah test lain; request nyata tidak terpengaruh). `MedicalEssTest` 2 OK.
+- Test lama yang memakai aturan lama disesuaikan ke api-hris: `DinasLocationCityLinkTest` (lokasi kereta tambahan opsional untuk pemohon, wajib untuk OM; 15 OK), `DinasTransportAdjustmentsTest` (9 OK), `DinasOmGoldenTicketTest` (mock `AccessKeyService`, 1 OK). Ketiga file ini identik di api-hris, jadi di api-hris juga masih menguji aturan lama.
+- Sudah gagal sebelum perubahan (sama di baseline HEAD): `DinasBookingRoundTest` (23 error), `DinasDestinationAdjustmentTest`, `DinasLocationsLookupTest` (1 error), `DinasPassportRuleTest` (2), `DinasRequesterKeyActionsTest` (1), `DinasEmployeeReadTest` (tidak selesai).
+
+### Data / alat lokal
+- `recruitment-parity/tools/hris-user.py`: grup UJI-OM mendapat **Add** di `/ess_dinas_reservation` (agar om.uji bisa membuat trip employee/guest); sudah di-sync.
+- `recruitment-parity/tools/hris-api.sh`: variabel `HRIS_SETC=<file>` untuk login lain (mis. `.local/setc-om.uji.js`).
+- Trip uji: DNS/2026/12/00005 (FAJAR, Waiting Leader), 00006 (guest, Approved), 00007 (multi DINDA, Approved), 00008 (keluarga kandidat, Approved).
+
+### Observasi
+- Karena tiga kunci create sama-sama tombol Add, user HRIS dengan Add selalu bisa memilih semua karyawan aktif. Bila perlu dibedakan (mis. hanya diri sendiri + Special Access), butuh tombol/hak terpisah di User Group (keputusan pengguna).
+- Wizard menulis "No superior: the trip will be refused" walau karyawan punya Golden Ticket (sama dengan app lama, ambiguitas #7).
+
+Skema DB: **tidak berubah** (kolom `trn_dinas_new.domestic_area`, `mst_kota.is_kota_besar`, `mst_kota.tampil_regional` sudah ada di DB lokal). Tidak perlu migrate/SQL.

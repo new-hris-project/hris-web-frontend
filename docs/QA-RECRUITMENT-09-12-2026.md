@@ -253,11 +253,11 @@ Alurnya: EKO membuat PTK di MSS mobile → FITRI approve → hrrec.uji (verifika
 | # | Perubahan | Repo |
 |---|---|---|
 | R-12 | Kriteria interview berlabel "(apabila …)", mis. **Leadership (apabila memiliki subordinate)**, boleh tidak diberi skor | portal, web-career-ai, HRIS FE 89 |
-| R-13 | Pilihan tingkat jabatan di C&B placement dibatasi ke rentang posisi PTK; placement/offering di luar rentang ditolak | portal |
+| R-13 | Pilihan tingkat jabatan di C&B placement dibatasi ke grup level slot PTK **dan** rentang posisi; placement/offering di luar itu ditolak | portal |
 
 ### Perbaikan (Sebelum → Sesudah)
 - **R-12** Sebelum: form HR baru "Submitted" dan checklist Pass baru terbuka bila 8/8 kriteria dinilai, termasuk Leadership untuk kandidat tanpa bawahan; form user di web-career menolak kirim ("Semua kriteria wajib diberi skor."). Sesudah: kriteria opsional boleh kosong (tanpa skor dan tanpa catatan). Kriteria wajib tetap wajib; kriteria opsional yang diberi skor tetap butuh catatan minimal 30 karakter. Rata-rata dan saran rekomendasi hanya dari kriteria yang dinilai.
-- **R-13** Sebelum: C&B placement menawarkan semua 56 tingkat jabatan; level di luar rentang posisi baru ditolak HRIS saat Pass Onboarding (kasus D6). Sesudah: pilihan hanya rentang posisi (Crewing JD000786 → C1–C5). Simpan placement atau versi offering dengan level di luar rentang → 422 dengan daftar rentang.
+- **R-13** Sebelum: C&B placement menawarkan semua 56 tingkat jabatan; level di luar rentang posisi baru ditolak HRIS saat Pass Onboarding (kasus D6). Sesudah (aturan pengguna: "di PTK direkrut level C, di C&B hanya C1–C5, tidak boleh beda level"): pilihan = level dalam **grup level slot PTK** (`mst_struktur_organisasi_detail.kode_group_tingkat_jabatan`, mis. C) **dan** dalam rentang posisi (Crewing JD000786 → C1–C5). Simpan placement atau versi offering dengan level di luar itu → 422 dengan daftar level yang boleh.
 
 ### Perubahan field & kontrak data (untuk developer / AI)
 - Portal `MstInterviewKriteriaModel`: atribut baru **`opsional`** (bool, di-append ke JSON): true bila `header`/`subheader` berisi `(apabila` (`OPTIONAL_MARKER`). Helper `optionalIds()`, `isOptionalText()`. Tanpa kolom baru.
@@ -266,8 +266,9 @@ Alurnya: EKO membuat PTK di MSS mobile → FITRI approve → hrrec.uji (verifika
 - Portal `PublicInterviewFormController::validateReport` (submit form user + edit penyetuju): `scores.*.skor` dan `scores.*.catatan` sekarang `nullable`; kriteria wajib tanpa skor → error `scores.N.skor` "Semua kriteria wajib diberi skor."; kriteria berskor dengan catatan < 30 → `scores.N.catatan`. `saveReport` menyimpan skor `null` dan catatan kosong sebagai `null`.
 - web-career-ai `InterviewFormCriterion.opsional?: boolean`; `scoringSummary` menghitung "belum diberi skor" dan catatan pendek hanya untuk kriteria wajib atau yang dinilai.
 - HRIS FE `89-hris-rec-intv.js`: helper `ivAll(sc)` (lengkap = semua dinilai kecuali `kriteria.opsional`) untuk checklist dan chip form HR.
-- Portal `CnbProposalSheet::jobLevels(?kode_posisi)` dan `positionLevelRange(?kode_posisi)` (baru): rentang = `mst_posisi.kode_tingkat_jabatan_awal..akhir` di atas level aktif urutan natural, sama dengan cek HRIS `NewEmployeeService`. `null` bila posisi tidak punya rentang (semua level).
-- Portal `GET candidates/{kode}/cnb-proposals/options`: `tingkat_jabatan` sekarang hanya rentang posisi PTK.
+- Portal `CnbProposalSheet::jobLevels(?kode_posisi, ?grup)`, `allowedLevels(?kode_posisi, ?grup)`, `ptkLevelGroup(candidate)`, `positionLevelRange(?kode_posisi)` (baru): level boleh = level aktif dengan `kode_grup_tingkat_jabatan` = grup slot PTK, diiris dengan rentang `mst_posisi.kode_tingkat_jabatan_awal..akhir` (urutan natural, sama dengan cek HRIS `NewEmployeeService`). Aturan tanpa data dilewati; `null` = semua level.
+- Portal `GET candidates/{kode}/cnb-proposals/options`: `tingkat_jabatan` sekarang hanya level dari grup slot PTK dan rentang posisi.
+- Catatan data lokal: master grup C berisi juga 1A–5E dan D3; karena itu rentang posisi tetap dipakai bersama grup.
 - Portal `PUT candidates/{kode}/cnb-proposals/penempatan`, `POST offerings/{id}/proposals`, `PATCH offering-proposals/{id}`: 422 `{message, data:{field:'kode_tingkat_jabatan'}}` bila level di luar rentang posisi.
 
 ### Test
@@ -278,6 +279,78 @@ Alurnya: EKO membuat PTK di MSS mobile → FITRI approve → hrrec.uji (verifika
 ### Tidak diubah / catatan
 - Teks PTK terpotong ±30 karakter di simulator: dicek, tidak ada batas panjang di kode mobile maupun API (`maxLength` tidak ada). Dianggap artefak input simulator; perlu dicek di HP asli.
 - Hak Pass Onboarding payroll = tombol Add di menu New Employee HRIS (sesuai desain bridge). Dicatat di `CATATAN-SETTING-PRODUCTION.txt`.
-- Sumber daftar recruiter belum diubah (tetap slot org-tree seperti app lama).
+- Sumber daftar recruiter: diputuskan pengguna 10-12-2026, tetap struktur organisasi seperti app lama (slot 17 + di bawahnya, hanya untuk Assign Recruiter PTK). Production: pastikan slot 17 = tim recruitment.
 
 Skema DB: **tidak berubah**.
+
+### R-14 PTK ditolak bila level slot tidak cocok dengan posisi (keputusan pengguna 10-12-2026, pilihan 1)
+- Sebelum: PTK bisa dibuat untuk slot yang grup levelnya tidak beririsan dengan rentang level posisinya (mis. slot Driver grup A, posisi Driver B1–B3). Pilihan level di C&B (R-13) lalu kosong dan masalah baru ketahuan di tahap C&B.
+- Sesudah: pembuatan PTK ditolak 422 dengan pesan "The job level group of this slot (A) does not match position Driver (job level B1–B3). Ask HRIS to fix the organization structure or the position before requesting a PTK." Juga ditolak bila grup slot tidak punya level aktif.
+- Berlaku di dua jalur: portal `POST talent-requests` (`TalentRequestController::store`) dan MSS mobile api-ess `POST talent_request` (`MSSController::createTalentRequest`, termasuk PTK magang di luar struktur, dicek pada node posisi magang).
+- Kontrak: helper baru `App\Support\SlotLevelFit::problem(?slotId)` di portal dan api-ess (isi sama, "Keep in sync"). Portal mengembalikan `{message, data:{field:'id_struktur_organisasi_detail'}}`; api-ess mengembalikan `message`.
+- Data lokal: 10 slot asli tidak cocok (Driver ×6 grup A vs B1–B3, Receptionist B vs C1–C5, Asisten Central Warehouse D vs C1–C5, Engineering Manager - Process Plant C vs E1–E4, Manager Land Development E vs D1–D4) + 2 slot dummy uji (17, 577). PTK untuk slot itu tertolak sampai master diperbaiki.
+- Test: cek langsung slot 396 → OK, 477/488/511 → ditolak (portal dan api-ess). Unit test portal 127 OK; api-ess 120 OK + 2 gagal lama `DinasConfigurationSqlTest`.
+- Skema DB: tidak berubah.
+
+### R-15 Peran recruitment dari User Group HRIS, bukan slot struktur (keputusan pengguna 10-12-2026)
+| Peran | Sebelum (portal, `config/recruitment.php`) | Sesudah (panggilan dari HRIS) |
+|---|---|---|
+| Tim C&B (isi C&B / offering / catat jawaban kandidat) | Pemegang slot `cnb_so_id` (kosong = semua HR lolos) | Tombol **Edit** menu C&B Proposal (key `recruitment_cnb_proposal.create`) |
+| VP HR (setujui / revisi offering) | Pemegang slot jabatan `vp_hr_kode_posisi` JD003001 | Tombol **Approve** menu C&B Approval (key `recruitment_cnb_approval.approve`) |
+| Recruiter (Assign Recruiter PTK) | Pemegang slot 17 dan slot di bawahnya | User HRIS aktif dengan NIK yang User Group-nya membuka Recruitment Process (`GET /hris-api/recruitment-recruiters`) |
+| TM Manager (posting lowongan, flag PTK) | Sudah lewat User Group sejak 08-12 (tidak berubah) | Tombol **Post** Employee Request / **Edit** Job Vacancy |
+
+- Daftar recruiter: sebelumnya diambil dari portal (`talent-requests/recruiters`, slot 17); sekarang FE 82 memanggil HRIS `recruitment-recruiters` (`sapi`).
+- HRIS mengecek `nik_recruiter` sebelum meneruskan `PUT talent-requests/{kode}/recruiter`: kalau bukan recruiter, respons 422 dengan `code` `NOT_RECRUITER`, dan portal tidak dipanggil.
+- Portal `OfferingRoles::isCnb/isVpHr/isRecruiter`: untuk panggilan HRIS (`via_hris`) membaca `hris_keys`, dan `isRecruiter` mempercayai pengecekan HRIS. Pemanggil lain (token lama) tetap memakai slot sebagai cadangan.
+- Keputusan R-11 (recruiter = slot 17) **diganti** oleh R-15.
+- Belum: penanda tangan surat MCU (Recruitment Manager = tombol Approve Recruitment Process; pilih bila lebih dari 1) dan penanda tangan surat kontrak (VP HR). Keduanya menunggu keputusan penyimpanan penanda tangan.
+
+#### Perubahan field & kontrak data (untuk developer / AI)
+- HRIS `RecruitmentPortalController::forward`: validasi baru untuk `PUT recruitment-portal/talent-requests/*/recruiter`. Body `nik_recruiter` harus ada di `recruiterList()`; kalau tidak, respons 422 `{code:'NOT_RECRUITER'}`. `recruiters()` sekarang memakai `recruiterList($search, 50)` (private, tanpa batas untuk validasi).
+- FE `82-hris-rec-ptk.js` `ACT.pqrec`: sumber pilihan `sapi('GET','recruitment-recruiters?search=')` (array `{nik,nama}`), bukan `rpApi('GET','talent-requests/recruiters')`.
+- Portal `App\Support\OfferingRoles`: method private baru `viaHris()` dan `hrisHolds(key)`. Kunci yang dibaca: `recruitment_cnb_proposal.create` (C&B) dan `recruitment_cnb_approval.approve` (VP HR).
+- Test:
+  - HRIS `RecruitmentPortalTest` 10 OK: tolak non-recruiter, dan test tombol memberi E9 grup Recruitment Process.
+  - Portal unit `tests/Unit/Support/OfferingRolesViaHrisTest.php` 2 OK; seluruh unit portal 129 OK.
+- Cek langsung: `GET recruitment-recruiters` → Admin UAT, hrrec.uji; PUT dengan NIK bukan recruiter → 422 `NOT_RECRUITER`.
+- Skema DB: tidak berubah.
+
+### R-16 Penanda tangan surat MCU dan surat kontrak dari User Group (keputusan pengguna 10-12-2026)
+- Sebelum:
+  - Surat MCU ditandatangani pemegang slot `recruitment_manager_so_detail_id` (17), atau atasan recruiter bila slot kosong.
+  - Surat kontrak ditandatangani pemegang slot VP HR (jabatan JD003001).
+  - Keduanya ditentukan di kode dan tidak disimpan; surat dibuat ulang dari data terbaru setiap kali dibuka.
+- Sesudah:
+  - Surat MCU: penanda tangan = anggota User Group yang punya tombol **Approve** di Recruitment Process (Recruitment Manager).
+  - Surat kontrak (PKWT/PKWTT): penanda tangan = anggota User Group yang punya tombol **Approve** di C&B Approval (VP HR).
+  - Kalau anggotanya 1 orang, HRIS mengisinya otomatis. Kalau lebih dari 1, muncul dialog "Signer of the … letter" untuk memilih.
+  - Penanda tangan **disimpan** bersama surat:
+    - MCU: disimpan saat surat pertama kali dibuat; unduhan berikutnya memakai yang sama.
+    - Kontrak: disimpan saat surat dibuat atau dibuat ulang.
+  - User administrator tidak masuk daftar penanda tangan, hanya grup yang punya tombolnya.
+  - Surat lama tanpa penanda tangan tersimpan tetap memakai aturan slot lama. Untuk surat MCU lama: penanda tangan disimpan pada unduhan berikutnya. Kalau anggota grup lebih dari 1, user memilih dulu.
+- Uji langsung:
+  - Generate PKWTT CAND2026120004 (onboarding 3) → dialog menampilkan hrrec.uji dan vphr.uji → pilih vphr.uji → PKWTT/J05/2026/0001.
+  - `nik_penandatangan` = 9914084045, dan surat mencetak "NADIA FIRMANSYAH DUMMY".
+  - Daftar penanda tangan MCU lokal = 1 orang (hrrec.uji), jadi terisi otomatis.
+
+#### Perubahan field & kontrak data (untuk developer / AI)
+- **Skema DB berubah (disetujui pengguna 10-12-2026):** migration portal `2026_12_10_000001_add_nik_penandatangan_to_letters`.
+  - `talent_recruitment.trn_mcu.nik_penandatangan` varchar(20) NULL
+  - `talent_recruitment.trn_onboarding.nik_penandatangan` varchar(20) NULL
+  - Production: jalankan `php artisan migrate` di api-portal-recruitment.
+- HRIS: endpoint baru `GET /hris-api/recruitment-signers/{mcu|contract}` → `[{nik,nama}]`. Bisa dibuka dari menu recruitment mana pun.
+- HRIS proxy (`RecruitmentPortalController::SIGNED`): `POST mcus/*/letter`, `POST onboardings/*/letter`, dan `POST onboardings/pkwtt` menerima `nik_penandatangan`.
+  - Kalau bukan anggota grup: 422 `NOT_SIGNER`.
+  - Kalau kosong dan anggotanya 1 orang: diisi HRIS.
+- Portal:
+  - `McuController::letter` menyimpan `nik_penandatangan` bila masih kosong.
+  - `McuLetter::content` dan `OnboardingController::letterContent` memakai yang tersimpan; kosong = aturan lama.
+  - `OnboardingLetterRequest` dan `OnboardingPkwttRequest` punya field `nik_penandatangan` (nullable, max 20).
+  - `OnboardingFinalizer::issueLetter(..., ?string $signer)`.
+- FE:
+  - `78` `recSigner(role,title,go)` (baru)
+  - `88` `ACT.rmlet`: tanya penanda tangan bila belum tersimpan
+  - `94` `ACT.obpkwtt` dan `pkRun(ids,nik)`
+- Test: HRIS `RecruitmentPortalTest` 11 OK (baru: `test_the_signer_of_a_letter_is_a_member_of_the_group_with_the_button`).

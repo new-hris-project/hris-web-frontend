@@ -266,7 +266,7 @@
 
  /* ---------- recruiter (assign / change), with the question of the old app ---------- */
  ACT.pqrec=k=>{const p=find(k);if(!p)return;const old=hasRec(p)?nm(p.recruiter):'';
-  recPick({t:old?'Change Recruiter':'Assign Recruiter',search:async q=>((await rpApi('GET','talent-requests/recruiters?limit=50&search='+enc(q))).data||[]).map(r=>[String(r.nik),(r.nama||'')+' ('+r.nik+')']),
+  recPick({t:old?'Change Recruiter':'Assign Recruiter',search:async q=>((await sapi('GET','recruitment-recruiters?search='+enc(q)))||[]).map(r=>[String(r.nik),(r.nama||'')+' ('+r.nik+')']),
    done:(nik,label)=>{if(hasRec(p)&&p.recruiter.nik===nik)return;const who=label.replace(/ \([^)]*\)$/,'');
     recAsk({t:old?'Change Recruiter':'Assign Recruiter',msg:old?'Change the recruiter of '+esc(p.kode)+' from <b>'+esc(old)+'</b> to <b>'+esc(who)+'</b>?':'Assign <b>'+esc(who)+'</b> as recruiter for '+esc(p.kode)+'?',ok:old?'Change':'Assign',
      go:()=>srvWork('Saving…',async()=>{try{await rpApi('PUT','talent-requests/'+enc(p.kode)+'/recruiter',{nik_recruiter:nik});toast(old?'Recruiter changed.':'Recruiter assigned.');changed(p.kode)}catch(e){toast(e.message,'err')}})})}})};

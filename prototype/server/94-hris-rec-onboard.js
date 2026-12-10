@@ -234,10 +234,10 @@
 
  /* Generate PKWT / PKWTT (E60) and DialogPkwttResult */
  let PK=null;
- const pkRun=async ids=>{const j=await rpApi('POST','onboardings/pkwtt',{onboarding_ids:ids});return j.data||{}};
+ const pkRun=async(ids,nik)=>{const j=await rpApi('POST','onboardings/pkwtt',Object.assign({onboarding_ids:ids},nik?{nik_penandatangan:nik}:{}));return j.data||{}};
  ACT.obpkwtt=()=>{const ctx=X.ctx(),o=ctx&&ctx.ob;if(!o)return;const l=cLabel(o);
-  recAsk({t:'Generate '+l,ok:'Yes',msg:'Issue the '+esc(l)+' letter for '+esc(nm(ctx))+'? The letter number is given once; later downloads reuse it.',
-   go:()=>srvWork('Generating…',async()=>{try{const d=await pkRun([o.id]);PK={d,names:{[o.id]:nm(ctx)},ids:[o.id]};S.modal={k:'obpk'};X.reload();render()}catch(e){toast(esc(e.message),'err')}})})};
+  recSigner('contract','Signer of the '+l+' letter',nik=>recAsk({t:'Generate '+l,ok:'Yes',msg:'Issue the '+esc(l)+' letter for '+esc(nm(ctx))+'? The letter number is given once; later downloads reuse it.',
+   go:()=>srvWork('Generating…',async()=>{try{const d=await pkRun([o.id],nik);PK={d,names:{[o.id]:nm(ctx)},ids:[o.id]};S.modal={k:'obpk'};X.reload();render()}catch(e){toast(esc(e.message),'err')}})}))};
  const pkFailed=d=>(d.rows||[]).filter(r=>(r.result||'failed')==='failed').map(r=>r.onboarding_id);
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='obpk'||!PK)return _m();const d=PK.d,sm=d.summary||{},f=pkFailed(d);
    const SL={letter:'Letter',ptk:'PTK',hris:'HRIS'},dl=recCan('recruitment_contract_letter.download');
