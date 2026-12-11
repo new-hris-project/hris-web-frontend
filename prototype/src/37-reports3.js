@@ -16,10 +16,10 @@ function ymDiff(a,b){if(!a)return {y:0,m:0};const A=new Date(a+'T00:00:00'),B=ne
 const ymStr=o=>pad(o.y,2)+' Years '+pad(o.m,2)+' Months';
 const allPers37=()=>{const s=new Set((DB.payruns||[]).filter(r=>r.rows.some(x=>x.is_posted==='Yes')).map(r=>r.period));if(!s.size)s.add(TODAY.slice(0,7));return [...s].sort().reverse()};
 function runRows37(p){const out=[];(DB.payruns||[]).forEach(r=>{if(r.period!==p)return;r.rows.forEach(x=>{if(x.is_posted==='Yes'&&x.calc)out.push(x)})});return out}
-const coOf37=x=>x.kode_perusahaan||empAny(x.nik).kode_perusahaan||'';
+const coOf37=x=>x.kode_perusahaan||payEmp(x).kode_perusahaan||'';
 const coRow=k=>refFind('/perusahaan',k)||{};
 /* region = location group of the employees' payroll location (majority in a report row) */
-const regCode=x=>{const e=empAny(x.nik),l=refFind('/lokasi',x.kode_lokasi_payroll||e.kode_lokasi_payroll);return l&&l.kode_lokasi_grup||''};
+const regCode=x=>{const e=payEmp(x),l=refFind('/lokasi',x.kode_lokasi_payroll||e.kode_lokasi_payroll);return l&&l.kode_lokasi_grup||''};
 const rgAdd=(o,x)=>{const c=regCode(x);(o.rg||(o.rg={}))[c]=(o.rg[c]||0)+1};
 const rgName=o=>{const m=(o&&o.rg)||{},k=Object.keys(m).sort((a,b)=>m[b]-m[a])[0];const r=k?refFind('/lokasi_group',k):null;return r?r.nama:(k||'')};
 const rptSet=()=>pol('rpt');
@@ -83,7 +83,7 @@ const _seedAll37=seedAll;seedAll=function(){const r=_seedAll37.apply(this,argume
 /* ---------- category, signatories ---------- */
 const catRow=k=>k?(DB['/report_category']||[]).find(c=>c.kode===k):null;
 function inCat(cat,x){if(!cat)return true;const co=coRow(coOf37(x));if(cat.grp&&co.kode_grup_bisnis!==cat.grp)return false;if(cat.reg&&regCode(x)!==cat.reg)return false;
- if(cat.jlg){const e=empAny(x.nik),jl=refFind('/tingkat_jabatan',e.kode_tingkat_jabatan)||(DB['/tingkat_jabatan']||[]).find(t=>t.nama===(x.tingkat_jabatan||e.tingkat_jabatan))||{};if(jl.kode_jl_group!==cat.jlg)return false}return true}
+ if(cat.jlg){const e=payEmp(x),jl=refFind('/tingkat_jabatan',e.kode_tingkat_jabatan)||(DB['/tingkat_jabatan']||[]).find(t=>t.nama===(x.tingkat_jabatan||e.tingkat_jabatan))||{};if(jl.kode_jl_group!==cat.jlg)return false}return true}
 const catLabel=cat=>cat?cat.nama:'All';
 const catPick=(route,P)=>'<select data-chg="repf" data-r="'+route+'" data-k="cat" aria-label="Category" style="width:auto;max-width:260px"><option value="">Category: All</option>'+actv('/report_category').map(c=>'<option value="'+esc(c.kode)+'"'+(P.cat===c.kode?' selected':'')+'>'+esc(c.nama)+'</option>').join('')+'</select>';
 function sigFor(rep,catK){const R=actv('/report_signatory');return R.find(s=>s.report===rep&&s.cat&&s.cat===catK)||R.find(s=>s.report===rep&&!s.cat)||R.find(s=>s.report==='All Reports'&&s.cat&&s.cat===catK)||R.find(s=>s.report==='All Reports'&&!s.cat)||{}}
@@ -216,7 +216,7 @@ function upRptCols(kind){const G=refRows('/group_komponen_gaji').filter(g=>g.rpt
 function upVals(x,kind){const L=payLines(x),typ=g=>{const r=refFind('/group_komponen_gaji',g);return r&&r.rpt_type||''},v={},o={oi:0,od:0};
  L.inc.forEach(l=>{const g=grpOfCode(l.code),t=typ(g);if(t===kind)v[g]=(v[g]||0)+l.amt;else if(kind==='Upah'&&(!t||t==='Not shown'))o.oi+=l.amt});
  L.ded.forEach(l=>{const g=grpOfCode(l.code),t=typ(g);if(t===kind)v[g]=(v[g]||0)+(kind==='Upah'?l.amt:-l.amt);else if(kind==='Upah'&&(!t||t==='Not shown'))o.od+=l.amt});return Object.assign(v,o)}
-function upData(P,kind){const cat=catRow(P.cat),C=upRptCols(kind),R=runRows37(P.per).filter(x=>inCat(cat,x)),rowsE=R.map(x=>{const e=empAny(x.nik),v=upVals(x,kind);return {x,e,co:coOf37(x),loc:x.kode_lokasi_payroll||e.kode_lokasi_payroll||'',locName:x.nama_lokasi_payroll||e.lokasi_payroll||'',v}});
+function upData(P,kind){const cat=catRow(P.cat),C=upRptCols(kind),R=runRows37(P.per).filter(x=>inCat(cat,x)),rowsE=R.map(x=>{const e=payEmp(x),v=upVals(x,kind);return {x,e,co:coOf37(x),loc:x.kode_lokasi_payroll||e.kode_lokasi_payroll||'',locName:x.nama_lokasi_payroll||e.lokasi_payroll||'',v}});
  const hasOi=rowsE.some(r=>r.v.oi),hasOd=rowsE.some(r=>r.v.od),inc=C.inc.map(g=>[g.kode,g.kode+' - '+g.nama]).concat(hasOi?[['oi','Others']]:[]),ded=C.ded.map(g=>[g.kode,g.kode+' - '+g.nama]).concat(hasOd?[['od','Others']]:[]);
  const tI=v=>inc.reduce((a,c)=>a+(+v[c[0]]||0),0),tD=v=>ded.reduce((a,c)=>a+(+v[c[0]]||0),0);rowsE.forEach(r=>{r.ti=tI(r.v);r.td=tD(r.v);r.thp=r.ti-r.td});
  const by=(A,f)=>{const m=new Map();A.forEach(a=>{const k=f(a);if(!m.has(k))m.set(k,[]);m.get(k).push(a)});return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(b[0]))};

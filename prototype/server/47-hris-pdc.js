@@ -188,3 +188,16 @@ const _secRows47h=secRows;secRows=function(s,nik){const route=XPDT[s&&s.id];if(!
   .finally(()=>{delete XPDTW[k];if(S.v===SRVPDC)render()})}
  if(!c)return [];
  const keep=DB[route];DB[route]=c.rows;try{return _secRows47h.apply(this,arguments)}finally{DB[route]=keep}};
+
+/* ---------- Personal Data Center: a new card number is checked on the server before the card is kept (the user, 11-12-2026) ----------
+ * The same rule as New Employee: the format of the type, a blacklisted candidate, or another employee who has the number (an
+ * active one; a former one only with another birth date). The answer is shown under Card Number. The server checks again when saving. */
+const XCC=new Map(),xccKey=(id,t,no)=>id+'|'+t+'|'+no;
+function xccId(c){const nik=pmProfNik(c.r),e=(DB[SRVPDC]||[]).find(x=>x.nik===nik);return e&&e.id}
+function xccAsk(id,t,no){const k=xccKey(id,t,no);if(XCC.has(k))return XCC.get(k);XCC.set(k,'wait');
+ sapi('POST','employees/'+id+'/check-card',{tipe:t,no}).then(r=>{XCC.set(k,(r&&r.problem)||'')},()=>{XCC.delete(k)}).then(()=>{const M=S.modal;if(M&&M.ctx&&M.ctx.sid==='idcard')render()});return 'wait'}
+const _pdcrecv47=PMOK.pdcrec_v;PMOK.pdcrec_v=(o,M)=>{const E=_pdcrecv47?_pdcrecv47(o,M):{},c=(M&&M.ctx)||{};
+ if(!SRV.ready||c.sid!=='idcard'||E.no||!o.no||!o.tipe||/•/.test(String(o.no)))return E;const id=xccId(c);if(!id)return E;
+ const no=String(o.no).trim(),R=secRows(secById('idcard'),pmProfNik(c.r)),me=c.idx==null?null:R[c.idx];if(me&&me.no===no&&me.tipe===o.tipe)return E;
+ const p=xccAsk(id,o.tipe,no);if(p==='wait')E.no='Checking this number on the server… click Save again in a moment.';else if(p)E.no=p;return E};
+document.addEventListener('change',e=>{const t=e.target,M=S.modal;if(!SRV.ready||!t||t.id!=='f_no'||!M||!M.ctx||M.ctx.sid!=='idcard')return;const ty=(document.getElementById('f_tipe')||{}).value,id=xccId(M.ctx),no=String(t.value||'').trim();if(id&&ty&&no&&!/•/.test(no))xccAsk(id,ty,no)});

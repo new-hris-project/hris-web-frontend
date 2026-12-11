@@ -32,3 +32,6 @@
  PMOK.bpnew=async(o,M)=>{const r=rowOf('/bpjs_tk',M.ctx.id)||{},b={version:r.__v,start_date:o.start_date};RATES.forEach(k=>b[k]=String(o[k]));
   try{await sapi('POST','masters/'+encodeURIComponent(M.ctx.id)+'/rates',b);S.modal=null;await srvLoad('/bpjs_tk');render();toast('New rates are saved from '+dfmt(o.start_date)+'.')}
   catch(x){M.err={start_date:x.message||'The rates could not be saved.'};M.vals=o;render()}}}
+/* Business Unit of a Business Group (the user, 11-12-2026): criteria such as I10 (spare part) use it; it had no field on the form */
+addF('/group_bisnis','Business Unit#kode_unit_bisnis:ref=/unit_bisnis','nama');
+{const c=CFG['/group_bisnis'];if(c&&!(c.C||[]).some(x=>x.k==='kode_unit_bisnis')){const i=(c.C||[]).findIndex(x=>x.k==='nama');c.C.splice(i<0?c.C.length:i+1,0,{l:'Business Unit',k:'kode_unit_bisnis'});c._D=null}}

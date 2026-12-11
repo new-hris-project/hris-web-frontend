@@ -1,7 +1,7 @@
 /* ===== New Employee with the server =====
  * The same form and the same upload as port 3100. Only the names of the fields are changed, because the server keeps the
  * data in parts. The server checks all rules again. Saved numbers come back masked; a masked number is not sent. */
-const NEW='/new_employee',neMask=v=>/[•*]/.test(String(v==null?'':v)),neJ=v=>{try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+const NEW='/new_employee',neMask=v=>/•/.test(String(v==null?'':v))/* only the mask of the server (••••1234): a typed "*" is a wrong number, not a mask (UAT 11-12-2026) */,neJ=v=>{try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 /* form field: server field */
 const NEP={tipe_rekrut:'recruitment_type',nik_manual:'employee_no',nik_rehire:'previous_employee_no',nama:'full_name',jekel:'gender',kode_kota:'birth_city_code',tanggal_lahir:'birth_date',kode_status_pernikahan:'marital_status_code',kode_agama:'religion_code',
  kode_negara:'nationality_code',kode_etnis:'ethnicity_code',golongan_darah:'blood_type',tenaga_asing:'is_foreign_worker',ktp_address:'id_card_address',domicile_address:'domicile_address',self_phone_number:'phone_1',work_phone_number:'phone_2',personal_email:'personal_email',
@@ -43,7 +43,7 @@ function neRow(x){const r={id:x.id,status:x.status,nama:x.subject_name,nik_manua
   Object.keys(NETF).forEach(k=>{r[k]=T[NETF[k]]||''});r.nh_acc=(d.bank||{}).account_type||'';r.__nh={tax:T,acc:(d.bank||{}).account_type||'',emg:m.slice(1),fam:(L_.family||[]).filter(z=>z.hidup==='No').map(z=>({nama:z.nama,hidup:'No'}))};r.__srv=d}
  return srvNames(NEW,r)}
 /* where an error of the server is shown in the form */
-function neField(k){const p=k.split('.');if(p[0]==='data')p.shift();if(p[0]==='profile')return Object.keys(NEP).find(f=>NEP[f]===p[1])||p[1];if(p[0]==='lists')return NEL[p[1]]||p[1];if(p[1]==='salary_items')return 'allow';const f=NEQ[p[0]+'.'+p[1]]||'';return f&&!f.startsWith('tax.')?f:k}
+function neField(k){const p=k.split('.');if(p[0]==='data')p.shift();if(p[0]==='profile')return Object.keys(NEP).find(f=>NEP[f]===p[1])||p[1];if(p[0]==='lists'){if(p[1]==='emergency')return ({nama:'emg_name',rel:'emg_rel',telp:'emg_phone'})[p[3]]||'emg_name';return (NEL[p[1]]||p[1])+(p.length>3?'.'+p[2]+'.'+p[3]:'')}/* one message per field of a row: idcards.0.no (UAT 11-12-2026) */if(p[1]==='salary_items')return 'allow';const f=NEQ[p[0]+'.'+p[1]]||'';return f&&!f.startsWith('tax.')?f:k}
 
 /* ---------- reading, saving and the actions ---------- */
 const _sapi42=sapi;sapi=function(method,path,body){const m=/^transactions\/(\d+)\/(approve|unapprove|cancel|post|unpost)$/.exec(path);return _sapi42(method,m&&S.v===NEW?'new-employees/'+m[1]+'/'+m[2]:path,body)};
@@ -53,13 +53,15 @@ const _srvSend42=srvSend;srvSend=async function(route,r,old,rid){if(route!==NEW)
  try{const data=neData(r,r.__nh||(old&&old.__nh),old&&old.__srv);return await (old?sapi('PUT','new-employees/'+old.id,{version:old.__v,data}):sapi('POST','new-employees',{request_id:rid,data}))}
  catch(e){if(e.errors){const o={};Object.keys(e.errors).forEach(k=>{o[neField(k)]=e.errors[k]});e.errors=o}throw e}};
 /* the checks of the form cannot read a masked number; the server has the number itself */
-const _val42=validate;validate=function(route,vals){const E=_val42.apply(this,arguments)||{};if(route===NEW)['no_rekening','no_ktp','idcards'].forEach(k=>{if(E[k]&&neMask(vals[k]))delete E[k]});return E};
+const _val42=validate;validate=function(route,vals){const E=_val42.apply(this,arguments)||{};if(route===NEW)['no_rekening','no_ktp'].forEach(k=>{if(E[k]&&neMask(vals[k]))delete E[k]});return E};
 
 /* ---------- upload check: identity cards that an employee already has ----------
  * The check of the file asks the server once for all new card numbers (the server does not say who has them), then checks
  * the file again, so the problem is in the list before Save. The server checks again when saving. */
-const NHC={have:new Map(),want:new Map(),busy:null},nhcKey=(t,no)=>String(t||'').trim().toLowerCase()+'|'+nhN(no);
-nhTaken=function(t,no){const k=nhcKey(t,no);if(NHC.have.has(k))return NHC.have.get(k);NHC.want.set(k,{tipe:String(t||'').trim(),no:nhN(no)});nhcAsk();return false};
+/* "active": an active employee, or a former employee with another birth date, has the number (refused); "taken": only a former
+ * employee with the same birth date (allowed: a rehire outside the rehire module). UAT New Employee, 11-12-2026. */
+const NHC={have:new Map(),want:new Map(),busy:null},nhcKey=(t,no,b)=>String(t||'').trim().toLowerCase()+'|'+nhN(no)+'|'+String(b||'');
+nhTaken=function(t,no,birth){const b=/^\d{4}-\d\d-\d\d$/.test(String(birth||''))?birth:'',k=nhcKey(t,no,b);if(NHC.have.has(k))return NHC.have.get(k);NHC.want.set(k,Object.assign({tipe:String(t||'').trim(),no:nhN(no)},b?{birth:b}:{}));nhcAsk();return false};
 function nhcAsk(){if(NHC.busy)return NHC.busy;return NHC.busy=(async()=>{let hit=false;await null;
  while(NHC.want.size){const K=[...NHC.want.keys()],cards=K.map(k=>NHC.want.get(k));NHC.want.clear();
   try{const A=await sapi('POST','new-employees/check-cards',{cards}),T=new Set(A.taken||[]),Ac=new Set(A.active||[]),Bl=new Set(A.blocked||[]);K.forEach((k,i)=>{const v=Bl.has(i)?'blocked':Ac.has(i)?'active':T.has(i)?'taken':false;NHC.have.set(k,v);if(v)hit=true})}catch(e){break}}

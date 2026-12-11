@@ -1,6 +1,6 @@
 /* ===== Personnel transactions: one workflow for PCN, New Employee, Termination, Violation, Award =====
    In Progress (Open) → Approved → Posted.  Posting applies the change to the employee (manual: "Posting PCN"). */
-MS('/pcn_type','PCN Type','Types of personnel change notice','Add PCN Type','Search PCN type...','Description#deskripsi','Description#deskripsi:area',[['PRO','Promotion','Move to a higher job level'],['TRF','Transfer','Move to another organization or location'],['DEM','Demotion','Move to a lower job level'],['ROT','Rotation','Job rotation at the same level'],['PRM','Permanent Appointment','Contract/probation to permanent'],['RCT','Recruit','New employee']]);
+MS('/pcn_type','Changes Type','Types of personnel change notice','Add Changes Type','Search changes type...','Description#deskripsi','Description#deskripsi:area',[['PRO','Promotion','Move to a higher job level'],['TRF','Transfer','Move to another organization or location'],['DEM','Demotion','Move to a lower job level'],['ROT','Rotation','Job rotation at the same level'],['PRM','Permanent Appointment','Contract/probation to permanent'],['RCT','Recruit','New employee']]);
 const nmOf=(rt,k)=>((refFind(rt,k)||{}).nama)||k||'';
 const _optsFor=optsFor;
 optsFor=function(f,cur){if(f.k==='tipe_pcn'){const o=refRows('/pcn_type').filter(x=>x.nama!=='Recruit').map(x=>[x.nama,x.nama]);if(cur&&!o.some(x=>x[0]===cur))o.unshift([cur,cur]);return o}return _optsFor(f,cur)};

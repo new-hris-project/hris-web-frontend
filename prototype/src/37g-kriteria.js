@@ -8,15 +8,18 @@
  * employee's salary template (or for every employee without a template); an individual recurring income of the same
  * component (Recurring Income) wins. Prorate follows the header's Prorate. */
 const KRIT37=[['Job Level','kode_tingkat_jabatan','/tingkat_jabatan'],['Location','kode_lokasi_fisik','/lokasi'],['Employee Type','kode_tipe_karyawan','/tipe_karyawan'],
- ['Department','kode_department','/department'],['Company','kode_perusahaan','/perusahaan'],['Position','kode_posisi','/posisi'],['Location Group','kode_lokasi_grup','/lokasi_group']];
+ ['Department','kode_department','/department'],['Company','kode_perusahaan','/perusahaan'],['Position','kode_posisi','/posisi'],['Location Group','kode_lokasi_grup','/lokasi_group'],
+ ['Location Type','kode_tipe_lokasi','/tipe_lokasi'],['Business Unit','kode_unit_bisnis','/unit_bisnis']];
 /* older entries name the criteria in Indonesian and separate them with commas ("Tingkat Jabatan, Lokasi Fisik") */
 const KRIT37A={'tingkat jabatan':'Job Level','lokasi fisik':'Location','lokasi':'Location','tipe karyawan':'Employee Type','department':'Department','departemen':'Department',
- 'perusahaan':'Company','posisi':'Position','jabatan':'Position','lokasi grup':'Location Group','grup lokasi':'Location Group'};
+ 'perusahaan':'Company','posisi':'Position','jabatan':'Position','lokasi grup':'Location Group','grup lokasi':'Location Group','tipe lokasi':'Location Type','unit bisnis':'Business Unit'};
 const kgLabels=s=>String(s||'').split(/[+,]/).map(x=>x.trim()).filter(Boolean).map(x=>KRIT37A[x.toLowerCase()]||x);
 const kgDefs=s=>kgLabels(s).map(l=>KRIT37.find(k=>k[0]===l)).filter(Boolean);
 const kgAmounts=s=>{try{const a=JSON.parse(s||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 /* Location by of the setting (the user, 05-12-2026): the location of a criteria is the work location, or the payroll location */
-const kgEmpVal=(e,k,h)=>{const pay=!!h&&h.lokasi_dasar==='Payroll Location',loc=pay?e.kode_lokasi_payroll:e.kode_lokasi_fisik;return k==='kode_lokasi_grup'?((refFind('/lokasi',loc)||{}).kode_lokasi_grup||''):k==='kode_lokasi_fisik'?(loc||''):(e[k]||'')};
+const kgEmpVal=(e,k,h)=>{const pay=!!h&&h.lokasi_dasar==='Payroll Location',loc=pay?e.kode_lokasi_payroll:e.kode_lokasi_fisik;if(k==='kode_tipe_lokasi')return (refFind('/lokasi',loc)||{}).kode_tipe_lokasi||'';
+ if(k==='kode_unit_bisnis'){const g=(refFind('/perusahaan',e.kode_perusahaan)||{}).kode_grup_bisnis;return (refFind('/group_bisnis',g)||{}).kode_unit_bisnis||''}
+ return k==='kode_lokasi_grup'?((refFind('/lokasi',loc)||{}).kode_lokasi_grup||''):k==='kode_lokasi_fisik'?(loc||''):(e[k]||'')};
 (function(){const c=CFG['/kriteria_gaji'];if(!c)return;
  const f=(c.F||[]).find(x=>x.k==='kriteria');if(f){f.type='text';f.req=true;f.l='Criteria'}
  if(!(c.F||[]).some(x=>x.k==='amounts'))c.F=c.F.concat(pform('Amount per criteria#amounts'));

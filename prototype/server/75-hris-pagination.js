@@ -5,7 +5,8 @@
  * record of the filter when it is clicked. Only a filter on a value inside the record (Type) still reads the whole
  * filtered list, because the content of a record is encrypted and the database cannot filter it.
  * Analysis: docs/ANALISA-PAGINATION.md */
-const XP2={},XPT={};
+const XP2={},XPT={},XPE={};
+/* the filter of a read that the server refused (e.g. too many rows per page): shown as an error, not read again until it changes */
 /* the status "Drafts" is not a status of the server: the drafts are read from drafts?route= (48-hris-paging.js) */
 const xpOn=r=>!!(SRV.types[r]&&SRV.ready&&S.auth)&&(()=>{const P=pst(r);return !P.typ&&P.det==null&&!P.mass&&(P.ttab||'Todo')!=='Draft'})();
 const xpEnd=p=>{const [y,m]=p.split('-').map(Number);return p+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')};
@@ -22,10 +23,10 @@ async function xpFetch(r){const P=pst(r),key=xpKey2(r),ps=pgSize(r);let pg=P.pg|
  const last=Math.max(1,Math.ceil((+d.total||0)/ps));if(pg>last){P.pg=pg=last;d=await sapi('GET',xpPath(r,xpQuery(r)+'&counts=1&page='+pg+'&limit='+ps))}
  DB[r]=(d.rows||[]).map(x=>xpRow(r,x));srvKeep(r);XP2[r]={key:xpKey2(r),total:+d.total||0,counts:d.counts||{}};XPKEY[r]=xPKey(r);if(r===SKR||r===NEW)XSAL.d={};return key}
 const _srvLoad75=srvLoad;srvLoad=async function(route){if(!xpOn(route))return _srvLoad75.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
- return SRV.wait[route]=(async()=>{try{await xpFetch(route);delete SRV.err[route]}catch(e){SRV.err[route]=e.message}
+ return SRV.wait[route]=(async()=>{try{await xpFetch(route);delete SRV.err[route];delete XPE[route]}catch(e){SRV.err[route]=e.message;XPE[route]=xpKey2(route)}
   finally{SRV.loaded[route]=1;SRV.lastLoad[route]=Date.now();delete SRV.wait[route]}})()};
 /* the filter changed: read the page again (typing in the search waits a moment), the old rows stay until then */
-function xpNeed(r){if(!xpOn(r)||!SRV.loaded[r]||SRV.wait[r])return;const x=XP2[r];if(x&&x.key===xpKey2(r))return;
+function xpNeed(r){if(!xpOn(r)||!SRV.loaded[r]||SRV.wait[r])return;const x=XP2[r];if(x&&x.key===xpKey2(r))return;if(XPE[r]===xpKey2(r))return;
  clearTimeout(XPT[r]);XPT[r]=setTimeout(()=>{if(S.v!==r)return;srvLoad(r).then(()=>{if(S.v===r)render()})},x?250:0)}
 const _page75=page;page=function(){const r=S.v;
  /* the list was read whole before (Type filter, or before this file): read it as a page first */
@@ -41,13 +42,13 @@ const _page75=page;page=function(){const r=S.v;
 const _trxRows75=trxRows;trxRows=function(route){if(!xpOn(route))return _trxRows75.apply(this,arguments);const P=pst(route),q=P.q,per=P.per;P.q='';P.per='';
  try{return _trxRows75.apply(this,arguments)}finally{P.q=q;P.per=per}};
 /* the list shows the page of the server, with the pager of the server's total */
-function xpPager(r){const P=pst(r),x=XP2[r]||{total:0},tot=x.total,pz=pgSize(r),pages=Math.max(1,Math.ceil(tot/pz)),cur=Math.min(P.pg||1,pages),s0=(cur-1)*pz,busy=!!SRV.wait[r]||x.key!==xpKey2(r);
+function xpPager(r){const P=pst(r),x=XP2[r]||{total:0},tot=x.total,pz=pgSize(r),pages=Math.max(1,Math.ceil(tot/pz)),cur=Math.min(P.pg||1,pages),s0=(cur-1)*pz,er=!SRV.wait[r]&&XPE[r]===xpKey2(r)?SRV.err[r]:'',busy=!er&&(!!SRV.wait[r]||x.key!==xpKey2(r));
  let b='<button data-act="trxpg" data-r="'+esc(r)+'" data-id="'+(cur-1)+'" aria-label="Previous page"'+(cur<=1?' disabled':'')+'>‹</button>';
  for(let i=1;i<=pages;i++){if(pages>7&&i>1&&i<pages&&Math.abs(i-cur)>1){if(i===2||i===pages-1)b+='<span style="padding:0 4px">…</span>';continue}
   b+='<button class="'+(i===cur?'on':'')+'" data-act="trxpg" data-r="'+esc(r)+'" data-id="'+i+'"'+(i===cur?' aria-current="page"':'')+'>'+i+'</button>'}
  b+='<button data-act="trxpg" data-r="'+esc(r)+'" data-id="'+(cur+1)+'" aria-label="Next page"'+(cur>=pages?' disabled':'')+'>›</button>';
  return '<div class="pg"><span class="mut small row" style="gap:14px">'+pgSel(r)+'<span>'+(tot?'Showing '+(s0+1).toLocaleString('id-ID')+'–'+Math.min(s0+pz,tot).toLocaleString('id-ID')+' of '+tot.toLocaleString('id-ID'):'0 data')+'</span>'+
-  (busy?'<span role="status" class="chip">Loading…</span>':'')+'</span><div class="pb">'+b+'</div></div>'}
+  (busy?'<span role="status" class="chip">Loading…</span>':'')+(er?'<span class="chip" role="alert">'+esc(er)+'</span>':'')+'</span><div class="pb">'+b+'</div></div>'}
 const _vtrx75=V.trx;V.trx=route=>{if(!xpOn(route)||!XP2[route])return _vtrx75(route);const P=pst(route),real=P.pg||1;P.pg=1;let h;try{h=_vtrx75(route)}finally{P.pg=real}
  if(typeof h!=='string'||h.indexOf('<tbody>')<0)return h;const i=h.lastIndexOf('<div class="pg">');
  if(i>=0){const e=h.indexOf('</div></div>',h.indexOf('<div class="pb">',i));if(e>0)return h.slice(0,i)+xpPager(route)+h.slice(e+12)}
@@ -75,23 +76,23 @@ async function xeFetch(){const P=pst(SRVPDC),key=xeKey(),ps=pgSize(SRVPDC);let p
  try{let d=await sapi('GET','employees?page='+pg+'&limit='+ps+xeQuery());const last=Math.max(1,Math.ceil((+d.total||0)/ps));
   if(pg>last){P.pg=pg=last;d=await sapi('GET','employees?page='+pg+'&limit='+ps+xeQuery())}
   XE.rows=(d.rows||[]).map(x=>{const e=srvEmp(x),N=d.names||{};['perusahaan:company_code:nama_perusahaan','department:department_code:department','posisi:job_title_code:posisi','lokasi:physical_location_code:lokasi_fisik','tipe_karyawan:employee_type_code:tipe_karyawan']
-   .forEach(t=>{const [c,f,k]=t.split(':');if(!e[k])e[k]=((N['/'+c]||{})[x[f]])||''});return e});XE.total=+d.total||0;XE.key=xeKey();delete XE.err}
- catch(e){XE.err=e.message}finally{XE.busy=null}}
+   .forEach(t=>{const [c,f,k]=t.split(':');if(!e[k])e[k]=((N['/'+c]||{})[x[f]])||''});return e});XE.total=+d.total||0;XE.key=xeKey();delete XE.err;delete XE.ekey}
+ catch(e){XE.err=e.message;XE.ekey=key}finally{XE.busy=null}}
 let XET=0;
 const _vpdc75=V.pdc;V.pdc=route=>{if(!xeOn()||route!==SRVPDC)return _vpdc75(route);
- if(XE.key!==xeKey()&&!XE.busy){clearTimeout(XET);XET=setTimeout(()=>{if(xeOn())xeFetch().then(()=>{if(xeOn())render()})},XE.rows?150:0)}
+ if(XE.key!==xeKey()&&!XE.busy&&XE.ekey!==xeKey()){clearTimeout(XET);XET=setTimeout(()=>{if(xeOn())xeFetch().then(()=>{if(xeOn())render()})},XE.rows?150:0)}
  /* before the first page arrives the list of the start is shown */
  if(!XE.rows)return _vpdc75(route);
  const P=pst(SRVPDC),real=P.pg||1,keep=pdcList20;P.pg=1;pdcList20=()=>XE.rows.slice();let h;try{h=_vpdc75(route)}finally{pdcList20=keep;P.pg=real}
  if(typeof h!=='string')return h;const tot=XE.total||0;
  h=h.replace(/(<b style="color:var\(--ink\)">)\d+(<\/b> employee)s?/,(m,a,b)=>a+tot.toLocaleString('id-ID')+b+(tot===1?'':'s'));
- const pz=pgSize(route),pages=Math.max(1,Math.ceil(tot/pz)),cur=Math.min(real,pages),s0=(cur-1)*pz,busy=!!XE.busy||XE.key!==xeKey();
+ const pz=pgSize(route),pages=Math.max(1,Math.ceil(tot/pz)),cur=Math.min(real,pages),s0=(cur-1)*pz,busy=!!XE.busy||(XE.key!==xeKey()&&XE.ekey!==xeKey());
  let b='<button data-act="pg" data-r="'+esc(route)+'" data-id="'+(cur-1)+'" aria-label="Previous page"'+(cur<=1?' disabled':'')+'>‹</button>';
  for(let i=1;i<=pages;i++){if(pages>7&&i>1&&i<pages&&Math.abs(i-cur)>1){if(i===2||i===pages-1)b+='<span style="padding:0 4px">…</span>';continue}
   b+='<button class="'+(i===cur?'on':'')+'" data-act="pg" data-r="'+esc(route)+'" data-id="'+i+'"'+(i===cur?' aria-current="page"':'')+'>'+i+'</button>'}
  b+='<button data-act="pg" data-r="'+esc(route)+'" data-id="'+(cur+1)+'" aria-label="Next page"'+(cur>=pages?' disabled':'')+'>›</button>';
  const pgH='<div class="pg"><span class="row" style="gap:14px">'+pgSel(route)+'<span>'+(tot?'Showing '+(s0+1).toLocaleString('id-ID')+'–'+Math.min(s0+pz,tot).toLocaleString('id-ID')+' of '+tot.toLocaleString('id-ID'):'0 data')+'</span>'+
-  (busy?'<span role="status" class="chip">Loading…</span>':'')+(XE.err?'<span class="chip" role="alert">'+esc(XE.err)+'</span>':'')+'</span><div class="pb">'+b+'</div></div>';
+  (busy?'<span role="status" class="chip">Loading…</span>':'')+(XE.err&&XE.ekey===xeKey()?'<span class="chip" role="alert">'+esc(XE.err)+'</span>':'')+'</span><div class="pb">'+b+'</div></div>';
  const i=h.lastIndexOf('<div class="pg">');if(i<0)return h;const e=h.indexOf('</div></div>',h.indexOf('<div class="pb">',i));return e<0?h:h.slice(0,i)+pgH+h.slice(e+12)};
 
 /* ===== Sorting a page: the sort of the column headers goes to the server =====
@@ -120,8 +121,8 @@ function xmQuery(r){const c=CFG[r],P=pst(r),q=(P.q||'').trim(),st=c.st?P.f.__st|
 const xmKey=r=>{const P=pst(r);return [xmQuery(r),P.pg||1,pgSize(r)].join('#')};
 async function xmFetch(r){const P=pst(r),ps=pgSize(r);let pg=P.pg||1;const path=p=>'masters?collection='+encodeURIComponent(r)+'&page='+p+'&limit='+ps+xmQuery(r);XM[r]=XM[r]||{};XM[r].busy=1;
  try{let d=await sapi('GET',path(pg));const last=Math.max(1,Math.ceil((+d.total||0)/ps));if(pg>last){P.pg=pg=last;d=await sapi('GET',path(pg))}
-  XM[r].rows=(d.rows||[]).map((x,i)=>srvNames(r,srvMaster(r,x,i)));XM[r].total=+d.total||0;XM[r].key=xmKey(r);delete XM[r].err}
- catch(e){XM[r].err=e.message}finally{XM[r].busy=0}}
+  XM[r].rows=(d.rows||[]).map((x,i)=>srvNames(r,srvMaster(r,x,i)));XM[r].total=+d.total||0;XM[r].key=xmKey(r);delete XM[r].err;delete XM[r].ekey}
+ catch(e){XM[r].err=e.message;XM[r].ekey=xmKey(r)}finally{XM[r].busy=0}}
 /* after a change the master is read again: the page too */
 const _srvLoad75m=srvLoad;srvLoad=async function(route){const out=await _srvLoad75m.apply(this,arguments);if(XM[route])XM[route].key='';return out};
 const _rowsOf75=rowsOf;rowsOf=function(route){if(xmOn(route)&&XM[route]&&XM[route].rows){const c=CFG[route],P=pst(route),keep=DB[dsOf(route)],q=P.q,st=P.f.__st;
@@ -129,14 +130,14 @@ const _rowsOf75=rowsOf;rowsOf=function(route){if(xmOn(route)&&XM[route]&&XM[rout
   DB[dsOf(route)]=XM[route].rows;P.q='';P.f.__st='';try{return _rowsOf75.apply(this,arguments)}finally{DB[dsOf(route)]=keep;P.q=q;P.f.__st=st}}
  return _rowsOf75.apply(this,arguments)};
 const _pager75=pager;pager=function(route,total){if(!(xmOn(route)&&XM[route]&&XM[route].rows))return _pager75.apply(this,arguments);
- const x=XM[route],P=pst(route),n=pgSize(route),tot=x.total,pages=Math.max(1,Math.ceil(tot/n)),cur=Math.min(P.pg||1,pages),busy=!!x.busy||x.key!==xmKey(route);
+ const x=XM[route],P=pst(route),n=pgSize(route),tot=x.total,pages=Math.max(1,Math.ceil(tot/n)),cur=Math.min(P.pg||1,pages),busy=!!x.busy||(x.key!==xmKey(route)&&x.ekey!==xmKey(route));
  let b='<button data-act="pg" data-r="'+route+'" data-id="'+(cur-1)+'" aria-label="Previous page"'+(cur<=1?' disabled':'')+'>‹</button>';
  for(let i=1;i<=pages;i++){if(pages>7&&i>1&&i<pages&&Math.abs(i-cur)>1){if(i===2||i===pages-1)b+='<span style="padding:0 4px">…</span>';continue}
   b+='<button class="'+(i===cur?'on':'')+'" data-act="pg" data-r="'+route+'" data-id="'+i+'"'+(i===cur?' aria-current="page"':'')+'>'+i+'</button>'}
  b+='<button data-act="pg" data-r="'+route+'" data-id="'+(cur+1)+'" aria-label="Next page"'+(cur>=pages?' disabled':'')+'>›</button>';
  return {s:0,n,html:'<div class="pg"><span class="row" style="gap:14px">'+pgSel(route)+'<span>Page '+cur+' of '+pages+' · '+tot.toLocaleString('id-ID')+' data</span>'+
-  (busy?'<span role="status" class="chip">Loading…</span>':'')+(x.err?'<span class="chip" role="alert">'+esc(x.err)+'</span>':'')+'</span><div class="pb">'+b+'</div></div>'}};
-const _vList75=vList;vList=function(route){if(xmOn(route)){const x=XM[route];if(!x||(x.key!==xmKey(route)&&!x.busy)){clearTimeout(XMT[route]);
+  (busy?'<span role="status" class="chip">Loading…</span>':'')+(x.err&&x.ekey===xmKey(route)?'<span class="chip" role="alert">'+esc(x.err)+'</span>':'')+'</span><div class="pb">'+b+'</div></div>'}};
+const _vList75=vList;vList=function(route){if(xmOn(route)){const x=XM[route];if(!x||(x.key!==xmKey(route)&&!x.busy&&x.ekey!==xmKey(route))){clearTimeout(XMT[route]);
   XMT[route]=setTimeout(()=>{if(xmOn(route))xmFetch(route).then(()=>{if(S.v===route)render()})},x&&x.rows?200:0)}}
  return _vList75.apply(this,arguments)};
 

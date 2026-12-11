@@ -130,7 +130,7 @@ const neStepOf=(()=>{let m=null;return ()=>{if(m)return m;m={};let s=0,started=f
 const neSteps=()=>Object.values(NE.sec);
 function neWizOn(){const D=S.drawer;return D&&D.r==='/new_employee'&&!(D.id&&rowOf(D.r,D.id)&&rowOf(D.r,D.id).status&&rowOf(D.r,D.id).status!=='Open'&&rowOf(D.r,D.id).status!=='Draft')}
 const _drawer23=drawerHtml;drawerHtml=function(){let h=_drawer23();if(!neWizOn()||!h.includes('id="frm"'))return h;const D=S.drawer,N=neSteps().length;D.step=Math.max(0,Math.min(N-1,D.step||0));D.done=D.done||[];
- const E=D.err||{},errStep={};Object.keys(E).forEach(k=>{if(neStepOf()[k]!=null)errStep[neStepOf()[k]]=1});
+ const E=D.err||{},errStep={};Object.keys(E).forEach(k=>{const b=k.split('.')[0];if(neStepOf()[b]!=null)errStep[neStepOf()[b]]=1});
  if(Object.keys(E).length&&!errStep[D.step]){const f=Object.keys(errStep).map(Number).sort((a,b)=>a-b)[0];if(f!=null)D.step=f}
  const st=neSteps().map((t,j)=>{const cls=j===D.step?' on':errStep[j]?' bad':D.done[j]?' ok':'';const can=j<=D.step||D.done[j]||D.done[j-1];return '<button type="button" class="nws'+cls+'" data-nestep="'+j+'"'+(can?'':' disabled')+' aria-current="'+(j===D.step?'step':'false')+'"><span class="nwn">'+(D.done[j]&&j!==D.step&&!errStep[j]?'✓':errStep[j]?'!':j+1)+'</span><span>'+esc(t.replace(/^\d+\s*·\s*/,''))+'</span></button>'}).join('');
  h=h.replace(/<nav class="nenav"[\s\S]*?<\/nav>/,'<nav class="nenav nwz" aria-label="Form steps">'+st+'</nav>');
@@ -140,7 +140,7 @@ const _drawer23=drawerHtml;drawerHtml=function(){let h=_drawer23();if(!neWizOn()
  return h};
 const _render23n=render;render=function(){_render23n();if(!neWizOn())return;const fm=document.getElementById('frm');if(!fm||!fm.children)return;const D=S.drawer;let s=-1;
  [...fm.children].forEach(ch=>{if(ch.classList&&ch.classList.contains('fsec'))s++;const step=Math.max(0,s);if(ch.tagName==='BUTTON')return;ch.style.display=step===D.step?'':'none'})};
-function neStepErrors(){const v=readForm(),D=S.drawer,E=validate('/new_employee',v,D.id),out={};Object.keys(E).forEach(k=>{if(neStepOf()[k]===D.step)out[k]=E[k]});return {v,out}}
+function neStepErrors(){const v=readForm(),D=S.drawer,E=validate('/new_employee',v,D.id),out={};Object.keys(E).forEach(k=>{if(neStepOf()[k.split('.')[0]]===D.step)out[k]=E[k]});return {v,out}}
 ACT.nenext=()=>{const D=S.drawer,{v,out}=neStepErrors();D.vals=Object.assign({},D.vals||{},v);if(Object.keys(out).length){D.err=out;D.done[D.step]=false;render();toast('Complete this page first ('+Object.keys(out).length+' item'+(Object.keys(out).length>1?'s':'')+').');return}
  D.err=null;D.done[D.step]=true;D.step++;S._fresh=true;render();const b=document.querySelector('.drw .db');if(b)b.scrollTop=0};
 ACT.neback=()=>{const D=S.drawer;D.vals=Object.assign({},D.vals||{},readForm());D.err=null;D.step=Math.max(0,(D.step||0)-1);render();const b=document.querySelector('.drw .db');if(b)b.scrollTop=0};

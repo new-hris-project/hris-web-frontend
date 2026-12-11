@@ -81,7 +81,7 @@ var RB={};
  document.addEventListener('dragend',()=>{rbDragged=''});
 
  /* ---------- templates ---------- */
- const TKEY={pay:'rptPay',med:'rptMed',rec:'rptRec'};
+ const TKEY={pay:'rptPay',med:'rptMed',rec:'rptRec',pph:'rptPph'};
  async function tplLoad(g){const S=st(g),k=TKEY[g];try{const d=await sapi('GET','settings/values?keys='+k);S.tpl=(d[k]&&d[k].value)||[];S.tplv=(d[k]&&d[k].version)||0;S.tplErr=''}
   catch(e){S.tpl=[];S.tplErr='Report templates are saved on the server after its next update ('+(e.message||'not available')+').'}if(S.view!==undefined)render()}
  async function tplPut(g,list,msg){const S=st(g),k=TKEY[g];try{const d=await sapi('PUT','settings/values/'+k,{version:S.tplv,value:list});S.tpl=d.value||list;S.tplv=d.version;toast(msg)}
@@ -191,7 +191,7 @@ function salCur(nik,per,code,paid,calc){const d=salDay(per);let s=null;
  RB.add({id:'pay',g:'pay',fixed:1,cur:1,label:'Wage & Non-Wage (Upah & Non Upah)',ptype:'list',items:1,emp:1,igo:IGO,defOut:['co'],defMeas:['thp'],
   periods:()=>postedRuns().map(r=>r.period).sort(),dims:()=>PDIMS,
   meas:[['thp','THP'],['ti','Total Income THP'],['td','Total Deduction'],['tn','Income NonTHP'],['gross','Total Income'],['thpUpah','THP Upah'],['thpNon','THP Non Upah'],['thpIk','THP IK']],
-  facts:S=>{const out=[];postedRuns().forEach(run=>{if(S.from&&run.period<S.from||S.to&&run.period>S.to)return;run.rows.forEach(x=>{if(x.is_posted!=='Yes')return;const l=payLines(x),e=empAny(x.nik);
+  facts:S=>{const out=[];postedRuns().forEach(run=>{if(S.from&&run.period<S.from||S.to&&run.period>S.to)return;run.rows.forEach(x=>{if(x.is_posted!=='Yes')return;const l=payLines(x),e=payEmp(x);
    out.push({per:run.period,emp:x.nik,d:{co:x.nama_perusahaan||e.nama_perusahaan||x.kode_perusahaan,ploc:x.nama_lokasi_payroll||e.lokasi_payroll,wloc:x.nama_lokasi_fisik||e.lokasi_fisik,org:x.nama_department||e.department,jl:x.tingkat_jabatan||e.tingkat_jabatan,pos:x.nama_posisi||e.posisi,et:x.tipe_karyawan||e.tipe_karyawan,emp:x.nik+' - '+x.nama,ptkp:l.ptkp,join:x.tanggal_bergabung?dfmt(x.tanggal_bergabung):'',resign:x.tanggal_resign?dfmt(x.tanggal_resign):''},
     m:{thp:l.thp,ti:l.ti,td:l.td,tn:l.tn,gross:l.ti+l.tn,thpUpah:l.thpUpah,thpNon:l.thpNon,thpIk:l.thpIk},
     it:l.inc.map(z=>({g:IGO[0],c:z.code+' - '+z.nama,a:z.amt,u:S.cur==='1'&&!['I56','I59'].includes(z.code)?salCur(x.nik,run.period,z.code,z.amt,x.calc):undefined})).concat(l.ded.map(z=>({g:IGO[1],c:z.code+' - '+z.nama,a:z.amt})),l.non.map(z=>({g:IGO[2],c:z.code+' - '+z.nama,a:z.amt})))})})});return out}});

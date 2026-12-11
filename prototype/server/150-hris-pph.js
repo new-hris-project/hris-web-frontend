@@ -1,0 +1,208 @@
+/* ===== PPh 21 (UAT 11-12-2026) =====
+   PPh21 Final: search, a month, the KPP and the bruto of each result, and the terminations that the payroll already made final.
+   Display PPh-21 Monthly / Annual: the tax of the payroll by the PPh items, a click opens the detail of one employee per month
+   (horizontal or vertical, Save to Excel). PPh Template · PPh Items: the template as PPh items with Netto and Gross Up.
+   KPP Master › Member List per company. PPh Income Master under its own name. Last SPT: a processed month is refused.
+   PPh-21 Analysis: the report builder of PPh 21. The server gives the numbers (pph/detail, pph/items, pph/info, pph/template). */
+{
+ const PPI=[['01','Gaji / Pensiun atau THT/JHT'],['02','Tunjangan PPh'],['03','Tunjangan Lainnya, Uang Lembur dan sebagainya'],['04','Honorarium dan Imbalan Lain Sejenisnya'],['05','Premi Asuransi yang Dibayar Pemberi Kerja'],['06','Penerimaan dalam Bentuk Natura dan Kenikmatan Lainnya'],['07','Tantiem, Bonus, Gratifikasi, Jasa Produksi dan THR']];
+ const n=v=>+v||0,lastDay=p=>{const [y,m]=String(p).split('-').map(Number);return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)};
+ const sinp=(act,r,v,ph_)=>'<div class="sin">'+ic('srch',16)+'<input data-chg="'+act+'" data-r="'+r+'" placeholder="'+esc(ph_||'NIK or name')+'" value="'+esc(v||'')+'"></div>';
+ const has=(q,...v)=>!q||v.join(' ').toLowerCase().includes(q);
+ const methodOf=m=>[m.method,m.final?'Final ('+(m.final.reason||'')+')':'',m.dt?'Borne by company':''].filter(Boolean).join(' · ');
+
+ /* ---------- PPh21 Final ---------- */
+ const FIN_HID=/^Already calculated as final|is not generated yet/;
+ SRVX[XFIN]=r=>{const P=xp(r),sub='Final PPh 21 of employees whose termination was posted after the payroll of that month. Payroll, payments and THR do not change.';
+  if(!xLoad(r,async p=>{p.cases=await sapi('GET','payroll/final/cases');p.done=await sapi('GET','payroll/final');
+   const nos=[...new Set(p.cases.map(c=>c.employee_no).concat(p.done.map(x=>x.employee_no)))];p.info=nos.length?await sapi('POST','pph/info',{employees:nos,date:TODAY}):{}}))return xWait(r,'PPh21 Final',sub);
+  const q=(P.q||'').toLowerCase(),per=P.fper||'',inf=no=>(P.info||{})[no]||{},kpp=no=>{const i=inf(no);return i.kpp?i.kpp+(i.kpp_name?' · '+i.kpp_name:''):''};
+  const pick=c=>has(q,c.employee_no,c.full_name)&&(!per||c.period===per);
+  const C=P.cases.filter(pick),ok=C.filter(c=>!c.why),bad=C.filter(c=>c.why&&!FIN_HID.test(c.why)),fin=C.filter(c=>c.why&&FIN_HID.test(c.why)),done=P.done.filter(pick),tab=P.ft||'ok';
+  const months=[...new Set(P.cases.map(c=>c.period).concat(P.done.map(x=>x.period)))].filter(Boolean).sort().reverse();
+  const head='<div class="card tbar" style="margin-bottom:12px">'+sinp('xfq',r,P.q)+'<label class="row small" style="gap:6px">Period<select data-chg="xfper" data-r="'+r+'"><option value="">All months</option>'+months.map(m=>'<option value="'+m+'"'+(m===per?' selected':'')+'>'+esc(pfmt(m))+'</option>').join('')+'</select></label>'+
+   '<span class="mut small">Process works on the employees shown.</span>'+(tab==='res'?B('Download Excel','xfxl',{sm:1,i:'download'}):'')+'</div>';
+  const tabs='<div class="row" style="gap:6px;margin-bottom:14px">'+[['ok','Processable ('+ok.length+')'],['bad','Un-Processable ('+bad.length+')'],['fin','Final in Payroll ('+fin.length+')'],['res','Process Result ('+done.length+')']].map(x=>B(x[1],'xftab',{sm:1,p:tab===x[0],id:x[0]})).join('')+B('Reload','xfrel',{sm:1,i:'refresh'})+'</div>';
+  let h='';
+  if(tab==='ok'){const all=ok.length&&ok.every(c=>P.sel.has(c.id));
+   h='<section class="card" style="overflow:hidden"><div class="tbar"><b>Processable employees</b>'+B('Process selected','xfin',{sm:1,p:1,dis:!P.sel.size||!xBtn(r,'Post')})+B('Process all shown','xfall',{sm:1,dis:!ok.length||!xBtn(r,'Post')})+'</div>'+
+    xTable([['<input type="checkbox" data-chg="xfsall" aria-label="Select all"'+(all?' checked':'')+'>'],['Employee ID'],['Name'],['Join date'],['Termination date'],['Last salary month'],['KPP'],['PTKP']],ok.map(c=>'<tr><td><input type="checkbox" data-chg="xpsel" data-r="'+r+'" data-id="'+c.id+'" aria-label="Select '+esc(c.full_name)+'"'+(P.sel.has(c.id)?' checked':'')+'></td><td class="mut">'+esc(c.employee_no)+'</td><td>'+esc(c.full_name)+'</td><td>'+esc(dfmt(c.join_date||''))+'</td><td>'+esc(dfmt(c.resign_date))+'</td><td>'+esc(pfmt(c.period))+'</td><td>'+esc(kpp(c.employee_no))+'</td><td>'+esc(inf(c.employee_no).ptkp||'')+'</td></tr>'),'Nobody needs a PPh21 Final for this choice.')+'</section>'}
+  else if(tab==='bad'||tab==='fin')h='<section class="card" style="overflow:hidden"><div class="tbar"><b>'+(tab==='bad'?'Un-Processable employees':'Final in the payroll')+'</b><span class="mut small">'+(tab==='bad'?'Fix the reason first, then press Reload.':'Nothing to do here: the Monthly Salary calculated (or will calculate) their final PPh 21, because the termination was posted before the salary of that month was posted.')+'</span></div>'+
+   xTable([['Employee ID'],['Name'],['Termination date'],['Month'],['KPP'],['Reason']],(tab==='bad'?bad:fin).map(c=>'<tr><td class="mut">'+esc(c.employee_no)+'</td><td>'+esc(c.full_name)+'</td><td>'+esc(dfmt(c.resign_date))+'</td><td>'+esc(pfmt(c.period))+'</td><td>'+esc(kpp(c.employee_no))+'</td><td class="small">'+esc(c.why)+'</td></tr>'),'None.')+'</section>';
+  else{const R=done;h='<section class="card" style="overflow:hidden"><div class="tbar"><b>Process Result</b><span class="mut small">Cancel undoes one result; the employee can be processed again.</span></div>'+
+   '<div class="tw"><table><thead><tr><th rowspan="2">Employee ID</th><th rowspan="2">Name</th><th rowspan="2">Month</th><th rowspan="2">PPh start</th><th rowspan="2">PPh end</th><th rowspan="2">KPP code</th><th rowspan="2">KPP name</th><th rowspan="2">Company NPWP</th><th rowspan="2">NPWP</th><th rowspan="2">PTKP</th><th rowspan="2">Method</th><th colspan="3" style="text-align:center">Before</th><th colspan="3" style="text-align:center">After (final)</th><th colspan="3" style="text-align:center">Difference</th><th rowspan="2">Note</th><th rowspan="2"></th></tr><tr>'+
+   ['Bruto','PPh 21','Tunjangan PPh','Bruto','PPh 21','Tunjangan PPh','Bruto','PPh 21','Tunjangan PPh'].map(x=>'<th class="r">'+x+'</th>').join('')+'</tr></thead><tbody>'+
+   (R.map(x=>{const i=inf(x.employee_no),b=x.before||{},a=x.after||{},y=String(x.period).slice(0,4);
+    return '<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(pfmt(x.period))+'</td><td class="nowrap">'+esc(x.m1?dfmt(y+'-'+String(x.m1).padStart(2,'0')+'-01'):'')+'</td><td class="nowrap">'+esc(x.resign?dfmt(x.resign):'')+'</td><td>'+esc(i.kpp||'')+'</td><td>'+esc(i.kpp_name||'')+'</td><td class="nowrap">'+esc(i.company_npwp||'')+'</td><td class="nowrap">'+esc(i.npwp||'')+'</td><td>'+esc(x.ptkp||i.ptkp||'')+'</td><td>'+esc((x.method||'')+(x.reason?' · '+x.reason:''))+'</td>'+
+     [b.bruto,b.pph,b.tunj,a.bruto,a.pph,a.tunj,n(a.bruto)-n(b.bruto),n(a.pph)-n(b.pph),n(a.tunj)-n(b.tunj)].map(v=>'<td class="r">'+xAmt(v)+'</td>').join('')+
+     '<td class="small">'+esc([x.outdated?'The paid data changed: cancel and process again':'',x.gap?'Check income before '+x.gap:''].filter(Boolean).join('. '))+'</td><td>'+B('Cancel','xfinx',{sm:1,id:x.id+'|'+x.version,dis:!xBtn(r,'Unpost')})+'</td></tr>'}).join('')||'<tr><td colspan="22" class="empty">No result yet.</td></tr>')+'</tbody></table></div></section>'}
+  const hid=P.cases.length-P.cases.filter(c=>!c.why||!FIN_HID.test(c.why)).length;
+  return ph('PPh21 Final',sub)+head+tabs+(hid&&tab!=='fin'?'<p class="mut small" style="margin:0 0 12px">'+hid+' termination(s) are already final in the payroll: see the tab Final in Payroll.</p>':'')+h};
+ CHG.xfq=el=>{const P=xp(XFIN);P.q=el.value;P.sel=new Set();render()};
+ CHG.xfper=el=>{const P=xp(XFIN);P.fper=el.value;P.sel=new Set();render()};
+ /* process all: only the employees shown (search and period) */
+ ACT.xfall=()=>{const P=xp(XFIN),q=(P.q||'').toLowerCase();P.sel=new Set((P.cases||[]).filter(c=>!c.why&&has(q,c.employee_no,c.full_name)&&(!P.fper||c.period===P.fper)).map(c=>c.id));ACT.xfin()};
+ CHG.xfsall=el=>{const P=xp(XFIN),q=(P.q||'').toLowerCase(),ok=(P.cases||[]).filter(c=>!c.why&&has(q,c.employee_no,c.full_name)&&(!P.fper||c.period===P.fper));P.sel=el.checked?new Set(ok.map(c=>c.id)):new Set();render()};
+ ACT.xfxl=()=>{const P=xp(XFIN),q=(P.q||'').toLowerCase(),inf=no=>(P.info||{})[no]||{};
+  offerCsv('PPh21 Final result',toCsv(['Employee ID','Name','Month','PPh start month','PPh end date','KPP code','KPP name','Company NPWP','NPWP','PTKP','Method','Reason','Bruto before','PPh 21 before','Tunjangan PPh before','Bruto after','PPh 21 after','Tunjangan PPh after','Bruto difference','PPh 21 difference','Tunjangan PPh difference'],
+   P.done.filter(x=>has(q,x.employee_no,x.full_name)&&(!P.fper||x.period===P.fper)).map(x=>{const i=inf(x.employee_no),b=x.before||{},a=x.after||{};return [x.employee_no,x.full_name,x.period,x.m1||'',x.resign||'',i.kpp||'',i.kpp_name||'',i.company_npwp||'',i.npwp||'',x.ptkp||'',x.method||'',x.reason||'',n(b.bruto),n(b.pph),n(b.tunj),n(a.bruto),n(a.pph),n(a.tunj),n(a.bruto)-n(b.bruto),n(a.pph)-n(b.pph),n(a.tunj)-n(b.tunj)]})))};
+
+ /* ---------- Display PPh-21 Monthly: the numbers of the PPh items (pph/items), one month ---------- */
+ const XPD='/pph_display_detail';
+ SRVX[XPM]=r=>{const P=xp(r);P.per=P.per||(SRV.lastPer||TODAY.slice(0,7));
+  if(!xLoad(r,async p=>{const runs=await sapi('GET','payroll/runs?type=Salary');p.run=runs.find(x=>x.period===p.per)||null;p.rows=(await sapi('GET','pph/items?from='+p.per+'&to='+p.per)).rows;
+   p.cand=p.run?await sapi('GET','payroll/candidates?period='+p.per):[]}))return xWait(r,'Display PPh-21 Monthly');
+  const tab=P.tab||'list',q=(P.q||'').toLowerCase(),rows=P.rows.filter(x=>has(q,x.no,x.name,x.kpp,x.kpp_name)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const head='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xpmper" data-r="'+r+'" value="'+esc(P.per)+'"></label>'+sinp('xpmq',r,P.q,'NIK, name or KPP')+'<span class="mut small">'+(P.run?'Payroll '+esc(P.run.code||'')+' · '+esc(P.run.status):'Payroll of this month is not generated yet')+(P.rows.some(x=>x.source==='Income Master')?' · '+P.rows.filter(x=>x.source==='Income Master').length+' from the PPh-21 Income Master':'')+'</span>'+B('Refresh','xpmrel',{sm:1,id:r})+B('Download Excel','xpmxl2',{sm:1,i:'download'})+'</div>';
+  const tabs='<div class="row" style="gap:6px;margin-bottom:12px">'+[['list','List ('+rows.length+')'],['sum','Summary'],['np','Not Process ('+(P.cand||[]).length+')']].map(x=>B(x[1],'xpmtab',{sm:1,p:tab===x[0],id:r+'|'+x[0]})).join('')+'</div>';
+  let h='';
+  if(tab==='list'){const pg=xpPage(r,rows,P),tot=k=>rows.reduce((a,x)=>a+n(x[k]),0);
+   h=xTable([['Employee ID'],['Name'],['Company'],['KPP'],['PTKP'],['TER'],['Gross (bruto)',1],['Rate',1],['PPh 21',1],['PPh 21 THR / Bonus',1],['Method'],['Status']],pg.show.map(x=>'<tr class="click" data-act="xpdopen" data-id="'+esc(x.no+'|'+x.p.slice(0,4))+'" style="cursor:pointer" title="Open the detail"><td class="mut">'+esc(x.no)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.company||'')+'</td><td>'+esc(x.kpp?x.kpp+(x.kpp_name?' · '+x.kpp_name:''):'')+'</td><td>'+esc(x.ptkp||'')+'</td><td>'+esc(x.cat||'')+'</td><td class="r">'+xAmt(x.bruto)+'</td><td class="r">'+esc(x.rate!=null&&x.status?fmtN(+x.rate)+'%':'')+'</td><td class="r">'+xAmt(x.pph)+'</td><td class="r">'+xAmt(x.pphIrr)+'</td><td>'+esc(methodOf(x))+'</td><td>'+esc(x.status||'THR only')+'</td></tr>')
+    .concat(rows.length?['<tr style="font-weight:700;background:#F8F9FC"><td colspan="6">Total</td><td class="r">'+xAmt(tot('bruto'))+'</td><td></td><td class="r">'+xAmt(tot('pph'))+'</td><td class="r">'+xAmt(tot('pphIrr'))+'</td><td colspan="2"></td></tr>']:[]),P.run?'No employee matches.':'Generate the Monthly Salary of this month first.')+pg.bar}
+  else if(tab==='sum'){const G={};P.rows.forEach(x=>{const k=(x.company||'-')+'\u0001'+(x.kpp||'-'),g=G[k]||(G[k]={c:x.company||'-',k:x.kpp?x.kpp+(x.kpp_name?' · '+x.kpp_name:''):'-',n:0,b:0,p:0,i:0});g.n++;g.b+=n(x.bruto);g.p+=n(x.pph);g.i+=n(x.pphIrr)});
+   h=xTable([['Company'],['KPP'],['Employees',1],['Gross (bruto)',1],['PPh 21',1],['PPh 21 THR / Bonus',1]],Object.keys(G).sort().map(k=>{const g=G[k];return '<tr><td>'+esc(g.c)+'</td><td>'+esc(g.k)+'</td><td class="r">'+g.n+'</td><td class="r">'+xAmt(g.b)+'</td><td class="r">'+xAmt(g.p)+'</td><td class="r">'+xAmt(g.i)+'</td></tr>'}),'No data.')}
+  else h=xTable([['Employee ID'],['Name'],['Company'],['Join Date'],['Termination Date']],(P.cand||[]).filter(x=>has(q,x.employee_no,x.full_name)).map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td><td>'+esc(dfmt(x.join_date||''))+'</td><td>'+esc(x.resign_date?dfmt(x.resign_date):'')+'</td></tr>'),P.run?'Every employee of this month is processed.':'Generate the Monthly Salary of this month first.');
+  return ph('Display PPh-21 Monthly','The PPh 21 of each employee as calculated in the Monthly Salary. Click an employee for the detail per PPh item.')+head+tabs+'<section class="card" style="overflow:hidden">'+h+'</section>'};
+ ACT.xpmrel=r=>{xp(r).st='';render()};
+ ACT.xpmxl2=()=>{const P=xp(XPM);offerCsv('Display PPh-21 Monthly '+P.per,toCsv(['Employee ID','Name','Company','KPP code','KPP name','NPWP','PTKP','TER','Gross (bruto)','Rate','PPh 21','PPh 21 THR / Bonus','Method','Status'].concat(PPI.map(x=>x[0]+' '+x[1]),['10 Iuran Pensiun']),
+  (P.rows||[]).map(x=>[x.no,x.name,x.company||'',x.kpp||'',x.kpp_name||'',x.npwp||'',x.ptkp||'',x.cat||'',n(x.bruto),n(x.rate),n(x.pph),n(x.pphIrr),methodOf(x),x.status||''].concat(PPI.map(i=>n(x.it[i[0]])),[n(x.it['10'])]))))};
+
+ /* ---------- Display PPh-21 Annual: a click opens the detail ---------- */
+ const _xpa=SRVX[XPA];SRVX[XPA]=r=>_xpa(r).replace(/<tr><td class="mut">([^<]+)<\/td>/g,(m,no)=>'<tr class="click" data-act="xpdopen" data-id="'+no+'|'+esc(xp(r).y||TODAY.slice(0,4))+'" style="cursor:pointer" title="Open the detail"><td class="mut">'+no+'</td>');
+
+ /* ---------- Display PPh-21 Detail: one employee, the months of a year by the PPh items (as Display PPh Detail of the old HRIS) ---------- */
+ L(XPD,{t:'xpd',ti:'Display PPh-21 Detail',c:'',f:''});LIVE.add(XPD);navAdd30('tax-a',N('Display PPh-21 Detail',XPD));
+ ACT.xpdopen=id=>{const [no,y]=String(id).split('|'),P=xp(XPD);P.no=no;P.y=y||TODAY.slice(0,4);P.st='';go(XPD)};
+ const ROWS=[['','Months worked',m=>m.k,'c'],['','Source',m=>m.source||'Payroll','t'],['','PENGHASILAN BRUTO',null,'h']].concat(PPI.slice(0,6).map(([k,l])=>[k,l,m=>m.it[k]]),[
+  ['','Total Regular Item 01-06',m=>m.reg,'b'],['','Difference to the bruto of the payroll',m=>n(m.diff)?m.diff:'','d'],['07',PPI[6][1],m=>m.it['07']],['08','Jumlah Penghasilan Bruto (1 s.d. 7)',m=>m.total,'b'],['10','Iuran Pensiun / JHT / JP (employee)',m=>m.it['10']],
+  ['','PENGURANGAN (final month)',null,'h'],['09','Biaya Jabatan',m=>m.final?m.final.bj:''],['10','Iuran Pensiun',m=>m.final?m.final.iur:''],['11','Jumlah Pengurangan (9 + 10)',m=>m.final?n(m.final.bj)+n(m.final.iur):'','b'],
+  ['','PENGHITUNGAN PPh PASAL 21 (final month)',null,'h'],['12','Penghasilan Netto (8 - 11)',m=>m.final?m.final.neto:''],['13','Penghasilan Netto Masa Sebelumnya',m=>m.final?m.final.prevNeto:''],['14','Penghasilan Netto untuk PPh 21',m=>m.final?m.final.netoTax:''],
+  ['15','Penghasilan Tidak Kena Pajak (PTKP)',m=>m.final?m.final.pt:''],['16','Penghasilan Kena Pajak',m=>m.final?m.final.pkp:''],['17','PPh 21 atas Penghasilan Kena Pajak',m=>m.final?m.final.tax:''],['18','PPh 21 Dipotong Masa Sebelumnya',m=>m.final?m.final.prevTax:''],
+  ['','PPh 21 TER paid Jan to the month before',m=>m.final?m.final.terPaid:''],['19','PPh 21 Terutang (this month)',m=>m.pph,'b'],['','PPh 21 Cumulative',m=>m.cum,'b'],
+  ['','TER & PAYROLL',null,'h'],['','PTKP',m=>m.ptkp,'t'],['','TER Category',m=>m.cat?'TER '+m.cat:'','t'],['','TER Rate',m=>m.status&&!m.final?fmtN(+m.rate)+'%':'','t'],['','PPh 21 TER of the month',m=>m.final?m.terMonthly:m.pph],
+  ['','Tunjangan PPh (payroll)',m=>m.it['02']],['','PPh 21 Bonus & THR (THR / Bonus run)',m=>m.pphIrr],['','KPP',m=>m.kpp,'t'],['','Method',m=>methodOf(m),'t'],['','Status',m=>m.status||'THR only','t']]);
+ const cellV=(v,k)=>k==='t'||k==='c'?esc(v==null?'':String(v)):v===''||v==null?'':rpN(Math.round(n(v)));
+ SRVX[XPD]=r=>{const P=xp(r);P.y=P.y||TODAY.slice(0,4);const sub='The PPh 21 of one employee per month by the PPh items of the 1721-A1, from the saved payroll and the Approved PPh-21 Income Master (marked Income Master). Choose an employee, or click one in Display PPh-21 Monthly or Annual.';
+  const pick='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Employee<input data-chg="xpdemp" list="xpdl" value="'+esc(P.no||'')+'" placeholder="NIK or name" style="min-width:260px"></label><datalist id="xpdl">'+(DB[SRVPDC]||[]).slice(0,6000).map(x=>'<option value="'+esc(x.nik)+'">'+esc(x.nama)+'</option>').join('')+'</datalist>'+
+   '<label class="row small" style="gap:6px">Year<select data-chg="xpdy">'+[0,1,2].map(d=>String(+TODAY.slice(0,4)-d)).map(y=>'<option'+(y===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label>'+
+   (P.no?B('Horizontal','xpdview',{sm:1,p:(P.v||'h')==='h',id:'h'})+B('Vertical','xpdview',{sm:1,p:P.v==='v',id:'v'})+B('Refresh','xpdrel',{sm:1,i:'refresh'})+B('Save to Excel','xpdxl',{sm:1,i:'download'}):'')+'</div>';
+  if(!P.no)return ph('Display PPh-21 Detail',sub)+pick+'<div class="card empty">Choose an employee.</div>';
+  if(!xLoad(r,async p=>{p.d=await sapi('GET','pph/detail?employee='+encodeURIComponent(p.no)+'&year='+p.y)}))return ph('Display PPh-21 Detail',sub)+pick+(P.st==='err'?'<div class="banner" role="alert">'+esc(P.err||'')+'</div>':'<div class="card empty">Loading from the server…</div>');
+  const d=P.d,i=d.info||{},M=xpdMonths(d);
+  const top='<section class="card" style="padding:14px 18px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px">'+[['Employee',d.employee.no+' - '+d.employee.name],['Company',i.company_code||d.employee.company||''],['Method',i.method||''],['PPh Template',(i.template||'')+(i.template_name&&i.template_name!==i.template?' · '+i.template_name:'')],['KPP',(i.kpp||'')+(i.kpp_name?' · '+i.kpp_name:'')],['Company NPWP',i.company_npwp||''],['NPWP',i.npwp||''],['PTKP',i.ptkp||''],['Join / termination',dfmt(d.employee.join||'')+(d.employee.resign?' – '+dfmt(d.employee.resign):'')]].map(x=>'<div><div class="mut small">'+x[0]+'</div><b>'+esc(x[1]||'–')+'</b></div>').join('')+'</section>';
+  if(!M.length)return ph('Display PPh-21 Detail',sub)+pick+top+'<div class="card empty">No salary of this employee in '+esc(P.y)+'.</div>';
+  const show=ROWS.filter(x=>x[3]!=='d'||M.some(m=>x[2](m)!==''));let t;
+  if((P.v||'h')==='h')t='<table class="sa-t"><thead><tr><th>No.</th><th>PPh Item</th>'+M.map(m=>'<th class="r">'+esc(m.p.slice(5))+(m.source==='Income Master'?'<div class="chip" title="PPh-21 Income Master, not payroll" style="font-size:10px">Income Master</div>':'')+'</th>').join('')+'</tr></thead><tbody>'+show.map(x=>x[3]==='h'?'<tr><td></td><td colspan="'+(M.length+1)+'" style="font-weight:700">'+esc(x[1])+'</td></tr>':
+   '<tr'+(x[3]==='b'?' style="font-weight:600"':'')+'><td>'+esc(x[0])+'</td><td class="nowrap">'+esc(x[1])+'</td>'+M.map(m=>'<td class="r nowrap">'+cellV(x[2](m),x[3])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  else{const C=show.filter(x=>x[3]!=='h');t='<table class="sa-t"><thead><tr><th>Month</th>'+C.map(x=>'<th class="r" title="'+esc(x[1])+'">'+esc((x[0]?x[0]+' ':'')+x[1])+'</th>').join('')+'</tr></thead><tbody>'+M.map(m=>'<tr><td class="nowrap">'+esc(pfmt(m.p))+(m.source==='Income Master'?'<div class="chip" title="PPh-21 Income Master, not payroll" style="font-size:10px">Income Master</div>':'')+'</td>'+C.map(x=>'<td class="r nowrap">'+cellV(x[2](m),x[3])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+  return ph('Display PPh-21 Detail',sub)+pick+top+'<section class="card" style="overflow:hidden"><div class="tw sa-w">'+t+'</div></section>'};
+ function xpdMonths(d){let cum=0;return (d.months||[]).map((m,k)=>{cum+=n(m.pph);return Object.assign({},m,{k:m.final&&m.final.n?k+1+' / '+m.final.n:k+1,cum})})}
+ CHG.xpdemp=el=>{const P=xp(XPD),v=String(el.value||'').trim().split(' ')[0];if(!v||v===P.no)return;P.no=v;P.st='';render()};
+ CHG.xpdy=el=>{const P=xp(XPD);P.y=el.value;P.st='';render()};
+ ACT.xpdview=id=>{xp(XPD).v=id;render()};
+ ACT.xpdrel=()=>{xp(XPD).st='';render()};
+ ACT.xpdxl=()=>{const P=xp(XPD),d=P.d;if(!d)return;const M=xpdMonths(d),show=ROWS.filter(x=>x[3]!=='d'||M.some(m=>x[2](m)!=='')),hd=v=>({v,s:XS.hd}),val=(x,m)=>{const v=x[2](m);return x[3]==='t'||x[3]==='c'?String(v==null?'':v):v===''||v==null?'':Math.round(n(v))};
+  const rows=[[{v:'Display PPh-21 Detail '+P.y,s:XS.title}],['Employee',d.employee.no+' - '+d.employee.name],['KPP',(d.info.kpp||'')+' '+(d.info.kpp_name||'')],['Method',d.info.method||''],[],['No.','PPh Item'].concat(M.map(m=>m.p)).map(hd)];
+  show.forEach(x=>rows.push(x[3]==='h'?[{v:'',s:XS.tot},{v:x[1],s:XS.tot}]:[x[0],x[1]].concat(M.map(m=>val(x,m)))));
+  saveXlsx('Display PPh-21 Detail '+d.employee.no+' '+P.y,xlsxBook([{name:'PPh Detail',rows,opt:{freezeRow:6}}]))};
+
+ /* ---------- PPh Template · PPh Items (as the old HRIS: the PPh items with their salary items, Netto and Gross Up) ---------- */
+ const XPT='/pph_template_items';L(XPT,{t:'xpt',ti:'PPh Template · PPh Items',c:'',f:''});LIVE.add(XPT);
+ (function(){const path=IDX['/pph_template'];if(!path)return;const grp=path[path.length-2];if(!grp||!grp.k||grp.k.some(x=>x.r===XPT))return;const nn=N('PPh Template · PPh Items',XPT);grp.k.splice(grp.k.findIndex(x=>x.r==='/pph_template')+1,0,nn);nn.top=path[0];IDX[XPT]=path.slice(0,-1).concat([nn]);if(typeof IDX_R!=='undefined')IDX_R[XPT]=nn})();
+ SRVX[XPT]=r=>{const P=xp(r),T=refRows('/pph_template').filter(x=>x.status!=='Inactive'&&x.aktif!=='Inactive');P.tc=P.tc||(T[0]&&T[0].kode)||'';
+  const sub='The salary items of a PPh Template per PPh item, and whether they are Netto or Gross Up. Change them in PPh Template (Taxable items, Gross-up components).';
+  const pick='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Template<select data-chg="xptc">'+T.map(t=>'<option value="'+esc(t.kode)+'"'+(t.kode===P.tc?' selected':'')+'>'+esc(t.kode+(t.nama&&t.nama!==t.kode?' · '+t.nama:''))+'</option>').join('')+'</select></label>'+B('Open PPh Template','xptgo',{sm:1})+'</div>';
+  if(!P.tc)return ph('PPh Template · PPh Items',sub)+pick+'<div class="card empty">No PPh Template yet.</div>';
+  if(!xLoad(r,async p=>{p.t=await sapi('GET','pph/template/'+encodeURIComponent(p.tc))}))return xWait(r,'PPh Template · PPh Items',sub);
+  const t=P.t;let rows=t.rows;
+  if(t.all_items)rows=refRows('/komponen_gaji').filter(x=>x.pph21&&x.pph21!=='Not taxable').map(x=>({pph:x.kode_komponen_pph||(x.iod==='Deduction'?'01':'03'),code:x.kode,name:x.nama,iod:x.iod,type:x.metode,part:t.method==='Gross Up'?'Gross Up':'Netto'}));
+  const items=(t.items&&t.items.length?t.items:PPI.map(x=>({code:x[0],name:x[1]}))).filter(x=>['01','02','03','04','05','06','07','10'].includes(x.code)||rows.some(r_=>r_.pph===x.code));
+  const sel=P.ti&&items.some(x=>x.code===P.ti)?P.ti:(items[0]&&items[0].code);
+  const left='<section class="card" style="overflow:hidden"><div class="tbar"><b>PPh Items</b></div>'+items.map(x=>{const c=rows.filter(r_=>r_.pph===x.code).length;return '<button class="bws-i'+(x.code===sel?' on':'')+'" data-act="xpti" data-id="'+esc(x.code)+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 14px"><span>'+esc(x.code+' - '+x.name)+'</span><span class="mut small">'+c+'</span></button>'}).join('')+'</section>';
+  const tbl=part=>{const R=rows.filter(r_=>r_.pph===sel&&r_.part===part);return '<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b>'+part+'</b><span class="mut small">'+R.length+' salary item(s)</span></div>'+xTable([['Salary Item Code'],['Salary Item Name'],['Inc. / Ded.'],['Type']],R.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.iod||'')+'</td><td>'+esc(x.type||'')+'</td></tr>'),'No data to display.')+'</section>'};
+  const right='<div><div class="card tbar" style="margin-bottom:12px"><b>PPh Items: '+esc(sel+' - '+((items.find(x=>x.code===sel)||{}).name||''))+'</b><span class="mut small">Template '+esc(t.code)+' · Method: '+esc(t.method||'–')+(t.none?' · NONE: nothing is taxed':t.all_items?' · no list: the PPh 21 setting of each salary item counts':'')+'</span></div>'+tbl('Netto')+tbl('Gross Up')+'</div>';
+  return ph('PPh Template · PPh Items',sub)+pick+'<div style="display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:14px;align-items:start">'+left+right+'</div>'};
+ CHG.xptc=el=>{const P=xp(XPT);P.tc=el.value;P.ti='';P.st='';render()};
+ ACT.xpti=id=>{xp(XPT).ti=id;render()};
+ ACT.xptgo=()=>go('/pph_template');
+
+ /* ---------- KPP Master › Company · Location · Level: the Member List of a company (as the old HRIS) above the combinations ---------- */
+ const _k=V.kpp37;if(_k)V.kpp37=function(route){const h=_k.apply(this,arguments),P=pst(route);if((P.kt||'mst')!=='mem')return h;
+  const M=Array.isArray(DB.kppMem)?DB.kppMem:[],CO=refRows('/perusahaan'),co=P.kco&&CO.some(c=>c.kode===P.kco)?P.kco:(CO[0]&&CO[0].kode)||'',q=(P.kmq||'').toLowerCase();
+  const lo=k=>nmOf('/lokasi',k)||'',lv=k=>nmOf('/tingkat_jabatan',k)||'',R=[];
+  M.forEach((m,ci)=>{if((m.co||[]).length&&!(m.co||[]).includes(co))return;const L_=(m.loc||[]).length?m.loc:[''],V_=(m.lvl||[]).length?m.lvl:[''];L_.forEach(l=>V_.forEach(v=>R.push({kpp:m.kpp,l,v,ci,any:!(m.co||[]).length})))});
+  const S_=R.filter(x=>has(q,x.kpp,nmOf(KPP,x.kpp),x.l,lo(x.l),x.v,lv(x.v))).sort((a,b)=>String(a.kpp).localeCompare(b.kpp)||String(a.l).localeCompare(b.l)||String(a.v).localeCompare(b.v));
+  const card_='<section class="card" style="overflow:hidden;margin-bottom:14px"><div class="tbar"><b>Member List</b><label class="row small" style="gap:6px">Company<select data-chg="kmco">'+CO.map(c=>'<option value="'+esc(c.kode)+'"'+(c.kode===co?' selected':'')+'>'+esc(c.kode+' · '+c.nama)+'</option>').join('')+'</select></label>'+
+   '<input data-chg="kmq" value="'+esc(P.kmq||'')+'" placeholder="Search KPP, location or level" style="width:240px"><span class="mut small">'+S_.length+' row(s) · from the combinations below; (any) = every location or level</span></div>'+
+   xTable([['KPP Code'],['KPP Name'],['Location Code'],['Location Name'],['Job Level Code'],['Job Level Name'],['Combination']],S_.slice(0,1000).map(x=>'<tr><td>'+esc(x.kpp)+'</td><td>'+esc(nmOf(KPP,x.kpp)||'')+'</td><td>'+esc(x.l||'(any)')+'</td><td>'+esc(x.l?lo(x.l):'')+'</td><td>'+esc(x.v||'(any)')+'</td><td>'+esc(x.v?lv(x.v):'')+'</td><td class="mut small">'+(x.ci+1)+(x.any?' · any company':'')+'</td></tr>'),'No KPP combination for this company.')+'</section>';
+  const b=h.indexOf('<div class="bws-b">');return b<0?h:h.slice(0,b+19)+card_+h.slice(b+19)};
+ CHG.kmco=el=>{pst(KPP).kco=el.value;render()};
+ CHG.kmq=el=>{pst(KPP).kmq=el.value;render()};
+
+ /* ---------- PPh Income Master: under its own name (it was "Previous Employer Income"; UAT 11-12-2026 could not find it) ---------- */
+ (function(){const walk=L_=>{(L_||[]).forEach(x=>{if(x.r==='/pph_income_master')x.l='PPh-21 Income Master';if(x.k)walk(x.k)})};walk(NAV);if(typeof IDX_R!=='undefined'&&IDX_R['/pph_income_master'])IDX_R['/pph_income_master'].l='PPh-21 Income Master';if(CFG['/pph_income_master'])CFG['/pph_income_master'].ti='PPh-21 Income Master'})();
+
+ /* ---------- Last SPT: the month of the SPT Process Date must not be processed yet (the server refuses it) ---------- */
+ {const c=CFG['/employee_last_spt'];if(c&&c.F){const f=c.F.find(x=>x.k==='spt_process_date');if(f){f.l='SPT Process Date (a month whose salary is not processed yet)';c._D=null}}}
+
+ /* ---------- PPh-21 Analysis: the report builder of PPh 21 (as PPh-21 Analysis Design of the old HRIS) ---------- */
+ const XPAN='/pph_analysis';L(XPAN,{t:'xpan',ti:'PPh-21 Analysis',c:'',f:''});LIVE.add(XPAN);
+ (function(){const path=IDX['g:tax-r'];if(!path)return;const grp=path[path.length-1];if(grp.k.some(x=>x.r===XPAN))return;const nn=N('PPh-21 Analysis',XPAN);grp.k.unshift(nn);nn.top=path[0];IDX[XPAN]=path.concat([nn]);if(typeof IDX_R!=='undefined')IDX_R[XPAN]=nn})();
+ const PA={src:'pph-emp',got:{}};
+ const PDIM=[['emp','Employee ID + Name'],['no','Employee ID'],['name','Employee Name'],['co','Company Code'],['kpp','KPP Code'],['kppn','KPP Name'],['npwp','NPWP'],['cnpwp','Company NPWP'],['ptkp','PTKP'],['cat','TER Category'],['meth','Method'],['st','Status'],['src','Source (Payroll / Income Master)']];
+ const facts=S=>{const k=(S.from||'')+'|'+(S.to||''),D=PA.got[k]||[];return D.map(x=>({per:x.p,emp:x.no,d:{emp:x.no+' - '+x.name,no:x.no,name:x.name,co:x.company,kpp:x.kpp,kppn:x.kpp_name,npwp:x.npwp,cnpwp:x.company_npwp,ptkp:x.ptkp,cat:x.cat,meth:methodOf(x),st:x.status||'THR only',src:x.source||'Payroll'},
+  m:{bruto:n(x.total),reg:n(x.pph),irr:n(x.pphIrr),pph:n(x.pph)+n(x.pphIrr),ibruto:n(x.total),ipph:n(x.pph)+n(x.pphIrr),g01:n(x.it['01']),g02:n(x.it['02']),g03:n(x.it['03']),g04:n(x.it['04']),g05:n(x.it['05']),g06:n(x.it['06']),r16:n(x.reg),g07:n(x.it['07']),g10:n(x.it['10']),diff:n(x.diff)}}))};
+ const load=async S=>{if(!S.from)S.from=SRV.lastPer||TODAY.slice(0,7);if(!S.to)S.to=S.from;if(S.from.slice(0,4)!==S.to.slice(0,4))throw new Error('Choose months of one year.');
+  const k=S.from+'|'+S.to;if(!PA.got[k]){PA.got={};PA.got[k]=(await sapi('GET','pph/items?from='+S.from+'&to='+S.to)).rows}};
+ /* the months start at the last month with a salary */
+ const base={g:'pph',ptype:'month',emp:1,dims:()=>PDIM,facts,load,prep:async S=>{if(!S.from){const R=await sapi('GET','payroll/runs?type=Salary'),p=R.map(x=>x.period).sort().pop();S.from=S.to=p||TODAY.slice(0,7)}}};
+ RB.add(Object.assign({},base,{id:'pph-emp',label:'PPh-21 per Employee (Bruto, Regular, Irregular)',defOut:['no','name','co','kpp','kppn','npwp','ptkp'],defMeas:['bruto','reg','irr','pph'],
+  meas:[['bruto','Penghasilan Bruto'],['reg','PPh-21 Regular'],['irr','PPh-21 Irregular (THR / Bonus)'],['pph','PPh-21']]}));
+ RB.add(Object.assign({},base,{id:'pph-items',label:'PPh-21 Items (1721-A1 lines)',defOut:['no','name','kpp','kppn'],defMeas:['g01','g02','g03','g05','r16','g07','ibruto','ipph','g10'],
+  meas:[['g01','Gaji'],['g02','Tunjangan PPh'],['g03','Tunjangan Lainnya'],['g04','Honorarium'],['g05','Premi Asuransi'],['g06','Natura'],['r16','Total Bruto (1 s.d. 6)'],['g07','Tantiem, Bonus, Gratifikasi'],['ibruto','Penghasilan Bruto'],['ipph','PPh-21'],['g10','Iuran Pensiun atau Iuran THT/JHT'],['diff','Difference to the payroll bruto']]}));
+ RB.onSrc.pph=src=>{PA.src=src;render()};
+ SRVX[XPAN]=r=>RB.view('pph',PA.src,'PPh-21 Analysis','The PPh 21 of the payroll by employee, KPP and PPh item. Choose the months (one year), the attributes and amounts, then Run. Save the design as a report template for next month. A month of all employees takes some seconds.');
+
+ /* ---------- PPh-21 Income Master (as Pro-Int): per employee and year, the income of each month by PPh item and method, for months
+  * the payroll of HRIS did not pay. Open -> Approved; item 02 (Tunjangan PPh) is calculated, a month paid by the payroll is locked. ---------- */
+ const XIM='/pph_income_master',MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const ximView=r=>{const P=xp(r);P.y=P.y||TODAY.slice(0,4);const key=(P.no||'')+'|'+P.y;if(P.st==='ok'&&P.key!==key)P.st='';const ti='PPh-21 Income Master',sub='Income per month by PPh item and method (Netto, Gross Up) for months that the payroll of HRIS did not pay, such as before go-live. Months paid by the payroll are locked.';
+  const pick='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Employee *<input data-chg="ximemp" list="ximl" value="'+esc(P.no||'')+'" placeholder="NIK or name" style="min-width:260px"></label><datalist id="ximl">'+(DB[SRVPDC]||[]).slice(0,6000).map(x=>'<option value="'+esc(x.nik)+'">'+esc(x.nama)+'</option>').join('')+'</datalist>'+
+   '<label class="row small" style="gap:6px">Period *<select data-chg="ximy">'+[1,0,-1,-2].map(d=>String(+TODAY.slice(0,4)-d)).map(y=>'<option'+(y===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label>'+(P.no?B('Back to list','ximback',{sm:1}):'')+'</div>';
+  if(!P.no){if(!xLoad(r,async p=>{p.list=await sapi('GET','pph/income?year='+p.y);p.key=key}))return xWait(r,ti,sub);
+   const R=P.list||[];return ph(ti,sub)+pick+'<section class="card" style="overflow:hidden"><div class="tbar"><b>Records '+esc(P.y)+'</b><span class="mut small">'+R.length+' record(s) · choose an employee to add or open one</span></div>'+
+    xTable([['Employee ID'],['Name'],['Year'],['Months'],['Status'],['Reason'],['Updated']],R.map(x=>'<tr class="clk" data-act="ximopen" data-id="'+esc(x.employee_no)+'"><td>'+esc(x.employee_no)+'</td><td>'+esc(x.full_name||'')+'</td><td>'+esc(x.year)+'</td><td>'+esc((x.months||[]).map(m=>MN[+m-1].slice(0,3)).join(', '))+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.reason||'')+'</td><td class="nowrap">'+esc(String(x.updated_at||'').slice(0,16))+'</td></tr>'),'No data to display.')+'</section>'}
+  if(!xLoad(r,async p=>{const d=await sapi('GET','pph/income/one?employee='+encodeURIComponent(p.no)+'&year='+p.y);p.d=d;const rc=d.record||{};p.v={netto:JSON.parse(JSON.stringify(rc.netto||{})),gross:JSON.parse(JSON.stringify(rc.gross||{}))};p.why=rc.reason||'';p.key=key}))
+   return ph(ti,sub)+pick+(P.st==='err'?'<div class="banner" role="alert">'+esc(P.err||'')+'</div>':'<div class="card empty">Loading from the server…</div>');
+  const d=P.d,e=d.employee,rc=d.record,st=rc?rc.status:'New',open=!rc||st==='Open',can=b=>xBtn(XIM,b),edit=open&&can(rc?'Edit':'Add'),paid=new Set(d.paid||[]);
+  const btns=(edit?B('Save','ximsave',{p:1,sm:1,i:'check'}):'')+(rc&&st==='Open'&&can('Approve')?B('Approve','ximact',{sm:1,id:'approve'}):'')+(rc&&st==='Approved'&&can('Unapprove')?B('Unapprove','ximact',{sm:1,id:'unapprove'}):'')+(rc&&st==='Open'&&can('Cancel')?B('Cancel','ximact',{sm:1,id:'cancel'}):'');
+  const top='<section class="card" style="padding:14px 18px;margin-bottom:12px"><div class="tbar" style="padding:0 0 10px"><b>Employee Detail</b><span class="chip">'+esc(st)+'</span><span style="flex:1"></span>'+btns+'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 18px">'+
+   [['Employee',e.no+' - '+e.name],['Period',P.y],['Job Title',(e.job_title||'')+(e.job_title_name?' - '+e.job_title_name:'')],['Organization',(e.organization||'')+(e.organization_name?' - '+e.organization_name:'')],['Months paid by the payroll',(d.paid||[]).map(m=>MN[+m-1].slice(0,3)).join(', ')||'none']].map(x=>'<div><div class="mut small">'+x[0]+'</div><b>'+esc(x[1]||'–')+'</b></div>').join('')+
+   '<label class="small" style="grid-column:1/-1">Reason (needed to cancel)<input data-chg="ximwhy" value="'+esc(P.why||'')+'" maxlength="300" style="width:100%"'+(open?'':' disabled')+'></label></div></section>';
+  const sec=(k,label)=>'<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b>'+label+'</b><span class="mut small">'+(k==='gross'?'The PPh 21 is paid by the company: item 02 is calculated':'The employee pays the PPh 21')+'</span></div><div class="tw"><table class="sa-t"><thead><tr><th style="min-width:260px">PPh Item</th>'+MN.map((m,i)=>'<th class="r"'+(paid.has(String(i+1).padStart(2,'0'))?' title="Paid by the payroll"':'')+'>'+m+'</th>').join('')+'<th class="r">Total</th></tr></thead><tbody>'+
+   d.items.map(it=>{const calc=(d.calculated||[]).includes(it.code),row=calc&&k==='gross'?MN.map((m,i)=>{const t=(d.tax||{})[String(i+1).padStart(2,'0')];return t&&+t.allow?+t.allow:null}):(P.v[k][it.code]||[]);return '<tr><td class="nowrap"><b>'+esc(it.code+' - '+it.name)+'</b></td>'+MN.map((m,i)=>{const lock=calc||!edit||paid.has(String(i+1).padStart(2,'0')),v=row[i];
+    return '<td><input data-chg="ximv" data-k="'+k+'|'+it.code+'|'+i+'" inputmode="numeric" aria-label="'+esc(it.code+' '+m+' '+label)+'" value="'+(v==null||v===''?'':fmtN(+v))+'" style="width:110px;text-align:right'+(lock?';background:var(--line,#eee)':'')+'"'+(lock?' disabled':'')+'></td>'}).join('')+'<td class="r nowrap" id="ximt-'+k+'-'+it.code+'">'+rpN(row.reduce((a,x)=>a+(+x||0),0))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
+  const T=d.tax||{},tm=MN.map((m,i)=>T[String(i+1).padStart(2,'0')]),num=v=>v==null||v===''?'':rpN(Math.round(+v));
+  const calc=rc?'<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b>PPh 21 (calculated)</b><span class="mut small">As the payroll: TER in a month, the Tunjangan PPh for Gross Up; in December or the termination month the tax of the year with the payroll months and the Last SPT, less what was paid. '+(st==='Open'?'Shown as if approved; Save to recalculate.':'Counts for the yearly tax and the 1721-A1.')+'</span></div><div class="tw"><table class="sa-t"><thead><tr><th style="min-width:260px"></th>'+MN.map(m=>'<th class="r">'+m+'</th>').join('')+'</tr></thead><tbody>'+   [['Penghasilan Bruto (with Tunjangan PPh)',t=>num(t.bruto)],['Tunjangan PPh (02)',t=>num(t.allow)],['Iuran Pensiun (10)',t=>num(t.iur)],['TER rate',t=>t.final?esc(t.reason==='December'?'Final (December)':'Final ('+t.reason+')'):esc(String(Math.round(+t.rate*100)/100)+'%')],['PPh 21',t=>num(t.pph)]].map(x=>'<tr><td class="nowrap"><b>'+x[0]+'</b></td>'+tm.map(t=>'<td class="r nowrap">'+(t?x[1](t):'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>':'';
+  return ph(ti,sub)+pick+top+sec('netto','Netto')+sec('gross','Gross Up')+calc};
+ CHG.ximemp=el=>{const P=xp(XIM),v=String(el.value||'').trim().split(' ')[0];if(v===P.no)return;P.no=v;P.st='';render()};
+ CHG.ximy=el=>{const P=xp(XIM);P.y=el.value;P.st='';render()};
+ CHG.ximwhy=el=>{xp(XIM).why=el.value};
+ CHG.ximv=el=>{const P=xp(XIM),[k,c,i]=el.dataset.k.split('|'),raw=String(el.value||'').replace(/[^0-9]/g,''),row=P.v[k][c]=P.v[k][c]||Array(12).fill(null);row[+i]=raw===''?null:+raw;el.value=raw===''?'':fmtN(+raw);
+  const t=document.getElementById('ximt-'+k+'-'+c);if(t)t.textContent=rpN(row.reduce((a,x)=>a+(+x||0),0))};
+ ACT.ximopen=id=>{const P=xp(XIM);P.no=id;P.st='';render()};
+ ACT.ximback=()=>{const P=xp(XIM);P.no='';P.st='';render()};
+ ACT.ximsave=()=>{const P=xp(XIM),rc=P.d.record;xDo(XIM,'Saving',()=>sapi('POST','pph/income',{employee:P.no,year:P.y,version:rc?rc.version:null,reason:P.why||'',netto:P.v.netto,gross:P.v.gross}),()=>'Saved.')};
+ ACT.ximact=id=>{const P=xp(XIM),rc=P.d.record,a=id;if(!rc)return;if(a==='cancel'&&!String(P.why||'').trim()){toast('Fill in the reason first.','err');return}
+  xDo(XIM,a[0].toUpperCase()+a.slice(1),()=>sapi('POST','pph/income/'+rc.id+'/'+a,{version:rc.version,reason:P.why||''}),x=>'The record is '+x.status+'.')};
+ /* the module list of this menu is replaced by the monthly entry */
+ const _page150=page;page=function(){if(S.v===XIM&&SRV.ready&&S.auth&&canMenu(XIM))return ximView(XIM);return _page150.apply(this,arguments)};
+ const _go150=go;go=function(r){if(r===XIM&&r!==S.v)xp(XIM).st='';return _go150.apply(this,arguments)};
+ /* 1721-A1: the Approved months of the PPh-21 Income Master count like payroll months (the user, 11-12-2026) */
+ const XIMA={};
+ if(typeof a1Cases==='function'){const _a1=a1Cases;a1Cases=function(P){const R=_a1.apply(this,arguments),y=P.yr||'2026',L_=XIMA[y];if(!L_||!L_.rows)return R;
+  R.forEach(c=>{for(let m=c.m1;m<=c.m2;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p);if(run&&run.rows.some(z=>z.nik===c.e.nik&&z.is_posted==='Yes'))continue;
+   const x=L_.rows.find(z=>z.no===c.e.nik&&z.period===p);if(!x)continue;const it=x.items||{},g=k=>+it[k]||0;
+   c.gaji+=g('01');c.tpph+=g('02');c.tunj+=g('03');c.hon+=g('04');c.asur+=g('05');c.nat+=g('06');c.thr+=g('07');c.iuran+=g('10');c.months++;c.note=(c.note?c.note+' ':'')+'Income Master '+p+'.'}});return R}}
+ if(V.bpa1){const _v=V.bpa1;V.bpa1=function(route){const y=pst(route).yr||'2026';if(!XIMA[y]){XIMA[y]={};sapi('GET','pph/income/months?year='+y).then(r=>{XIMA[y].rows=r||[]},()=>{XIMA[y].rows=[]}).then(()=>{if(S.v===route&&!S.modal)render()})}return _v.apply(this,arguments)}}
+}
