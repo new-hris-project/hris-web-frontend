@@ -29,10 +29,13 @@ const _save47=save;save=function(){const P=pst(SRVPDC),nik=P&&P.nik;if(SRV.ready
    if(['tinggi','berat'].some(k=>s_(e[k])!==s_(was[k])))put('physical',{tinggi:s_(e.tinggi),berat:s_(e.berat)})}
   const L_=xPdcChanges(nik);
   if(Object.keys(data).length||L_.length){/* the screen shows the server's data again after saving */
-   setTimeout(()=>srvWork('Saving on the server…',async()=>{const bad=[];try{if(Object.keys(data).length){const x=await sapi('PUT','employees/'+e.id,{version:XPD[nik].v,data});XPD[nik].v=x.version}}catch(x){bad.push(x.message+(x.errors?' ('+Object.keys(x.errors).join(', ')+')':''))}
-    for(const [kind,sec,m,d] of L_){try{if(kind==='add')await sapi('POST','employees/'+e.id+'/details',{section:sec,data:d});else await sapi('PUT','employees/'+e.id+'/details/'+m.id,{version:m.version,is_active:kind==='edit',data:kind==='edit'?d:{}})}catch(x){bad.push(sec+': '+x.message+(x.errors?' ('+Object.keys(x.errors).join(', ')+')':''))}}
-    /* after "… saved." of the screen, a refusal says plainly that the change is undone (QA, 08-12-2026) */
-    delete SRV.emp[nik];await srvProfile(nik);return ()=>{render();toast(bad.length?'The server refused a change: it is undone on the screen. See the reason.':'Saved on the server.',bad.length?'err':undefined);if(bad.length)srvInfo('Not saved',bad)}}).then(f=>f&&f()),0)}
+   /* every save is a Personal Data Change: the employee changes only when it is approved and posted (the user, 11-12-2026) */
+   setTimeout(()=>srvWork('Saving on the server…',async()=>{const bad=[];let x=null;
+    const details=L_.map(([kind,sec,m,d])=>kind==='add'?{op:'add',section:sec,data:d}:{op:kind==='edit'?'edit':'remove',detail:m.id,version:m.version,data:kind==='edit'?d:{}});
+    try{x=await sapi('POST','employees/'+e.id+'/changes',{version:XPD[nik].v,data,details})}catch(y){const lab=k=>{const m=/^details\.(\d+)\.(.+)$/.exec(k);return m?(details[+m[1]].section||(L_[+m[1]]||[])[1]||'')+' · '+m[2]:k};
+     bad.push(y.message);if(y.errors)Object.keys(y.errors).forEach(k=>bad.push(lab(k)+': '+[].concat(y.errors[k])[0]))}
+    delete SRV.emp[nik];await srvProfile(nik);if(typeof xPendLoad==='function')xPendLoad();
+    return ()=>{render();if(bad.length){toast('Not saved: the change is undone on the screen. See the reason.','err');srvInfo('Not saved',bad)}else toast((x&&x.message)||'Saved as a Personal Data Change, waiting for approval.')}}).then(f=>f&&f()),0)}
   /* nothing else may stay changed: the screen is put back until the server answers */
   SRV.xs[nik]=JSON.stringify(DB.__x[nik]);srvKeep(SRVPDC)}
  return _save47.apply(this,arguments)};
