@@ -51,15 +51,29 @@
  *    of its job levels; a job title takes the groups of the job levels between its level start and level end. The server sends
  *    the same as ptk_order / level_groups (JobLevelRange). */
 (function(){
- // as JobLevelRange: by points (a level without points is left out); only when no level has points, by the codes in natural order
+ // as JobLevelRange: by points; only when no level has points, by the codes in natural order. A level without points keeps its
+ // group (lo null): it is outside the order but can still be the start or end of a job title range (12-12-2026)
  const lv=()=>{const o={},num=v=>v!==''&&v!=null&&!isNaN(+v),R=refRows('/tingkat_jabatan').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&x.kode_jl_group),pts=R.some(x=>num(x.lower_point));
-  (pts?R.filter(x=>num(x.lower_point)):R.slice().sort((a,b)=>String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true,sensitivity:'base'}))).forEach((x,i)=>{o[x.kode]=pts?{g:x.kode_jl_group,lo:+x.lower_point,hi:num(x.upper_point)?+x.upper_point:+x.lower_point}:{g:x.kode_jl_group,lo:i,hi:i}});return o};
- window.ptkOrder173=()=>{const m={};Object.values(lv()).forEach(l=>{m[l.g]=Math.min(m[l.g]??Infinity,l.lo)});return Object.keys(m).sort((a,b)=>m[a]-m[b])};
- window.titleGroups173=(s,e)=>{const L=lv(),a=L[s],b=L[e||s];if(!a||!b)return [];const lo=Math.min(a.lo,b.lo),hi=Math.max(a.hi,b.hi),ord=ptkOrder173();
-  return [...new Set(Object.values(L).filter(l=>l.lo>=lo&&l.lo<=hi).map(l=>l.g))].sort((x,y)=>ord.indexOf(x)-ord.indexOf(y))};
+  R.slice().sort((a,b)=>String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true,sensitivity:'base'})).forEach((x,i)=>{const lo=pts?(num(x.lower_point)?+x.lower_point:null):i;o[x.kode]={g:x.kode_jl_group,lo,hi:lo!==null&&pts&&num(x.upper_point)?+x.upper_point:lo}});return o};
+ window.ptkOrder173=()=>{const m={},loose=new Set();Object.values(lv()).forEach(l=>{if(l.lo===null)loose.add(l.g);else m[l.g]=Math.min(m[l.g]??Infinity,l.lo)});
+  return Object.keys(m).sort((a,b)=>m[a]-m[b]).concat([...loose].filter(g=>!(g in m)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})))};
+ window.titleGroups173=(s,e)=>{const L=lv(),a=L[s],b=L[e||s],ord=ptkOrder173();let g=[a,b].filter(Boolean).map(l=>l.g);
+  if(a&&b&&a.lo!==null&&b.lo!==null){const lo=Math.min(a.lo,b.lo),hi=Math.max(a.hi,b.hi);g=g.concat(Object.values(L).filter(l=>l.lo!==null&&l.lo>=lo&&l.lo<=hi).map(l=>l.g))}
+  return [...new Set(g)].sort((x,y)=>ord.indexOf(x)-ord.indexOf(y))};
  const c=CFG['/jl_group'];
  if(c){c.F=(c.F||[]).filter(f=>f.k!=='urutan_ptk');c.C=(c.C||[]).filter(f=>f.k!=='urutan_ptk');c.dk=(c.dk||[]).filter(k=>k!=='urutan_ptk');
   c.su='Groups job levels for reporting. One job level can be in one group only. The PTK order follows the job levels: a group ranks by the lowest point of its job levels, and a job title takes the groups between its level start and level end.'}
  // PTK Rule: the lowest requester group is chosen from the groups in PTK order
  optsFrom37('/ptk_rule','lowest_requester_group',()=>{const act=new Set(refRows('/jl_group').filter(g=>g.aktif!=='Inactive'&&g.status!=='Inactive').map(g=>g.kode)),o=ptkOrder173().filter(g=>act.has(g));return o.concat([...act].filter(g=>!o.includes(g)).sort())});
+})();
+
+/* F. Data that does not match the master is shown, not passed over (parent session for the user, 12-12-2026):
+ *    PTK Rule rows whose Lowest Requester Group is not an active Job Level Group get a warning on the screen; saving such a
+ *    value is refused by the server (ref /jl_group). */
+(function(){const c=CFG['/ptk_rule'];if(!c)return;const base=c.su||'';
+ Object.defineProperty(c,'su',{configurable:true,enumerable:true,set(){},get(){try{
+  const act=new Set(refRows('/jl_group').filter(g=>g.aktif!=='Inactive'&&g.status!=='Inactive').map(g=>String(g.kode)));
+  const bad=refRows('/ptk_rule').filter(r=>r.lowest_requester_group&&!act.has(String(r.lowest_requester_group)));if(!bad.length||!act.size)return base;
+  const vals=[...new Set(bad.map(r=>r.lowest_requester_group))].join(', ');
+  return (base?base+' ':'')+'⚠ '+bad.length+' rule(s) have a Lowest Requester Group that is not in the master Job Level Group ('+vals+'): the data does not match the master; choose a group of the master when you edit them.'}catch(e){return base}}});
 })();
