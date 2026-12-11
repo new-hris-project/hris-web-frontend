@@ -74,7 +74,8 @@ async function srvLists(){const B_=await sapi('GET','masters/bundle');
 function srvLink(){const A=DB['/trn_department']||[],M=new Map();A.forEach(r=>{r.id_trn_department=r.id;const c=r.kode_department+''+r.kode_lokasi;if(!M.has(c))M.set(c,r)});(DB['/trn_posisi']||[]).forEach(r=>{const d=M.get(r.kode_department+''+r.kode_lokasi);if(d)r.id_trn_department=d.id})}
 async function srvEmps(){DB[SRVPDC]=(await sapi('GET','employees/options')).map(srvEmp);SRV.emp={};SRV.xs={};DB.__x={}}
 async function srvLoad(route){if(SRV.wait[route])return SRV.wait[route];
- return SRV.wait[route]=(async()=>{try{let rows;if(SRV.types[route])rows=(await srvAll('transactions?with_data=1&type='+encodeURIComponent(route))).map(x=>srvTrx(route,x));
+ return SRV.wait[route]=(async()=>{try{let rows;if(route===SRVPDC){await srvEmps();rows=DB[SRVPDC]}/* the employees come from employees/options, not from masters (404 on PTKP, 11-12-2026) */
+   else if(SRV.types[route])rows=(await srvAll('transactions?with_data=1&type='+encodeURIComponent(route))).map(x=>srvTrx(route,x));
    else rows=(await srvAll('masters?collection='+encodeURIComponent(route))).map((x,i)=>srvNames(route,srvMaster(route,x,i)));
    const k=SRV.types[route]?route:dsOf(route);DB[k]=rows;if(k==='/trn_department'||k==='/trn_posisi'){srvLink();srvKeep('/trn_department');srvKeep('/trn_posisi')}else srvKeep(k);delete SRV.err[route]}
   catch(e){SRV.err[route]=e.message}finally{SRV.loaded[route]=1;SRV.lastLoad[route]=Date.now();delete SRV.wait[route]}})()}
