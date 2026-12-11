@@ -1,0 +1,103 @@
+# QA uji langsung full-api: modul Time & Benefits, Talent, mobile ESS, web-career, psikotes (12-12-2026)
+
+Permintaan pengguna (12-12-2026): setelah antrean full-api selesai, uji langsung dengan menjalankan aplikasinya, sangat teliti, untuk modul tim Evan: HRIS Time & Benefits (Leave Administration, Time Management, Medical, Business Trip) dan Talent (Recruitment, Development), mobile ESS semua menu, web-career penuh, dan psikotes (hanya bisa login; jawaban di-bypass untuk proses rekrutmen). Yang bisa diperbaiki langsung diperbaiki; yang butuh persetujuan dicatat.
+
+Lingkungan: branch `full-api` ketiga repo, semua database `_api`, server lokal HRIS :3390/:3389, api-users-new :8210, api-ess :8211, portal :8212, psikotes API :8213 + web :8132, login kandidat :8125, web-career :3010, mobile ESS di simulator iPhone 17. Patokan banding: `main` (:3200, :8201, :8100, :3000).
+
+## 1. Ringkasan
+
+| Bagian | Hasil | Catatan |
+|---|---|---|
+| HRIS: 86 layar modul kita (Leave, Time, Medical, BT, Recruitment, Development) | Lolos | semua layar terbuka tanpa respons API gagal |
+| Leave Administration | Lolos | pengajuan → approve atasan → minta batal → batal, saldo kembali; Adjust Leave Post/Unpost ke ESS dua arah |
+| Time Management | Lolos | Upload Attendance → Attendance Report (shift dari API ESS), Daily Wages Calculation, menu Time ESS, Mass Leave cek/buat/hapus |
+| Medical | Lolos | klaim Rawat Jalan keluarga (dari HRIS), approve dengan penyesuaian, reject, revise, rekap per cut-off |
+| Business Trip | Lolos setelah 2 perbaikan | wizard create (OM) → approve → book tiket + hotel → konfirmasi mobile → issue → realisasi → Purchase Report + Dashboard (DNS/2026/12/00013) |
+| Recruitment | Lolos setelah 1 perbaikan + data master | PTK dari mobile → OD → recruiter → lowongan → lamaran web-career → semua tahap → Pass Onboarding → HRIS New Employee #947 (Open) |
+| Development (IDP / Talent Development) | Lolos (baca) | layar HRIS terbuka; data IDP/TD di mobile identik dengan `main` (kecuali URL foto per port). Tulis IDP/TD tidak diulang di sesi ini (sudah diuji 10-12) |
+| Mobile ESS | Lolos | 68 endpoint GET × 2 user (EKO atasan, TEGUH karyawan): status HTTP sama dengan `main` di semua endpoint; layar Home, All services, Activity, Attendance Correction, Payslip, MSS, Face Card, Trip, PTK, review CV |
+| web-career | Lolos | lamaran, Portal 2 (form lamaran, C&B, offering, MCU + surat, dokumen administrasi 8/8, notifikasi, akun, tes teknis, lupa password, privasi), form/approval interview user |
+| Psikotes | Lolos | login web psikotes full-api; jawaban di-bypass ke `psikotes_api` (0 baris ke DB lama) |
+
+Skema database: **tidak berubah**. Tidak ada tabel atau kolom baru.
+
+## 2. Perbaikan (Sebelum → Sesudah)
+
+| # | Bagian | Sebelum | Sesudah |
+|---|---|---|---|
+| F-1 | BT create trip (`hris-backend` `DinasRuleService::kota()`) | query mentah ke tabel `mst_kota` + join `mst_provinsi` (nama tabel model Compat dipakai di `DB::table`), tabel tidak ada di `hris_api` → "Failed to create business trip" | kota + provinsi dibaca lewat model Compat (`KotaModel`, `ProvinsiModel`, master HRIS); `kode_negara` digabung di PHP. Bentuk baris sama (`k.*` + `kode_negara`) |
+| F-2 | BT GL hotel (`DinasBookingService`) | "The company of this dinas has no initials": master perusahaan HRIS belum punya inisial (dulu diisi LegacySync dengan kode perusahaan) | inisial kosong → kode perusahaan dipakai (sama dengan nilai LegacySync dan portal) sampai HRIS punya inisial sendiri |
+| F-3 | PTK dari mobile (api-ess `CreateTalentRequestRequest`) | aturan `exists` memakai `resolve('db_hr_master')` = nama database cache, bukan nama koneksi → setiap kirim PTK "Server error" (500) | memakai nama koneksi `hr_master_2026` (di full-api menunjuk ke salinan `ess_hris_cache_api`) |
+
+Data / setting lokal (bukan kode):
+
+| # | Bagian | Sebelum | Sesudah |
+|---|---|---|---|
+| L-1 | `.env` lokal full-api (HRIS, api-ess, portal, login, psikotes) | beberapa URL masih ke server `main` (portal :8100, web-career :3000, ESS :8201, token :8200) dan storage ke folder `main` → HRIS full-api memanggil portal `main`, file booking OM tidak ditemukan api-ess | semua URL ke server full-api, `HRIS_STORAGE_PATH`/`ESS_STORAGE_PATH` ke storage full-api |
+| L-2 | Web psikotes | build lokal menunjuk API psikotes `main` (:8130) | salinan build untuk full-api (API :8213), disajikan di :8132 |
+| L-3 | Server HRIS full-api | dijalankan dengan 2 proses PHP → status draft HRIS di Onboarding "status unavailable" (HRIS ↔ portal saling menunggu) | dijalankan ulang dengan 8 proses (sesuai CLAUDE.md) → "Waiting approval in HRIS" |
+| L-4 | Master **Bank Account Type** (`/bank_account_type`, milik rekan, commit `27e37a9`) | kosong di `hris_api` → Pass Onboarding ditolak HRIS: "account_type: This code is not found or not active" | diisi lewat layar HRIS: `TAB` (Savings (TAB)), `CASH` (Cash) |
+| L-5 | Nomor rekening dummy kandidat | sama dengan New Employee lain → ditolak "This account is already used by another new employee" (validasi benar) | nomor dummy diganti (data uji portal) |
+
+## 3. Matriks uji
+
+### 3.1 HRIS
+| Area | Langkah | Hasil |
+|---|---|---|
+| Semua modul kita | buka 86 layar dari data navigasi | 0 respons API gagal |
+| Leave | Request Leave TEGUH 12–13 Jan 2027; tolak hari Minggu + alasan wajib; Pending (saldo tertahan 2); EKO approve (API ESS); HR Ask to cancel → EKO setujui → Canceled, saldo 12 | OK |
+| Leave | Adjust Leave #946 FITRI −3: Post (18 → 15), Unpost (15 → 18) | OK |
+| Time | Upload tap → Attendance Report Hadir + shift dari API ESS; Daily Wages Calculation EKO (item uji I26, lalu dinonaktifkan); Shift/Activity/Correction Setting; Mass Leave cek → buat → hapus | OK |
+| Medical | klaim Rawat Jalan istri EKO; approve dengan penyesuaian 100.000 (plafon 10.000.000 → 9.900.000); reject (alasan wajib); revise; Recap memakai periode cut-off tgl 12 | OK |
+| BT | aturan "trip sebelumnya belum selesai" menolak; pemilih karyawan + atasan dari HRIS; DNS/2026/12/00013 RINA: create → approve → book tiket + hotel (F-1, F-2) → RINA konfirmasi di mobile (file booking terbuka) → issue → realisasi → Purchase Report + Dashboard | OK |
+| Recruitment | PTK2026120005 (EKO, mobile, F-3) → FITRI approve → OD verify → assign recruiter EKO → posting lowongan | OK |
+| Recruitment | lamaran web-career Sari Uji FullApi (CV) → Prescreen → Pick → CAND2026120008 + akun Portal 2 → Screening → Shortlist → EKO approve CV dari MSS mobile (View CV) | OK |
+| Recruitment | Interview 14-12 10:00 (FITRI + DINDA), form HR (rata-rata 3,50), form user lewat link web-career (NIK salah ditolak), DINDA approve → Passed | OK |
+| Recruitment | Psikotes CFIT + PAPI: login web psikotes, bypass 140 jawaban ke `psikotes_api`, View Result IQ 145 → Passed | OK |
+| Recruitment | Offering: form C&B kandidat (PTKP 8 kode, slip wajib), Confirm HR + Payroll, C&B Proposal (I01 6,5 jt, I31 1,2 jt, I25/I27 600 rb; JHT/JP/BPJS Kes/PPh/THR dihitung; membership dari aturan rekan: BPJS TK ESTATE, BPJS Kes BK001) → VP HR (tombol Setujui/Minta revisi muncul untuk versi submitted) → kandidat setuju, join 04-01-2027 → offering letter (tanda tangan) → kandidat unggah surat bertanda tangan → Terima | OK |
+| Recruitment | MCU LABKLIN KF ACEH, surat MCU `4/C-Rec/MED/12-26` (penanda tangan dari `recruitment-signers/mcu`), Fit, biaya 350.000 → Passed; kandidat mengunduh surat MCU (PDF) | OK |
+| Recruitment | Onboarding: 8 dokumen wajib dari web-career (KK, KTP, NPWP WNI, buku tabungan dengan bank dari master HRIS, dll.) → Confirm dokumen → join/start 12-12-2026 → Submit Cost → Confirmation Data (lolos cek HRIS setelah L-4, L-5) → Pass → **NE #947 Open** | OK |
+| Recruitment | NE #947: J05 / OF01-03 / 770301040000000 / C3, gaji TGUJI 4 item, bank MANDIRI TAB, pajak lengkap, BPJS Kes BK001 J05-0001, BPJS TK ESTATE 12345678, keluarga/pendidikan/kartu (2)/kontak darurat/pengalaman terisi; Last SPT kosong (kandidat tidak mengisi) | OK |
+
+### 3.2 Mobile ESS (simulator iPhone 17, build full-api: login :8210, ESS :8211, portal :8212)
+| Langkah | Hasil |
+|---|---|
+| Login RINA, logout, login EKO (password tidak ditampilkan) | OK |
+| Home, All services, Activity (PTK Closed setelah onboarding), Attendance Correction (daftar + form), Holidays, Payslip (daftar 12 bulan) | OK |
+| Trip: buka file booking OM, Confirm all | OK |
+| MSS: tim 32 orang, Face Card daftar + detail (Basic Info/PDR/PA identik dengan `main`), PTK buat + validasi, review CV + View CV + Approve | OK |
+| Profile → My Info (Face Card sendiri) | OK |
+| 68 endpoint GET × EKO dan TEGUH, banding `main` vs full-api | status HTTP sama di semua endpoint; isi beda hanya data uji / data HRIS yang lebih lengkap (lihat 4) |
+
+### 3.3 web-career dan psikotes
+| Halaman | Hasil |
+|---|---|
+| `/`, `/jobs` (0 lowongan: PTK sudah ditutup setelah onboarding), `/jobs/[slug]`, apply, `/privacy` | OK |
+| Portal 2: login + ganti password, `/portal` (semua tahap selesai), form lamaran, C&B, offering, MCU, documents, notifications, account, technical-test, forgot-password | OK |
+| `/interview-form/[token]`, `/interview-review/[token]` | OK |
+| Web psikotes :8132 login (API :8213) | OK |
+
+## 4. Observasi (bukan regresi kode, tidak diubah)
+
+| # | Observasi | Status |
+|---|---|---|
+| O-1 | `offboarding/tasks` EKO: `main` 1 tugas PIC clearance WAHYU, full-api 0. Di `main` EKO jadi PIC karena `mst_biodata.nik_superior_02` (DB lama); full-api hanya membaca atasan dari HRIS (`manager_employee_id`), dan atasan WAHYU di HRIS orang lain | sesuai aturan full-api; data atasan = Core HR (rekan) |
+| O-2 | Master baru rekan (`27e37a9`) kosong di `hris_api` lokal: Bank Account Type (sekarang diisi), Blood Type, Family Employment Status, Education Result, Language, Language Proficiency Level, Skill Group, Skill Grade. Isi awal ada di frontend (`173-hris-master-choices.js`) tetapi tidak di database | perlu isi awal di production (rekan); tanpa Bank Account Type, Pass Onboarding dan New Employee dengan rekening ditolak |
+| O-3 | Cut-off koreksi absensi: `main` 23-11, full-api 01-12 (ikut cut-off payroll rekan per bulan) | disengaja (QA-FULL-API-MODUL-HRIS bagian 13) |
+| O-4 | id keluarga (Medical) dan id hari libur dari HRIS berbeda dari `main` | menunggu keputusan id keluarga lama (DISKUSI 31) |
+| O-5 | full-api lebih lengkap: jabatan atasan, department/kota/jabatan tim MSS, department PTK magang | dari API HRIS |
+| O-6 | MSS "32 team members were absent more than once" padahal hari Sabtu (Day off) | sama dengan `main` (data dummy tanpa absensi) |
+| O-7 | web-career: baris "Kualifikasi" tampil di bawah "Yang akan kamu kerjakan"; chip sumber "Career site" walau sumber LinkedIn; C&B Approval "join belum ditentukan" sebelum kandidat setuju | kosmetik, sama dengan `main` |
+| O-8 | Kontak darurat hanya ayah/ibu/istri/anak (`HrisTransfer::RELATIONS`) | sama dengan `main` |
+| O-9 | Generate Salary by Criteria TGUJI/C3 kosong | data (tidak ada baris kriteria untuk C3) |
+| O-10 | Email kandidat/ESS gagal lokal (tanpa SMTP) | `TODO/SETTING-EMAIL.md` |
+| O-11 | **F1 belum selesai:** penarik ESS di HRIS (`Bridge/EssLeavePull`, `EssPermitPull`, `EssMedicalPull`, `EssAttendancePull`) masih membaca database ESS langsung lewat `hris_ess.connection`. Keputusan full-api: HRIS mengambil hasil final lewat API ESS | tugas lanjutan (endpoint api-ess + penarik baru); lokal `HRIS_ESS` off |
+| O-12 | Pratinjau slip di mobile butuh password login | tidak diuji (isi slip sudah dibanding di QA-FULL-API-MODUL-HRIS bagian 11: I60/I62 menunggu rekan) |
+
+## 5. Perubahan field & kontrak data (untuk developer / AI)
+
+- Tidak ada field, endpoint, atau bentuk respons yang berubah.
+- `DinasRuleService::kota()` (hris-backend): sumber kota/provinsi = master HRIS lewat `App\Models\Compat\KotaModel` / `ProvinsiModel`; baris hasil tetap berisi semua kolom kota + `kode_negara`.
+- `DinasBookingService` (hris-backend): inisial perusahaan untuk nomor GL hotel = inisial master; bila kosong = kode perusahaan.
+- api-ess `CreateTalentRequestRequest`: aturan `exists` memakai koneksi `hr_master_2026.<tabel>` (salinan HRIS `ess_hris_cache_api`).
+- Production: master `/bank_account_type` wajib berisi `TAB` dan `CASH` (O-2).
