@@ -21,7 +21,7 @@ const ORIGIN = `http://${HOST}:${PORT}`, MB = 1024 * 1024, UAT = process.env.HRI
 const WORKERS = UAT ? 1 : Math.max(1, Math.min(32, +process.env.HRIS_PHP_WORKERS || Math.min(8, Math.max(2, os.cpus().length - 2))));
 const busy = Array(WORKERS).fill(0);
 
-if (!['hrislocal', 'hrisfull', 'hristest'].includes(ENV)) stop('HRIS_ENV must be hrislocal, hrisfull or hristest.');
+if (!['hrislocal', 'hrisfull', 'hristest', 'hrisapi'].includes(ENV)) stop('HRIS_ENV must be hrislocal, hrisfull, hristest or hrisapi.');
 if (!existsSync(path.join(BACKEND, '.env.' + ENV))) stop(`The settings file .env.${ENV} is missing in ${BACKEND}.`);
 if (existsSync(path.join(BACKEND, '.env'))) stop('A general .env file was found in the backend folder. Nothing was started.');
 function stop(text) { console.error(text); process.exit(1); }
@@ -59,6 +59,8 @@ function proxy(req, res) {
   if (/^\/hris-bridge\//.test(req.url)) for (const h of ['x-internal-key', 'x-nik']) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
   // ESS asks who holds a role (who gets an OM email), server to server with its secret (the user, 10-12-2026)
   if (/^\/hris-ess\/role-holders(\?|$)/.test(req.url) && req.headers['x-service-key'] !== undefined) headers['x-service-key'] = req.headers['x-service-key'];
+  // API v1 for the other applications (full-api): their key, and the tag of a cached master answer
+  if (/^\/hris-api\/v1\//.test(req.url)) for (const h of ['x-service-key', 'if-none-match']) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
   busy[w]++; let done = false; const free = () => { if (!done) { done = true; busy[w]--; } };
   res.on('close', free);
   const up = http.request({ host: HOST, port, method: req.method, path: req.url, headers, timeout: 130000 }, (r) => {
