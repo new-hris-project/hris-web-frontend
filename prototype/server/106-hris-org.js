@@ -10,7 +10,6 @@
  [OS,SS].forEach(r=>LIVE.add(r));
  const orgApi=(m,p,b)=>legacyApi('organization',m,p,b);
  const can=b=>canMenu(SS)&&xBtn(SS,b);
- const LEVELS=['A','B','C','D','E','F','G','H','I','J'];
  const int=v=>parseInt(v,10)||0;
  const live=p=>(p||[]).filter(x=>x.nik&&!x.vacant);
  /* everyone recorded in a slot, an inactive holder too (the one to remove first): as the old app (hasPeople) */
@@ -35,14 +34,16 @@
     ?'<div class="org-p'+(p.vacant?' off':'')+(p.changed?' chg':'')+'"><b>'+esc(p.nama_lengkap)+'</b> <span class="mut">'+esc(p.nik||'')+'</span>'+(p.vacant?' '+chip('Inactive, needs a replacement','c-out'):'')+
       (p.warning?'<div class="org-w">'+esc(p.warning).replace(/\n/g,'<br>')+'</div>':'')+'</div>'
     :'<div class="org-p off"><span class="mut">Vacant seat</span></div>').join(''):'<div class="org-p off"><span class="mut">No employee in this position</span></div>';
-  return '<div class="org-c'+(d.is_coordinated?' coord':'')+(d.changed?' chg':'')+'"><div class="org-h"><span class="org-g" title="Level group">'+esc(d.kode_group_tingkat_posisi||'-')+'</span>'+
+  return '<div class="org-c'+(d.is_coordinated?' coord':'')+(d.changed?' chg':'')+'"><div class="org-h"><span class="org-g" title="Level group">'+esc(d.kode_group_tingkat_posisi||'-')+'</span>'+mapTag106(d)+
    '<div style="flex:1;min-width:0"><b>'+esc(nameOf(d))+'</b>'+(d.alias&&d.nama_posisi&&d.alias!==d.nama_posisi?'<div class="mut small">'+esc(d.nama_posisi)+'</div>':'')+
    '<div class="mut small">Layer '+esc(d.layer||'-')+(d.is_coordinated?' · coordinated (dashed line)':'')+(d.changed?' · changed in draft':'')+'</div></div>'+
    '<div class="org-n"><span title="Budget">'+bud+'</span>/<span title="Actual">'+act+'</span>'+(vac?' '+chip(vac+' vacant','c-warn'):'')+'</div>'+(menu||'')+'</div>'+who+'</div>'};
  const branch=(T,d,menu,open)=>{const k=T.kids[String(d.id)]||[];
   return '<li>'+card(d,menu&&menu(d))+(k.length?'<ul class="org-t">'+k.map(x=>branch(T,x,menu,open)).join('')+'</ul>':'')+'</li>'};
  /* the old API may send the chosen slot twice (as the head and in the list): one card per slot */
- const chart=(list,menu)=>{const seen=new Set();list=list.filter(d=>!seen.has(String(d.id))&&seen.add(String(d.id)));if(!list.length)return '<div class="card empty">No position in this structure yet.</div>';const T=tree(list);
+ /* a slot whose position has no job title in the master is kept and marked (needs_mapping from the server, 12-12-2026) */
+const mapTag106=d=>d&&d.needs_mapping?(typeof btPill==='function'?btPill('Needs mapping','amber','The position of this slot has no job title in the master: map it to a job title'):'<span class="mut small" title="The position of this slot has no job title in the master"> · needs mapping</span>'):'';
+const chart=(list,menu)=>{const seen=new Set();list=list.filter(d=>!seen.has(String(d.id))&&seen.add(String(d.id)));if(!list.length)return '<div class="card empty">No position in this structure yet.</div>';const T=tree(list);
   return '<ul class="org-t org-root">'+T.roots.map(d=>branch(T,d,menu)).join('')+'</ul>'};
 
  /* Manpower Planning (dialog_mpp): budget, actual and vacant per level group, this year and last year */
@@ -67,7 +68,7 @@
   const L=(P.all||[]).filter(d=>!P.q||(nameOf(d)+' '+(d.nama_posisi||'')+' '+(d.people||[]).map(p=>p.nama_lengkap+' '+p.nik).join(' ')).toLowerCase().includes(P.q));
   const left='<div class="card" style="padding:12px"><input type="search" placeholder="Search position or employee" value="'+esc(P.q||'')+'" data-recinp="orgvq" aria-label="Search" style="width:100%;margin-bottom:8px">'+
    (P.busy&&!P.all?'<p class="mut">Loading…</p>':'<div class="org-list">'+(L.length?L.map(d=>{const a=live(d.people).length,b=int(d.budget);
-    return '<button type="button" class="org-li'+(P.sel===String(d.id)?' on':'')+'" data-act="orgvsel" data-id="'+esc(String(d.id))+'"><span class="org-g">'+esc(d.kode_group_tingkat_posisi||'-')+'</span><span style="flex:1;min-width:0;text-align:left"><b>'+esc(nameOf(d))+'</b>'+
+    return '<button type="button" class="org-li'+(P.sel===String(d.id)?' on':'')+'" data-act="orgvsel" data-id="'+esc(String(d.id))+'"><span class="org-g">'+esc(d.kode_group_tingkat_posisi||'-')+'</span><span style="flex:1;min-width:0;text-align:left"><b>'+esc(nameOf(d))+'</b>'+mapTag106(d)+
      '<span class="mut small" style="display:block">'+esc(live(d.people).map(p=>p.nama_lengkap).join(', ')||'Vacant')+'</span></span><span class="mut small">'+a+'/'+b+'</span></button>'}).join(''):'<p class="mut">No position found.</p>')+'</div>')+'</div>';
   const C=P.chart,right=!P.sel?'<div class="card empty">Choose a position to see it with the positions below it.</div>':
    '<div class="card" style="padding:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><b>'+esc(C&&C.nama?C.nama:(((P.all||[]).find(d=>String(d.id)===String(P.sel))||{}).alias||((P.all||[]).find(d=>String(d.id)===String(P.sel))||{}).nama_posisi||''))+'</b><div class="row" style="gap:6px">'+
@@ -108,6 +109,11 @@
   go:()=>srvWork('Submitting…',async()=>{const P=xp(SS);try{const j=await orgApi('POST','submit_draft/'+P.data.id);toast(j.message||'Draft submitted');P.edit=false;await detLoad()}catch(e){toast(e.message,'err')}})});
 
  /* the form of a position (dialog_form_so_detail): position or alias, level group, parent, budget, layer, coordinated */
+ /* the level groups of a slot: the job level range of the job title of its position (the user, 12-12-2026); the server sends them
+    with the position (level_groups); without a range every active group of the master Job Level Group */
+ const LG106={};
+ const slotGroups=(v,item)=>{const id=String((v||{}).id_trn_posisi||''),g=LG106[id]||(item&&String(item.kode_posisi)===id?item.level_groups:null);
+  if(g&&g.length)return g;return refRows('/jl_group').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>x.kode).filter(Boolean).sort()};
  const slotForm=(item,parent)=>{const P=xp(SS),all=(P.data&&P.data.detail)||[],isNew=!item;
   const excl=item?below(all,item.id):new Set(),opts=all.filter(x=>!excl.has(String(x.id)));
   const lab=x=>nameOf(x)+' ('+(x.kode_group_tingkat_posisi||'-')+')';
@@ -116,10 +122,11 @@
   recForm({t:isNew?'Add Position':'Edit Position',sub:(P.data&&P.data.nama)||'',w:620,d,
    lab:item&&item.kode_posisi?{id_trn_posisi:item.nama_posisi||String(item.kode_posisi)}:{},
    F:[{k:'id_trn_posisi',l:'Position',t:'pick',w:1,pick:{search:async q=>{const j=await orgApi('GET','trn_posisi?page=1&limit=20&aktif=1'+(q?'&text='+enc(q):''));
+      (j.data||[]).forEach(x=>{LG106[String(x.id)]=x.level_groups||[]});
       return (j.data||[]).map(x=>[String(x.id),(x.nama_posisi||'-')+' · '+(x.nama_department||x.kode_department||'no department')+' · ID '+x.id])}},
-      req:1,msg:'Select a position'},   /* the database keeps a position for every slot: the alias is only the name shown */
+      req:1,msg:'Select a position',clr:['kode_group_tingkat_jabatan']},   /* the database keeps a position for every slot: the alias is only the name shown */
     {k:'alias',l:'Position alias (optional, the name shown instead of the position)',max:100,w:1},
-    {k:'kode_group_tingkat_jabatan',l:'Level group',t:'sel',req:1,opts:()=>LEVELS.map(x=>[x,x]),msg:'Level is required'},
+    {k:'kode_group_tingkat_jabatan',l:'Level group (from the job level range of the job title)',t:'sel',req:1,opts:v=>slotGroups(v,item).map(x=>[x,x]),msg:'Level is required'},
     {k:'id_parent',l:'Parent',t:'sel',req:all.length>0&&!(item&&!item.id_parent),opts:()=>opts.map(x=>[String(x.id),lab(x)]),msg:'Parent is required'},
     {k:'budget',l:'Budget',t:'int',req:1,msg:'Budget is required'},
     {k:'layer',l:'Layer',t:'int',req:1,msg:'Layer is required',chk:v=>{const p=all.find(x=>String(x.id)===String(v.id_parent));return p&&int(v.layer)<=int(p.layer)?'Layer must be more than the layer of the parent ('+p.layer+')':''}},

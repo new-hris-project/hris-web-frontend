@@ -91,7 +91,7 @@ Permintaan user: portal C&B/Onboarding memakai API HRIS, konsep dan hasil C&B sa
 | # | Bagian | Sebelum | Sesudah |
 |---|---|---|---|
 | C1 | Komponen + template + tarif BPJS/PTKP/PPh/biaya jabatan (`PayrollRates`) | query `payroll_2026` | API v1 `masters/*` (`HrisPayroll`, cache 5 menit), fungsi dan bentuk hasil sama |
-| C2 | Pengaturan khusus C&B (jenis/tampil/kategori/rumus/tampil awal komponen, template per perusahaan, rumus BPJS, peta BPJS/NPP/KPP/PPh) | kolom/tabel `payroll_2026`, diubah lewat DB | 9 master `/cnb_setting/*` + layar C&B Proposal Settings (FE `170-hris-cnb-settings.js`) |
+| C2 | Pengaturan khusus C&B (jenis/tampil/kategori/rumus/tampil awal komponen, template per perusahaan, rumus BPJS, peta BPJS/NPP/KPP/PPh) | kolom/tabel `payroll_2026`, diubah lewat DB | 9 master `/cnb_setting/*` + layar C&B Proposal Settings (FE `176-hris-cnb-settings.js`) |
 | C3 | Salary by Criteria (`SalaryCriteria::values`) | pencocokan sendiri di portal atas `mst_kriteria_gaji` | `POST payroll/criteria-amounts`: HRIS mencocokkan dengan aturan payroll/New Employee; label baris dari `matched` |
 | C4 | Cut-off (tanggal mulai PPh/BPJS di kiriman ke New Employee) | `trn_cutoff_period` | `GET payroll/cutoff` (Payroll Policy) |
 | C5 | Baris gaji kiriman ke HRIS (`HrisTransfer::salaryLines`) | template detail + `mst_komponen_gaji.type` | `PayrollRates::templateComponents` (jenis dari C&B Salary Items) |
@@ -142,6 +142,6 @@ Tidak ada tabel atau kolom baru. Yang bertambah: 9 koleksi di `schema.json` (isi
   - `routes/hris-api-v1.php`: `GET payroll/cutoff` (`payroll.periods`), `POST payroll/criteria-amounts` (`payroll.criteria`); `PublicDataController::payrollCutoff`, `criteriaAmounts`, `matchedValues`.
   - `ApiClients::PRESETS['portal']` + `payroll.periods`, `payroll.criteria`.
   - `database/full-api/cnb-settings-from-payroll.sql` (baru).
-- **hris-web-frontend:** `prototype/server/170-hris-cnb-settings.js` (baru, di daftar `scripts/build-hris-server.mjs`): route `/recruitment_cnb_settings` + 9 sub-route `/recruitment_cnb_settings/<tab>` (hak = route induk).
+- **hris-web-frontend:** `prototype/server/176-hris-cnb-settings.js` (baru, di daftar `scripts/build-hris-server.mjs`): route `/recruitment_cnb_settings` + 9 sub-route `/recruitment_cnb_settings/<tab>` (hak = route induk).
 - **portal:** `App\Support\HrisPayroll` (baru), `HrisApi::post()`, `HrisMasters::NAMES['trn_detail_perusahaan']` → `company-locations`; `PayrollRates` ditulis ulang (fungsi publik sama; `pphTemplate()->id` = kode, `pphComponents(string $kode)`, `name()` baru); `SalaryCriteria::values()` → API (fungsi pencocokan murni tetap untuk test-nya); `HrisTransfer::byCutoff/salaryLines`, `CnbProposalSheet::membership`, `CnbProposalController` (nama), `HrisPreview` (nama master payroll); `AppServiceProvider` tanpa `db_payroll`; `.env.example` tanpa `DB_PAYROLL_DATABASE`.
 
