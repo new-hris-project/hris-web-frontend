@@ -10,7 +10,6 @@
  [OS,SS].forEach(r=>LIVE.add(r));
  const orgApi=(m,p,b)=>legacyApi('organization',m,p,b);
  const can=b=>canMenu(SS)&&xBtn(SS,b);
- const LEVELS=['A','B','C','D','E','F','G','H','I','J'];
  const int=v=>parseInt(v,10)||0;
  const live=p=>(p||[]).filter(x=>x.nik&&!x.vacant);
  /* everyone recorded in a slot, an inactive holder too (the one to remove first): as the old app (hasPeople) */
@@ -108,6 +107,11 @@
   go:()=>srvWork('Submitting…',async()=>{const P=xp(SS);try{const j=await orgApi('POST','submit_draft/'+P.data.id);toast(j.message||'Draft submitted');P.edit=false;await detLoad()}catch(e){toast(e.message,'err')}})});
 
  /* the form of a position (dialog_form_so_detail): position or alias, level group, parent, budget, layer, coordinated */
+ /* the level groups of a slot: the job level range of the job title of its position (the user, 12-12-2026); the server sends them
+    with the position (level_groups); without a range every active group of the master Job Level Group */
+ const LG106={};
+ const slotGroups=(v,item)=>{const id=String((v||{}).id_trn_posisi||''),g=LG106[id]||(item&&String(item.kode_posisi)===id?item.level_groups:null);
+  if(g&&g.length)return g;return refRows('/jl_group').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>x.kode).filter(Boolean).sort()};
  const slotForm=(item,parent)=>{const P=xp(SS),all=(P.data&&P.data.detail)||[],isNew=!item;
   const excl=item?below(all,item.id):new Set(),opts=all.filter(x=>!excl.has(String(x.id)));
   const lab=x=>nameOf(x)+' ('+(x.kode_group_tingkat_posisi||'-')+')';
@@ -116,10 +120,11 @@
   recForm({t:isNew?'Add Position':'Edit Position',sub:(P.data&&P.data.nama)||'',w:620,d,
    lab:item&&item.kode_posisi?{id_trn_posisi:item.nama_posisi||String(item.kode_posisi)}:{},
    F:[{k:'id_trn_posisi',l:'Position',t:'pick',w:1,pick:{search:async q=>{const j=await orgApi('GET','trn_posisi?page=1&limit=20&aktif=1'+(q?'&text='+enc(q):''));
+      (j.data||[]).forEach(x=>{LG106[String(x.id)]=x.level_groups||[]});
       return (j.data||[]).map(x=>[String(x.id),(x.nama_posisi||'-')+' · '+(x.nama_department||x.kode_department||'no department')+' · ID '+x.id])}},
-      req:1,msg:'Select a position'},   /* the database keeps a position for every slot: the alias is only the name shown */
+      req:1,msg:'Select a position',clr:['kode_group_tingkat_jabatan']},   /* the database keeps a position for every slot: the alias is only the name shown */
     {k:'alias',l:'Position alias (optional, the name shown instead of the position)',max:100,w:1},
-    {k:'kode_group_tingkat_jabatan',l:'Level group',t:'sel',req:1,opts:()=>LEVELS.map(x=>[x,x]),msg:'Level is required'},
+    {k:'kode_group_tingkat_jabatan',l:'Level group (from the job level range of the job title)',t:'sel',req:1,opts:v=>slotGroups(v,item).map(x=>[x,x]),msg:'Level is required'},
     {k:'id_parent',l:'Parent',t:'sel',req:all.length>0&&!(item&&!item.id_parent),opts:()=>opts.map(x=>[String(x.id),lab(x)]),msg:'Parent is required'},
     {k:'budget',l:'Budget',t:'int',req:1,msg:'Budget is required'},
     {k:'layer',l:'Layer',t:'int',req:1,msg:'Layer is required',chk:v=>{const p=all.find(x=>String(x.id)===String(v.id_parent));return p&&int(v.layer)<=int(p.layer)?'Layer must be more than the layer of the parent ('+p.layer+')':''}},

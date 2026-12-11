@@ -51,7 +51,9 @@
  *    of its job levels; a job title takes the groups of the job levels between its level start and level end. The server sends
  *    the same as ptk_order / level_groups (JobLevelRange). */
 (function(){
- const lv=()=>{const o={};refRows('/tingkat_jabatan').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&x.kode_jl_group&&x.lower_point!==''&&x.lower_point!=null&&!isNaN(+x.lower_point)).forEach(x=>{o[x.kode]={g:x.kode_jl_group,lo:+x.lower_point,hi:isNaN(+x.upper_point)||x.upper_point===''?+x.lower_point:+x.upper_point}});return o};
+ // as JobLevelRange: by points (a level without points is left out); only when no level has points, by the codes in natural order
+ const lv=()=>{const o={},num=v=>v!==''&&v!=null&&!isNaN(+v),R=refRows('/tingkat_jabatan').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&x.kode_jl_group),pts=R.some(x=>num(x.lower_point));
+  (pts?R.filter(x=>num(x.lower_point)):R.slice().sort((a,b)=>String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true,sensitivity:'base'}))).forEach((x,i)=>{o[x.kode]=pts?{g:x.kode_jl_group,lo:+x.lower_point,hi:num(x.upper_point)?+x.upper_point:+x.lower_point}:{g:x.kode_jl_group,lo:i,hi:i}});return o};
  window.ptkOrder173=()=>{const m={};Object.values(lv()).forEach(l=>{m[l.g]=Math.min(m[l.g]??Infinity,l.lo)});return Object.keys(m).sort((a,b)=>m[a]-m[b])};
  window.titleGroups173=(s,e)=>{const L=lv(),a=L[s],b=L[e||s];if(!a||!b)return [];const lo=Math.min(a.lo,b.lo),hi=Math.max(a.hi,b.hi),ord=ptkOrder173();
   return [...new Set(Object.values(L).filter(l=>l.lo>=lo&&l.lo<=hi).map(l=>l.g))].sort((x,y)=>ord.indexOf(x)-ord.indexOf(y))};
