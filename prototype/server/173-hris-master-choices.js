@@ -2,7 +2,7 @@
  * Report: docs/audit-hardcoded-choices.md.
  * A. Personal Data Center > Family: Marital Status offers the names of the master Status Pernikahan (the server only takes those;
  *    "Married" / "Not Married" were refused). A value that is no longer in the master stays selectable on its own row.
- * B. Job Level Category: PTK Order is the rank A to J; "I" was missing. */
+ * B. (see E: PTK Order follows the job levels) */
 (function(){
  if(typeof secSpec==='function'&&typeof optList==='function'){
   const _secSpec173=secSpec;
@@ -10,8 +10,6 @@
    const names=actNames('/status_pernikahan');if(!names.length)return s;
    return s.replace(/(#kawin:sel=)[^|>]*/,(m,a)=>a+optList(names,(v||{}).kawin))};
  }
- const c=CFG['/jl_group'],f=c&&(c.F||[]).find(x=>x.k==='urutan_ptk'&&x.type==='sel');
- if(f)f.opts='ABCDEFGHIJ'.split('');
 })();
 
 /* C. New masters (the user, 11-12-2026: "perlu"): Bank Account Type, Blood Type, Family Employment Status, Education Result,
@@ -48,3 +46,18 @@
 /* D. THR Setup: the base of the additional item is a salary item of the master (empty = the performance allowance item of the
  *    Payroll Settings), not the words "Tunjangan Prestasi" in code (the user, 11-12-2026: "jgn hardcode ya. Settingan boleh"). */
 (function(){const c=CFG['/thr_setup'],f=c&&(c.F||[]).find(x=>x.k==='add_basis'&&x.type==='sel');if(f)f.opts=['Salary item','Basic salary','Basic salary + fixed allowances']})();
+
+/* E. PTK order (the user, 12-12-2026: "ikut rentang Job Title"): not typed any more. A Job Level Group ranks by the lowest point
+ *    of its job levels; a job title takes the groups of the job levels between its level start and level end. The server sends
+ *    the same as ptk_order / level_groups (JobLevelRange). */
+(function(){
+ const lv=()=>{const o={};refRows('/tingkat_jabatan').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&x.kode_jl_group&&x.lower_point!==''&&x.lower_point!=null&&!isNaN(+x.lower_point)).forEach(x=>{o[x.kode]={g:x.kode_jl_group,lo:+x.lower_point,hi:isNaN(+x.upper_point)||x.upper_point===''?+x.lower_point:+x.upper_point}});return o};
+ window.ptkOrder173=()=>{const m={};Object.values(lv()).forEach(l=>{m[l.g]=Math.min(m[l.g]??Infinity,l.lo)});return Object.keys(m).sort((a,b)=>m[a]-m[b])};
+ window.titleGroups173=(s,e)=>{const L=lv(),a=L[s],b=L[e||s];if(!a||!b)return [];const lo=Math.min(a.lo,b.lo),hi=Math.max(a.hi,b.hi),ord=ptkOrder173();
+  return [...new Set(Object.values(L).filter(l=>l.lo>=lo&&l.lo<=hi).map(l=>l.g))].sort((x,y)=>ord.indexOf(x)-ord.indexOf(y))};
+ const c=CFG['/jl_group'];
+ if(c){c.F=(c.F||[]).filter(f=>f.k!=='urutan_ptk');c.C=(c.C||[]).filter(f=>f.k!=='urutan_ptk');c.dk=(c.dk||[]).filter(k=>k!=='urutan_ptk');
+  c.su='Groups job levels for reporting. One job level can be in one group only. The PTK order follows the job levels: a group ranks by the lowest point of its job levels, and a job title takes the groups between its level start and level end.'}
+ // PTK Rule: the lowest requester group is chosen from the groups in PTK order
+ optsFrom37('/ptk_rule','lowest_requester_group',()=>{const act=new Set(refRows('/jl_group').filter(g=>g.aktif!=='Inactive'&&g.status!=='Inactive').map(g=>g.kode)),o=ptkOrder173().filter(g=>act.has(g));return o.concat([...act].filter(g=>!o.includes(g)).sort())});
+})();
