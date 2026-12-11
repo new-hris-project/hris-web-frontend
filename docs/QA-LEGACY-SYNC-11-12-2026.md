@@ -1,4 +1,4 @@
-# QA LegacySync: atasan dan posisi karyawan — 11-12-2026
+# QA LegacySync: atasan, posisi karyawan, dan kota besar — 11-12-2026
 
 Permintaan pengguna (11-12-2026): tambahkan penyalinan dua data yang dibaca aplikasi lain tetapi belum diisi LegacySync:
 - `mst_biodata.nik_superior_01/02` (atasan karyawan)
@@ -14,6 +14,8 @@ Konsep LegacySync lain (hapus lalu isi ulang tiap tabel) **tidak diubah**; perba
 | L2 | `mst_biodata.nik_superior_02` = atasan dari atasan itu | OK |
 | L3 | `trn_riwayat_posisi` diisi satu baris per karyawan: kotak (`trn_posisi`) karyawan | OK |
 | L4 | Temuan: kotak `trn_posisi` yang dibuat langsung di database lama hilang setiap sync | Catatan (tidak diubah) |
+| L5 | Kota besar Business Trip (`mst_kota.is_kota_besar`, `tampil_regional`) tidak lagi hilang saat sync: isian baru di master City HRIS + pengisian awal dari data lama | OK |
+| L6 | Uji salinan semua tabel yang ditimpa LegacySync (lihat bagian "Uji salinan") | OK |
 
 ## Sebelum → Sesudah
 
@@ -45,6 +47,32 @@ Konsep LegacySync lain (hapus lalu isi ulang tiap tabel) **tidak diubah**; perba
 - Di production, kotak dibuat lewat master HRIS sehingga aman. Yang berisiko hanya kotak yang dibuat langsung di database lama (skrip, aplikasi lama).
 - Ini masuk diskusi perbaikan konsep LegacySync.
 
+**L5 Kota besar (permintaan pengguna 11-12-2026, setelah diskusi LegacySync)**
+- Sebelum:
+  - Master City HRIS (`/kota`) hanya punya Province, Code, Name, BPJS TK Location Code. Kolom lama `mst_kota.is_kota_besar` dan `tampil_regional` tidak ada di HRIS; aplikasi HRIS lama juga tidak punya form untuknya (diisi langsung di database).
+  - LegacySync menulis ulang `mst_kota` dari HRIS, sehingga semua kota kembali ke nilai bawaan (`is_kota_besar` = 0, `tampil_regional` = 1).
+  - Akibat: Business Trip (`DinasRuleService`, `HrMasterController::get_kota` `area`) menolak semua trip Domestic National dan International (hanya ke kota besar), dan HR tidak punya tempat untuk mengisinya lagi.
+- Sesudah:
+  - Form City HRIS punya "Big City (Business Trip)" dan "Show for Regional Trip" (Yes/No); kolom daftar + detail "Big City" dan "Regional Trip".
+  - LegacySync menulis Yes/No HRIS menjadi 1/0. Kota yang belum punya jawaban di HRIS memakai nilai tabel lama (bukan nilai bawaan), jadi tidak ada yang hilang walau langkah pengisian awal terlupa.
+  - Perintah sekali jalan `php artisan hris:legacy-city-flags [--dry]`: mengisi kedua isian dari `mst_kota` lama untuk kota HRIS yang belum punya jawaban; jawaban yang sudah ada di HRIS tidak diubah. Satu baris audit (`user_code` system, route `/kota`). Dijalankan lagi = 0 kota.
+  - Lokal: dijalankan, 2138 kota terisi; kota besar JAKA, KLUMPUR, MEDAN, SIN (dari skrip uji BT).
+
+## Uji salinan (L6)
+
+LegacySync + LegacyDetailsSync dijalankan terhadap **salinan** semua tabel yang ditimpa (database lama asli tidak disentuh, salinan dihapus lagi), lalu dibandingkan kolom per kolom dengan aslinya.
+
+| Tabel | Yang terjadi | Penilaian |
+|---|---|---|
+| `mst_kota` | sebelum L5: `is_kota_besar` 4 kota kembali 0. Sesudah L5: tidak ada yang hilang; hanya perubahan yang memang dibuat di HRIS | OK |
+| `mst_biodata` | +2 karyawan baru dari HRIS; `nik_superior_01` FITRI kosong (di HRIS tanpa atasan); 1 `tanggal_resign` mengikuti HRIS | benar (HRIS sumber) |
+| `trn_riwayat_detail_perusahaan`, `_tipe_karyawan`, `_tingkat_jabatan` | +2 baris; 1 baris berubah mengikuti HRIS; tidak ada riwayat terpotong (lokal 1 baris per karyawan) | benar |
+| `trn_posisi`, `trn_department` | 3 + 1 baris yang hanya ada di database lama hilang (3 dari skrip uji, L4) | aman di lokal; cek di production |
+| 19 master lain, `trn_hari_libur`, `trn_detail_perusahaan`, `mst_talent_request_rule`, keluarga, pendidikan, kartu, pengalaman, kontak darurat | tidak berubah | OK |
+| `mst_biodata.nomor_npwp` | lokal semua berisi nilai bawaan kolom `'1'` (bukan NPWP asli); tetap `'1'` | OK di lokal; cek isi production |
+
+Siapa yang menulis tabel-tabel itu (dicek di kode): ESS, api-users-new, portal, login kandidat, psikotes tidak ada. Kode HRIS lama di hris-backend (`EmployeeController`, `HRMasterInputController`, `HRTransaksi*Controller`, `SystemOrgController`, `TalentRequestRuleController`) menulis semuanya, tetapi rutenya tertutup di HRIS baru. Attendance Correction Setting (Time ESS) menyimpan ke `ess_master.mst_setting_attendance`, bukan `mst_perusahaan`.
+
 ## Matriks test
 
 | # | Skenario | Hasil |
@@ -60,12 +88,19 @@ Konsep LegacySync lain (hapus lalu isi ulang tiap tabel) **tidak diubah**; perba
 | 9 | Di salinan: query ESS `PositionName` memberi nama jabatan untuk semua karyawan aktif (192/194; 2 sisanya sudah resign), sama dengan jabatan HRIS | OK |
 | 10 | Di salinan: atasan 01 sama dengan data lama untuk 191/192; beda 1 = FITRI, atasan dummy diisi manual di database lama, di HRIS tanpa atasan (HRIS sumber utama) | OK |
 | 11 | Tabel struktur di salinan tidak berubah (196/197 baris) | OK |
+| 12 | `hris:legacy-city-flags --dry`: hanya menghitung (MDN belum berubah) | OK (`LegacySyncTest`) |
+| 13 | Pengisian awal: kota tanpa jawaban diisi dari tabel lama; jawaban HRIS (SBY `No`, BDG `Yes`) tetap; kota baru yang tidak ada di tabel lama dilewati; versi +1; audit `system`; dijalankan lagi = 0 | OK |
+| 14 | Sync: Yes/No → 1/0; kota tanpa jawaban memakai nilai tabel lama; kota baru tanpa jawaban = nilai bawaan | OK |
+| 15 | Lokal: `hris:legacy-city-flags` → 2138 kota, kota besar JAKA, KLUMPUR, MEDAN, SIN; dijalankan lagi = 0 | OK |
+| 16 | Layar City (uatadmin): kolom Big City + Regional Trip, detail, form Yes/No; Medan Krio diubah ke Yes → tersimpan (`is_kota_besar` Yes), lalu dikembalikan ke No | OK |
+| 17 | Uji salinan sesudah L5: `mst_kota` tanpa kolom yang hilang; perubahan Medan Krio (0→1) ikut tersalin | OK |
+| 18 | Test lain: `MasterTest` 11, `TripTest` 1, `BusinessTripTest` 5, `RecruitmentBridgeTest` 4, `EmployeeTest` 11 OK. `NewEmployeeTest` 9 gagal juga tanpa perubahan ini (aturan penomoran NIK, bukan regresi) | OK |
 
-Test: `LegacySyncTest` 3 OK, `OrganizationTest` 3 OK. Database salinan uji sudah dihapus; database lama lokal asli tidak disentuh. Lokal tetap `HRIS_LEGACY=off`.
+Test: `LegacySyncTest` 4 OK (37 assertion), `OrganizationTest` 3 OK. Database salinan uji sudah dihapus; database lama lokal asli tidak disentuh. Lokal tetap `HRIS_LEGACY=off`.
 
 ## Skema DB
 
-Tidak berubah. Kolom `nik_superior_01/02` dan tabel `trn_riwayat_posisi` sudah ada di database lama.
+Tidak berubah. Kolom `nik_superior_01/02`, tabel `trn_riwayat_posisi`, dan kolom `mst_kota.is_kota_besar`/`tampil_regional` sudah ada di database lama. Isian kota besar HRIS disimpan di JSON `master_records.data` (tanpa kolom baru).
 
 ## Perubahan field & kontrak data (untuk developer / AI)
 
@@ -78,3 +113,9 @@ Tidak berubah. Kolom `nik_superior_01/02` dan tabel `trn_riwayat_posisi` sudah a
 - Aplikasi pembaca yang terdampak (tanpa perubahan kode):
   - api-employee-self-service: `PositionName`, `SyncController`, `TeamController`, approval/notifikasi atasan, `PendingApprovalService`, IDP/Talent resource.
   - api-users-new: `TrnRiwayatPosisiModel`.
+- **Master City `/kota` (`resources/hris/schema.json`)**: field baru `is_kota_besar` dan `tampil_regional`, tipe `bool` (`Yes`/`No`, tidak wajib). Disimpan di `master_records.data`. API master HRIS (`MasterController`, validasi `FieldRules` tipe `bool`) menerima dan mengirim keduanya.
+- FE `prototype/server/98-hris-bt-master.js`: `CFG['/kota']` + form "Big City (Business Trip)#is_kota_besar:bool", "Show for Regional Trip#tampil_regional:bool"; kolom "Big City", "Regional Trip".
+- `LegacySync`: `mst_kota.is_kota_besar`/`tampil_regional` = `Yes` → 1, `No` → 0, kosong → nilai `mst_kota` lama (metode baru `oldCityFlags($m)`; bila kolom lama tidak ada, nilai bawaan).
+- Perintah baru `hris:legacy-city-flags {--dry}` (`App\Console\Commands\HrisLegacyCityFlags`): sekali sebelum `HRIS_LEGACY=on`; dicatat di `CATATAN-SETTING-PRODUCTION.txt` no. 7.
+- `LegacySyncTest::tearDown` mengosongkan `employees.manager_employee_id`: test atasan meninggalkan karyawan yang saling menunjuk, yang membuat pembersihan `employees` di test berikutnya gagal (foreign key).
+

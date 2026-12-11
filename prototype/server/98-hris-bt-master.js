@@ -254,3 +254,9 @@ const BTM={
  ACT.btcdelok=id=>{const [r,xid]=id.split('|');S.modal=null;
   srvWork('Saving…',async()=>{try{const j=await btApi('DELETE',r.slice(1)+'/'+xid);toast(j.message||'Deactivated');load(r)}catch(e){toast(e.message,'err');render()}})};
  const _go98c=go;go=function(r){if(BTC[r]){const P=xp(r);P.st='';P.pg=1}return _go98c.apply(this,arguments)}}
+
+/* Master City: Big City and Show for Regional Trip (the user, 11-12-2026). Business Trip reads them in the old mst_kota: a National or
+   International trip goes only to big cities, a Regional trip lists the cities shown for regional trips. LegacySync copies them there. */
+(function(){const c=typeof CFG!=='undefined'&&CFG['/kota'];if(!c||c.F.some(f=>f.k==='is_kota_besar'))return;
+ c.F=c.F.concat(pform('Big City (Business Trip)#is_kota_besar:bool|Show for Regional Trip#tampil_regional:bool'));
+ c.C.splice(Math.max(0,c.C.findIndex(x=>/created/i.test(x.l))),0,{l:'Big City',k:'is_kota_besar'},{l:'Regional Trip',k:'tampil_regional'})})();
