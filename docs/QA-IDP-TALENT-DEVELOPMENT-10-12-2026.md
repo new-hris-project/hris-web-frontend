@@ -11,7 +11,7 @@ Permintaan pengguna:
 | # | Perbaikan | Repo |
 |---|---|---|
 | D1 | Menu IDP HRIS memakai tabel `talent_development` (sebelumnya `module_records` `/idp`, tidak tersambung ke mobile) | backend + frontend |
-| D2 | Menu Talent Development HRIS = ringkasan IDP dari `talent_development` (sama dengan HRIS lama, read only) | backend + frontend |
+| D2 | ~~Menu Talent Development HRIS = ringkasan IDP~~ → diganti TD1–TD6 (bagian "IDP dan Talent Development dipisah") | backend + frontend |
 | D3 | Hak "lihat semua" IDP/Talent/karyawan di mobile ESS dari User Group HRIS, bukan tabel `informance.roles_00_*` | backend + api-ess |
 | D4 | api-ess tidak lagi memakai database informance sama sekali | api-ess |
 | D5 | Jabatan kosong di IDP (riwayat posisi tabel lama tidak diisi HRIS baru) diisi dari data karyawan HRIS | backend |
@@ -148,6 +148,124 @@ Observasi:
 - O4: foto entri pada mode online tidak tampil, karena server mengirim path file, bukan isi base64. Ini sudah tercatat di komentar kode sebelumnya. Mode offline (Download) menampilkan foto.
 - O5: Talent Development di mobile tetap kosong sampai ada program `trn_talent_development` (lihat O2).
 
+## Lanjutan 10-12-2026 (malam): IDP dan Talent Development dipisah
+
+Koreksi pengguna: IDP dan Talent Development adalah **2 fitur yang berbeda**. IDP memakai tabel IDP (`trn_idp*`), sedangkan Talent Development memakai tabel development (`trn_talent_development*`). Keduanya perlu diperbaiki di HRIS dan mobile ESS.
+
+Bagian ini **menggantikan D2** dan menjawab **O2** dan **O5**: program Talent Development sekarang dibuat di HRIS.
+
+| # | Sebelum | Sesudah | Repo |
+|---|---|---|---|
+| TD1 | Menu Talent Development HRIS = ringkasan IDP (`IdpController::get_talent_development`, read only) | Layar sendiri atas `talent_development.trn_talent_development*`: daftar (cari, filter Active/Canceled/All), Detail (target + progres dari mobile + review), Add/Edit (halaman), Cancel (alasan wajib), Paste from Excel untuk target | backend + frontend |
+| TD2 | Tidak ada cara membuat program Talent Development (dulu aplikasi Talent Acquisition), jadi My Task mobile tab Talent Development kosong | HR membuat program di HRIS (leader, staff, deskripsi, target harian/mingguan/bulanan/tahunan + due date + deskripsi). Program langsung muncul di My Task staff dan My Mentee leader | backend + frontend |
+| TD3 | – | Target yang sudah punya progres dari mobile **terkunci** (tidak bisa diubah/dihapus); staff tidak bisa diganti bila sudah ada progres. Dicek di layar dan di API | backend + frontend |
+| TD4 | Mobile: detail target Talent menampilkan Competency/Target (qty) milik IDP yang kosong; Program = judul generik | Competency/Target qty hanya untuk IDP; target Talent menampilkan **Description**; Program = deskripsi program | api-ess + mobile |
+| TD5 | Mobile: subtitle kartu Talent "Leader EKO ·" (titik di akhir karena TD tidak punya tanggal periode) | "Leader EKO PURNOMO DUMMY", lalu deskripsi program (maks. 2 baris) | mobile |
+| TD6 | Mobile: caption entri mentee "@n of @qty" untuk target tanpa qty | "Logged by @value" (id: "Dicatat oleh @value") | mobile |
+
+### Perubahan field & kontrak data (Talent Development)
+
+**hris-backend**
+- Model baru (`app/Models`):
+  - `TrnTalentDevelopmentModel` (`trn_talent_development`, key string, relasi leader/staff/biodata_create/biodata_cancel/tdTargets, scope `withJobAtRegistration`)
+  - `TrnTalentDevelopmentTargetModel`, `TrnTalentDevelopmentActualModel`, `TrnTalentDevelopmentActualReviewModel`, `TrnTalentDevelopmentActualFileModel`
+- Controller baru `App\Http\Controllers\TalentDevelopmentController` (rute lama `routes/api.php`, blok TALENT DEVELOPMENT; dipanggil HRIS lewat `/hris-api/development/{path}`):
+  - `GET talent_development?page&limit&text&status=active|canceled|all` → `{total_data, total_pages, page, data[]}`. **Kunci berubah** dari versi ringkasan IDP (`total_page`, `current_page`).
+  - `GET talent_development/{id}` → satu program + target + actual (`talent_development_actuals`: id, actual_date, deskripsi, created_by_name, created_at, files_count, reviews[review, people_comment, creator_name, created_at]).
+  - `POST talent_development` dan `PUT talent_development/{id}`, body:
+    ```
+    {nik_leader, nik_staff, deskripsi (wajib, maks 5000),
+     talent_development_targets: [{id?, target (wajib, maks 100), periode: daily|weekly|monthly|yearly, due_date: Y-m-d, deskripsi? (maks 5000)}]}
+    ```
+    - Target: 1–50.
+    - Leader dan staff wajib berbeda dan masih aktif (`mst_biodata.tanggal_resign` kosong).
+  - `PUT cancel_talent_development/{id} {cancel_reason}` (wajib, maks 1000). Program yang sudah batal ditolak.
+  - Aturan edit:
+    - target ber-actual tidak bisa diubah/dihapus;
+    - `nik_staff` tidak bisa diganti bila ada actual;
+    - id target dari program lain ditolak;
+    - target baru mendapat nomor urut berikutnya;
+    - target tanpa actual yang tidak dikirim lagi dihapus.
+  - Baris daftar (`map_td`): id, nik/nama/jabatan leader & staff, deskripsi, created_at, created_by_name, cancel, canceled_reason/at/by_name, targets_count, actuals_count, last_actual_date, periods, `talent_development_targets[]` (id, target, deskripsi, periode, due_date, actuals_count, last_actual_date).
+  - Nomor: program `TD` + `Ym` + 4 digit (mis. TD2026120001; `lockForUpdate`); target `{id}-nn`.
+  - `created_by`/`updated_by`/`canceled_by` = NIK user bila ada di `mst_biodata` (FK), selain itu null.
+  - Pesan dalam bahasa Inggris.
+- `IdpController::get_talent_development` (ringkasan IDP) **dihapus**; rute `GET talent_development` kini ke `TalentDevelopmentController`. `target_nilai` tetap (dipakai IDP).
+- `config/access_routes.php`:
+  - `GET talent_development`, `GET talent_development/{id}` → `hris_web.development.talent_development.view`
+  - `POST talent_development` → `.create`, `PUT talent_development/{id}` → `.edit`, `PUT cancel_talent_development/{id}` → `.cancel`
+  - `GET searchEmployee` → salah satu dari `idp.view` / `talent_development.view`
+- `DevelopmentAccess::ACTIONS`: `talent_development.create` → tombol **Add**, `.edit` → **Edit**, `.cancel` → **Delete** di menu `/talent_development`.
+
+**api-ess**
+- `TalentDevelopmentActualController::td_target_item`: setiap target kini juga mengirim `deskripsi` (null bila kosong). Program yang sudah dibatalkan sudah tersaring sejak sebelumnya.
+
+**mobile-employee-self-service-ai**
+- `InfTarget.description` baru (`model_development.dart`; JSON `description`): IDP = `keterangan_target`, Talent = `deskripsi`. Diisi oleh mapper online dan offline di `service_informance_api.dart`.
+- `screen_development_entries.dart`: Competency + Target (qty) hanya untuk `ProgramKind.idp`; Description tampil bila ada; Program (Talent) = `p.description ?? p.title`.
+- `screen_development.dart`: subtitle kartu tanpa " · " kosong; deskripsi program Talent di bawahnya.
+- `screen_development_mentee.dart` + `id.dart`: kunci terjemahan baru `Logged by @value`.
+
+**hris-web-frontend**
+- `110-hris-idp.js`, bagian Talent Development ditulis ulang:
+  - daftar: kolom No (tautan Detail), Staff · Leader, Description, Targets · progress, Status (+ Edit/Cancel di bawahnya); filter `CHG.tdst`
+  - modal `tdd` (Detail), `tdc` (Cancel), `tdp` (Paste from Excel: kolom Target | Periode | Due Date | Description, tab-separated, baris judul dilewati, tanggal yyyy-mm-dd atau dd/mm/yyyy)
+  - halaman form `tdFormView` dengan pemilih karyawan dan validasi `tdCheck`
+
+### Matriks test (Talent Development)
+| # | Langkah | Hasil |
+|---|---|---|
+| T24 | API: buat TD2026120001 (staff TEGUH, leader EKO, 2 target). Ditolak: leader = staff, tanpa target, periode salah | OK |
+| T25 | HRIS: Add TD2026120002 (staff ARIEF, leader FITRI) dengan Paste from Excel 2 target | OK |
+| T26 | Mobile TEGUH: My Task › Talent Development (badge 2) menampilkan target; detail target menampilkan Description + Program | OK (setelah TD4) |
+| T27 | Mobile TEGUH: Log progress "Laporan navigasi harian" (foto + teks) → Saved to the server, status Waiting for review | OK |
+| T28 | HRIS Detail TD2026120001: Progress (1) dengan entri dari mobile (tanggal, oleh TEGUH, teks, 1 foto) | OK |
+| T29 | HRIS Edit: target -01 terkunci ("1 entry in mobile ESS · locked", input dan Remove nonaktif), pemilih Staff nonaktif | OK |
+| T30 | API (di luar layar): hapus target terkunci, ubah target terkunci, ganti staff, id target program lain → semua ditolak. Ubah target -02 + tambah target -03 (yearly) → tersimpan | OK |
+| T31 | HRIS Cancel TD2026120002 (alasan wajib) → status Canceled; api-ess `GET talent_development` ARIEF (staff) dan FITRI (leader) → kosong | OK |
+| T32 | Mobile kartu Talent: "Leader EKO PURNOMO DUMMY" + deskripsi program, target yearly tampil di Periodic | OK (setelah TD5) |
+| T33 | `DevelopmentTest` 3 OK (54 assertion; tes baru CRUD + kunci + cancel, di dalam transaksi yang di-rollback), `BusinessTripTest` 5 OK. `CheckAccessTest` 1 gagal = kunci medical lama, bukan regresi | OK |
+| T34 | Mobile `flutter analyze` bersih, `flutter test` 229 OK (5 skip) | OK |
+
+Observasi:
+- O6: progres kartu Talent tetap 0% sampai entri direview leader (logika lama mobile, sama dengan IDP).
+- Penilaian bintang tetap disembunyikan (keputusan pengguna "tidak perlu penilaian dulu"); O1 tetap terbuka.
+
 ## Skema DB
 
-Tidak ada perubahan tabel atau skema. Data uji: IDP202612001 (aktif) dan IDP202612002 (canceled) di `talent_development`.
+Tidak ada perubahan tabel atau skema. Data uji di `talent_development`:
+- IDP202612001 (aktif) dan IDP202612002 (canceled)
+- TD2026120001 (aktif, 3 target, 1 entri dari mobile) dan TD2026120002 (canceled)
+
+## Lanjutan 11-12-2026: final test mobile (FITRI sebagai mentor)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| E33 | Review entri mentee di mobile: isian "Comment" wajib (pesan "Write a comment first") tetapi labelnya tanpa tanda `*` | Label "Comment *" (`screen_development_entries.dart`, `EssTextField(required: true)`); masuk build terbaru, belum dilihat di layar karena review uji sudah terkirim |
+
+Diuji: tanpa kualitas → "Pick a quality…", tanpa komentar → "Write a comment first", kirim review → "Saved to the server", badge hilang; Talent Development untuk program yang sudah dibatalkan → kosong. Kontrak API tidak berubah; skema DB tidak berubah.
+
+## Lanjutan 11-12-2026: Training History memilih Training Plan (A6, persetujuan pengguna)
+
+Sumber: `TEMUAN-FINAL-TEST-10-12-2026.md` A6. Skema DB **tidak berubah**.
+
+**Sebelum → Sesudah**
+- Sebelum: "Plan no" teks bebas, tidak dicek. HR harus tahu ID plan, dan nilai apa pun diterima.
+- Sesudah:
+  - Field berlabel "Training Plan" berisi daftar plan berstatus **Approved / Closed** ("48 - Pelatihan K3 Alat Berat · 2026-12-20 (closed)"). Plan Rejected/Canceled/Open tidak muncul.
+  - Server menolak plan lain dengan "Pick an approved or closed training plan."
+  - Kosong tetap boleh (training tanpa plan).
+
+**Perubahan field & kontrak data (untuk developer / AI)**
+- `module_records /training_record` `data.plan_no` = **id** record `/training_plan` (angka, string), atau kosong. Data lama (`"48"`) sudah berbentuk ini.
+- `DevelopmentRecords::check()` + parameter opsional `$planStatus` (callable id → status). `ModuleController::planStatus()` dipakai di store/update.
+- `resources/hris/schema.json` `/training_plan.menus.open` + `/training_record`: user Training History boleh **membaca** daftar plan; ubah plan tetap lewat menu Training Plan.
+- FE `56-hris-new.js`: `ACT.xmadd` / `ACT.xmedit` untuk `/training_record` memuat plan (`srvAll`) ke `DB['/__training_plan_pick']` dan mengubah field menjadi `type:'ref'`.
+
+**Test:** `DevelopmentRecordsTest` 1 OK, dengan kasus baru:
+- plan Open ditolak
+- teks "K3-2026" ditolak
+- id tidak ada ditolak
+- plan Approved diterima
+
+Juga OK: `ModuleTest` 4, `DevelopmentTest` 4, `HrRemindersTest` 5. Browser: daftar pilihan hanya #48.

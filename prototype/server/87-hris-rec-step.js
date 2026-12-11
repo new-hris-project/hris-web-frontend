@@ -124,7 +124,7 @@
   const note={not_started:f.jenis_form==='administration_form'?'Waiting for the candidate to upload the documents in Portal 2.':'Not sent yet. The candidate fills it in on the career portal (Portal 2).',
    submitted:(f.submitted_at?'Sent '+rD(f.submitted_at,1)+'.':'Sent.')+' Check it below, then confirm it or reject it to send it back to the candidate.',
    confirmed:f.jenis_form==='profile_form'?'Comes with the application and needs no review. Use Edit when the candidate asks for a change.':'Confirmed by HR.',
-   rejected:'Sent back to the candidate to fix'+(f.catatan?': '+f.catatan:'')+'. It comes back here once they submit it again.'}[f.status]||'';
+   rejected:'Sent back to the candidate to fix'+(f.catatan?': '+String(f.catatan).trim().replace(/[.\s]+$/,''):'')+'. It comes back here once they submit it again.'}[f.status]||'';
   const chip=cnb&&X.cnbChip?X.cnbChip(C,f):cnb&&f.status==='submitted'?tag('Waiting HR','#B45309'):tag((FST[f.status]||[f.status,'#64748B'])[0],(FST[f.status]||[0,'#64748B'])[1]);
   const acts=(f.jenis_form==='profile_form'&&C.c.cv_url?B('View CV','rscv',{sm:1}):'')+(f.jenis_form==='profile_form'&&inProc()&&recCan('recruitment_process.edit_profile')?B('Edit','pfbe',{sm:1,i:'edit'}):'')+
    (canRev&&canDo('confirm_form')?B('Confirm','rsfok',{sm:1,p:1,id:f.jenis_form}):'')+(canRev&&canDo('reject_form')?B('Reject','rsfno',{sm:1,d:1,id:f.jenis_form}):'');
@@ -199,7 +199,9 @@
   const pf=recProf.get();if(pf)pf.can=inProc()&&recCan('recruitment_process.edit_profile');
   const so=stepOf(t);
   if(!so)return top+'<div class="rs-card"><p class="mut" style="margin:0">'+esc(SL(t))+' is not part of the process of '+esc(full(c))+'.</p></div>';
-  const pr=PROG[so.s.progress]||PROG.not_started;
+  // a CV the manager sent back is not "Not Started": the recruiter fixes it and confirms again (QA B28)
+  const sentBack=t==='screening'&&so.s.progress==='not_started'&&((C&&C.proc||{}).screening_review||{}).status==='rejected_manager';
+  const pr=sentBack?['Sent back to recruiter','#DC2626']:PROG[so.s.progress]||PROG.not_started;
   let h='<div class="rs-sum">'+esc('Stage '+so.no+' of '+so.n+' · '+SL(t))+tag(pr[0],pr[1])+(c.status_rekrutmen!=='in_process'?tag((RST[c.status_rekrutmen]||[c.status_rekrutmen])[0],(RST[c.status_rekrutmen]||[0,'#64748B'])[1]):'')+
    (c.cv_url?B('View CV','rscv',{sm:1,i:'dl'}).replace('<button','<button title="Open the CV in a new tab"'):'')+'</div>'+checkCard(t);
   if(t==='screening')h+=notesBox()+review();

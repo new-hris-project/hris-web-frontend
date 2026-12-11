@@ -51,8 +51,35 @@
    (ctx.docs&&ctx.docs.length?tiles:'<p class="mut small" style="margin:0">Waiting for this step to start: the candidate then uploads the documents in Portal 2.</p>')+'</div>'};
  const item=v=>{const [r,i]=String(v).split('|'),ctx=X.ctx(),q=(ctx.docs||[]).find(x=>String(x.id)===r);return [q,q&&(q.items||[]).find(x=>String(x.id)===i)]};
  ACT.rddview=v=>{const [r,i]=item(v);if(i)dl('document-administrations/'+r.id+'/documents/'+i.id+'/file',i.nama_file||((i.dokumen||{}).nama||'document')+'.pdf')};
- ACT.rddup=v=>{const [r,i]=item(v);if(!i)return;pickFile('.pdf,.jpg,.jpeg,.png',f=>{if(!ext(f,['pdf','jpg','jpeg','png']))return toast('Choose a PDF, JPG or PNG file.','err');
-  X.act('Uploading…',async()=>rpApi('POST','document-administrations/'+r.id+'/documents/'+i.id+'/upload',{approve:1,_files:{file:await recFile64(f)}}))})};
+ /* QA B72 (the user 11-12-2026): HR uploading for the candidate types the document's data too, the same fields the candidate types in
+    Portal 2 (portal App\Support\DocumentData::FIELDS); without them a KK uploaded by HR did not reach the New Employee. The KTP is
+    prefilled from the candidate's profile; a document without data fields (CV, ijazah, ...) asks for the file only. */
+ const DIG=(k,l,a,b)=>({k,l,req:1,chk:v=>{const d=String(v[k]||'').replace(/[\s.\-]/g,'');return !d?'':!/^\d+$/.test(d)?'Digits only.':d.length<a||d.length>b?(a===b?'Must be '+a+' digits.':'Must be '+a+' to '+b+' digits.'):''}});
+ const ML=l=>()=>((MS||{})[l]||[]).map(x=>[x.kode,x.nama]);
+ const DOCF={
+  KTP:[DIG('nik','NIK',16,16),{k:'nama',l:'Name',req:1,max:100},{k:'tempat_lahir',l:'Place of birth',t:'pick',list:'kota',pick:{search:async q=>((await rpApi('GET','candidate-masters/kota?limit=50&search='+enc(q))).data||[]).map(x=>[x.kode,x.nama])}},
+   {k:'tanggal_lahir',l:'Date of birth',t:'date',req:1},{k:'jenis_kelamin',l:'Gender',t:'sel',req:1,opts:()=>[['L','Male'],['P','Female']]},
+   {k:'kode_agama',l:'Religion',t:'sel',opts:ML('agama')},{k:'kode_status_pernikahan',l:'Marital status',t:'sel',opts:ML('status_pernikahan')},
+   {k:'kewarganegaraan',l:'Nationality',t:'sel',opts:ML('negara')},{k:'alamat',l:'Address',t:'area',req:1,w:1,max:1000}],
+  KK:[DIG('no_kk','Family card (KK) no.',16,16)],
+  AKTA_NIKAH:[{k:'tanggal_nikah',l:'Marriage date',t:'date',req:1}],
+  NPWP:[{k:'warga_negara',l:'Citizenship',t:'sel',req:1,opts:()=>[['WNI','WNI (the NPWP is the NIK on the KTP)'],['WNA','WNA']]},DIG('no_npwp','NPWP no.',15,16)],
+  REKENING:[{k:'kode_bank',l:'Bank',t:'sel',req:1,opts:ML('bank')},DIG('nomor_rekening','Account no.',5,20),{k:'atas_nama',l:'Account holder',req:1,max:100}],
+  BPJS_KES:[DIG('nomor_kartu','BPJS Kesehatan card no.',13,13)],
+  BPJS_TK:[DIG('nomor_kpj','KPJ no.',11,11)],
+  TRANSKRIP:[{k:'ipk',l:'GPA (0–4; required when the profile has none)',t:'dec',chk:v=>v.ipk!==''&&v.ipk!=null&&(+v.ipk<0||+v.ipk>4)?'GPA is 0 to 4.':''}]};
+ ACT.rddup=async v=>{const [r,i]=item(v);if(!i)return;const ctx=X.ctx(),code=i.kode_dokumen,F=DOCF[code]||[],nm=(i.dokumen||{}).nama||code;
+  let d=Object.assign({},i.data||{}),lab={};
+  if(F.length){await masters();
+   if(code==='KTP'&&!i.data){try{const p=(await rpApi('GET','candidates/'+enc(ctx.kode)+'/detail')).data||{},c=ctx.c||{};
+    d={nik:p.no_identitas||'',nama:[c.nama_depan,c.nama_belakang].filter(Boolean).join(' ')||c.nama||'',tempat_lahir:p.tempat_lahir||'',tanggal_lahir:p.tanggal_lahir||'',jenis_kelamin:p.jenis_kelamin||'',
+     kode_agama:p.kode_agama||'',kode_status_pernikahan:p.kode_status_pernikahan||'',kewarganegaraan:p.kewarganegaraan||'',alamat:(p.alamat_ktp_sama?p.alamat_saat_ini_lengkap||p.alamat_saat_ini:p.alamat_ktp_lengkap||p.alamat_ktp)||''}}catch(e){}}
+   if(d.tempat_lahir)lab.tempat_lahir=LB[d.tempat_lahir]||((await rpApi('GET','candidate-masters/kota?kode='+enc(d.tempat_lahir)).catch(()=>({data:[]}))).data||[{}])[0]?.nama||d.tempat_lahir}
+  recForm({t:'Upload for the candidate',sub:nm+(F.length?' · the file is approved at once; the data goes to the New Employee in HRIS.':' · the file is approved at once.'),w:F.length>2?640:480,d,lab,ok:'Upload',
+   F:[{k:'file',l:'File (PDF, JPG or PNG)',t:'file',req:1,w:1,accept:'.pdf,.jpg,.jpeg,.png',ext:['pdf','jpg','jpeg','png']},...F],
+   go:async b=>{const body={approve:1,_files:{file:await recFile64(b.file)}};
+    if(F.length){const data={};F.forEach(f=>{const x=b[f.k];if(x!==null&&x!==undefined&&x!=='')data[f.k]=f.t==='dec'?+x:String(x).trim()});body.data=data}
+    return rpApi('POST','document-administrations/'+r.id+'/documents/'+i.id+'/upload',body)},after:()=>X.reload()})};
  ACT.rddok=()=>{const ctx=X.ctx(),r=openReq(ctx);if(!r)return;const up=(r.items||[]).filter(i=>i.status==='uploaded'),miss=(r.items||[]).filter(i=>i.wajib!==false&&!['uploaded','approved'].includes(i.status)).length;
   recAsk({t:'Confirm Documents',ok:'Yes',msg:'Approve the '+up.length+' uploaded document(s)?'+(miss===0?' Document administration then passes.':' '+miss+(miss===1?' required document is':' required documents are')+' not uploaded yet; the step passes once they are approved.'),
    go:()=>srvWork('Saving…',async()=>{let n=0;try{for(const i of up){await rpApi('POST','document-administrations/'+r.id+'/documents/'+i.id+'/approve',{uploaded_at:i.uploaded_at});n++}toast(n+' document(s) approved.')}catch(e){toast(esc(e.message),'err')}X.reload()})})};

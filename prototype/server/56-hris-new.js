@@ -201,6 +201,15 @@ ACT.xltprev=()=>{const P=xp(XLT),e=(DB[SRVPDC]||[]).find(x=>x.nik===P.e);if(!e)r
 /* ---------- Training: plan and budget, and the training history of each employee with certificates ----------
    Expiring certificates show in Reminders. The server keeps them as modules. (the user, 04-12-2026) */
 [['Training Plan','/training_plan'],['Training History','/training_record']].forEach(([t,r])=>{L(r,{ti:t,c:'',f:''});navAdd30('dev',N(t,r));XNEW.push(r)});
+/* Training History: the plan is picked from the approved or closed Training Plans (QA A6, the user 11-12-2026); the server keeps
+   the id of the plan in plan_no and refuses another one. Plans that cannot be read (no access) leave the field as it was. */
+{const TH='/training_record',TPK='/__training_plan_pick';
+ const withPlans=fn=>async(...a)=>{const r=(a[1]&&a[1].dataset&&a[1].dataset.r)||a[0],m=XMOD[TH];
+  if(r===TH&&m&&m.fields&&m.fields.plan_no){try{const rows=await srvAll('modules/records?collection='+encodeURIComponent('/training_plan'));
+    DB[TPK]=(rows||[]).filter(x=>['Approved','Closed'].includes(x.status)).map(x=>({__k:String(x.id),nama:(x.data.title||'Plan '+x.id)+' · '+(x.data.start_date||'')+(x.status==='Closed'?' (closed)':'')}));
+    m.fields.plan_no=Object.assign({},m.fields.plan_no,{type:'ref',ref:TPK,label:'Training Plan'})}catch(e){}}
+  return fn(...a)};
+ ACT.xmadd=withPlans(ACT.xmadd);ACT.xmedit=withPlans(ACT.xmedit)}
 /* ---------- Offboarding: the clearance and the exit interview of a leaving employee ----------
    Made by the server when a termination is posted (the user, 04-12-2026); the pages are further below. */
 [['Offboarding Clearance','/offboarding'],['Exit Interview','/exit_interview']].forEach(([t,r])=>{L(r,{ti:t,c:'',f:''});navAdd30('trm-a',N(t,r));XNEW.push(r)});
@@ -523,8 +532,9 @@ EN['Cari NIK...']='Search employee ID...';
  // Business Trip is made again on the ESS data, as in the old HRIS app (the user, 09-12-2026): each screen shows once it is done (98-…)
  const BTON=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|dinas_target_access|dinas_golden_ticket)$/.test(r);
  /* Medical as in the old HRIS app (102-104, the user 10-12-2026) */
+ const TIMEON=r=>/^\/ess_(shift|activity|attendance_correction_setting|mass_leave)$/.test(r);
  const MEDON=r=>/^\/(ess_medical_(dashboard|request|claim|recap|template|template_assignment|type|plafon)|ess_kelas_kamar|generate_medical|log_generate_medical)$/.test(r);
- const OFF=r=>(/^\/(recruitment|ess_|dinas_)/.test(r)&&!RSET(r)&&!BTON(r)&&!MEDON(r))||['/guide_medical'].includes(r);
+ const OFF=r=>(/^\/(recruitment|ess_|dinas_)/.test(r)&&!RSET(r)&&!BTON(r)&&!MEDON(r)&&!TIMEON(r))||['/guide_medical'].includes(r);
  Object.keys(IDX_R).forEach(r=>{if(OFF(r))IDX_R[r].hid=1});
  RCAT.forEach(c=>{c.items=c.items.filter(i=>!OFF(i[1]))});
  for(let i=XNEW.length-1;i>=0;i--)if(OFF(XNEW[i]))XNEW.splice(i,1)}

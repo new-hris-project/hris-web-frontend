@@ -454,3 +454,33 @@ Diuji di UI HRIS (panel browser, user `om.uji`):
 
 Skema DB: **tidak berubah**.
 
+
+## Lanjutan 11-12-2026: final test berurutan (mobile → atasan → OM HRIS)
+
+Trip uji **DNS/2026/12/00012** (FITRI di mobile, simulator iPhone 17 → atasan DINDA → `om.uji` di HRIS): submit → approve → book tiket (bandara "Any") + hotel 2 kamar → FITRI tolak 1 booking → Book again → Confirm all → issue tiket + hotel → mobile Issued → realisasi → Purchase Report + Dashboard. Detail per langkah: `TEMUAN-FINAL-TEST-10-12-2026.md` (root) baris E23–E35.
+
+### Perbaikan (Sebelum → Sesudah)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| E24 | A&T HRIS: flight dengan bandara "Any" tampil "Airplane · - → -" | Kota leg + "(any)", mis. "Padang Sidempuan (any) → Medan (any)" |
+| E25 | Pemohon boleh memilih bandara "Any", OM bisa Book tanpa bandara; sesudah itu **setiap** edit OM pada trip (hapus kamar, dll.) ditolak "Destination 1 Airplane: origin and destination location are required" | Form Book / Book again meminta bandara/stasiun/pelabuhan yang masih kosong (dipilih dari master sesuai kota leg); server menolak Book tanpa itu dan hanya memeriksa baris yang dibooking |
+| E26 | Mobile sheet "Reject this booking?" subjudul "Citilink · - → -" | Kota leg, sama dengan kartu booking |
+| E27 | Tombol ikon nonaktif (hapus kamar terakhir) tampak aktif | Pudar + kursor not-allowed |
+| E29 | Mobile detail trip tidak bisa ditarik untuk memuat ulang; status tetap "Not issued yet" setelah OM issue | Tarik ke bawah memuat ulang detail |
+| E30 | Realise/Edit realisation menolak "1.300.000" ("Use digits only"), padahal Issue menerimanya | Titik/koma ribuan diterima, dikirim digit saja; selain angka → "Invalid price" |
+| E34 | Mobile berbahasa Indonesia: badge "Trip Approved", "Thu 24 Dec", "Domestic", "Round trip", "3 days · 2 nights" tetap Inggris | Diterjemahkan: "Perjalanan disetujui", "Kam 24 Des", "Domestik", "Pulang pergi", "3 hari · 2 malam" |
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- **API `PATCH book_dinas_transport`** (`DinasOMController::book_row`) dan **`PATCH replace_dinas_transport_offer`** (`DinasLifecycleController::replace_offer`, Book again) menerima field opsional baru `origin_location` dan `destination_location` (kode `mst_transport_location`). Hanya mengisi kolom yang masih kosong di `trn_dinas_transport` (yang sudah terisi tetap diubah lewat Edit). Bila tipe transport memakai lokasi (pesawat/kereta/kapal) dan sesudahnya salah satu masih kosong, atau lokasi tidak sesuai tipe/kota leg → ditolak dengan pesan aturan E1 yang sama seperti edit OM.
+- **Service baru:** `DinasBookingService::fill_booking_locations(TrnDinasTransportModel $row, array $input)`; `DinasRuleService::booking_location_refusal($row)` (aturan E1 untuk satu baris, OM = wajib) dan `location_refusal(...)` privat (dipakai juga oleh `check()`; isi aturan tidak berubah, hanya dipindah).
+- **FE `101-hris-bt-detail.js`:** `LEGCITY` / `anyCity` (label kota leg untuk bandara kosong); dialog Book dan Book again menampilkan pemilih Origin/Destination location bila baris belum punya lokasi, dikirim sebagai `origin_location` / `destination_location`.
+- **FE `100-hris-bt-trip.js`:** form Realise/Edit realisation: `harga` dan `biaya_laundry` divalidasi `/^[\d.,\s]*\d[\d.,\s]*$/`, dikirim `String(v).replace(/[^\d]/g,'')` (body API tetap angka saja). CSS `.bt-ib:disabled`.
+- **Mobile ESS:** `DinasBookingCheck.transport(row, fromCity:, toCity:)` (nama kota leg untuk teks booking); `ScreenTripDinasDetail` `onRefresh: c.load`; `tripBadgeText` menerjemahkan badge server (kunci = teks Inggris); `Format.nights(n)` / `Format.days(n)` baru (`helper/format.dart`); `DateFormat` trip menjadi getter agar ikut bahasa aktif; terjemahan baru `Trip Approved`, `@value days`, `HR books it and sends the e-Voucher for you to confirm.`. Test `trip_booking_check_test` disesuaikan (nama booking memakai kota leg).
+- Skema DB **tidak berubah**.
+
+### Test
+
+- Backend: `BusinessTripTest` 5 OK; `DinasBookedChangeTest`, `DinasBusinessTripFixesTest`, `DinasCandidate*`, `DinasConfigurationTest`, dll. OK. `DinasBookingRoundTest` (23 error) dan `DinasDestinationAdjustmentTest` (1 error, tabel SQLite `trn_dinas_hotel` tidak ada) **sudah gagal di HEAD sebelum perubahan ini** (dicek dengan mengembalikan 4 file sementara). Belum ada test otomatis khusus `fill_booking_locations`; diverifikasi E2E di UI.
+- Mobile: `flutter analyze` bersih, `flutter test` 229 OK (5 skip).

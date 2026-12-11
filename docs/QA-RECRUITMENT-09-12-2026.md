@@ -355,3 +355,162 @@ Skema DB: **tidak berubah**.
   - `88` `ACT.rmlet`: tanya penanda tangan bila belum tersimpan
   - `94` `ACT.obpkwtt` dan `pkRun(ids,nik)`
 - Test: HRIS `RecruitmentPortalTest` 11 OK (baru: `test_the_signer_of_a_letter_is_a_member_of_the_group_with_the_button`).
+
+## Lanjutan 11-12-2026: final test web-career
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| F1 | Beranda web-career tanpa lowongan terbuka: panel "Baru dibuka" dan bagian "Sedang dibuka" kosong tanpa kalimat | "Belum ada lowongan yang dibuka saat ini. Silakan cek kembali nanti." (EN: "No vacancies are open right now. Please check back later.") |
+
+Perubahan field & kontrak data: hanya kunci kamus baru `home.noOpenJobs` (web-career `src/i18n/dictionaries/{id,en}.ts`), dipakai `src/app/(public)/page.tsx`. API tidak berubah. Skema DB tidak berubah. Variasi lain (cari `<script>`, filter tak dikenal, lowongan tertutup → 404, ganti bahasa) OK; detail di `TEMUAN-FINAL-TEST-10-12-2026.md` bagian F.
+
+## Lanjutan 11-12-2026: keputusan bagian G no. 7 dan perbaikan kosmetik (persetujuan pengguna)
+
+Sumber temuan: `TEMUAN-FINAL-TEST-10-12-2026.md` (root), bagian B dan G. Skema DB **tidak berubah**.
+
+### Ringkasan
+
+| # | Temuan | Perbaikan | Hasil |
+|---|--------|-----------|-------|
+| B38 | Jadwal psikotes bisa berakhir di masa lalu | Portal + FE 89 menolak akhir tes yang sudah lewat | OK |
+| B46/B69 | Baris "other" C&B kosong memblokir Simpan | Baris kosong (tanpa kode, tanpa jumlah sekarang/diharapkan) dilewati generator | OK |
+| B49 | KPI "Take home pay sekarang" ambigu | Isian kandidat bila ada, kalau tidak jumlah komponen; label menyebut sumbernya | OK |
+| B32 | Format HP / KTP di form lamaran tidak dicek | Portal `ContactFormat` + web-career cek sebelum kirim | OK |
+| B66 | Akta Nikah wajib untuk semua | Tidak diubah: sudah opsional ("Opsional") | Catatan |
+| B72 | HR unggah dokumen untuk kandidat tanpa isian data | Dialog unggah HR meminta isian per dokumen (KTP, KK, NPWP, rekening, BPJS, transkrip, akta nikah) | OK |
+| B27 | Escape di pemilih "Add user" menutup dialog induk | Escape / klik luar kembali ke dialog induk | OK |
+| B28 | Lencana Screening "Not Started" saat CV dikirim balik | Lencana "Sent back to recruiter" | OK |
+| B37 | Kartu "0 of 6 done here" vs halaman step "0 of 5" | Kartu: "x of y milestones" + daftar ✓/○ saat hover | OK |
+| B51 | Payroll 403 `applied-candidates/{kode}` di halaman Offering | Hak baca lewat `/recruitment_cnb_proposal` | OK |
+| B54 | "Terkirim … oleh 9913253149" | Nama pengirim (WINDA RAMADHAN DUMMY) | OK |
+| B56 | Daftar penanda tangan menampilkan username "hrrec.uji" | Nama karyawan HRIS (GILANG WIJAYA DUMMY) | OK |
+| B77 | C&B Approval "join 11 Dec 2026" sebelum kandidat menjawab | Join date kandidat; kosong = "join belum ditentukan" | OK |
+| B17 | Web-career detail lowongan: baris Perusahaan kosong | Baris kosong tidak ditampilkan; sel ganjil terakhir selebar baris. No. PTK tetap (app lama juga) | OK (tsc/eslint; lokal tidak ada lowongan terbuka) |
+| B59 | Portal 2 Dokumen: file pilihan kartu lain hilang setelah Unggah | File + isian yang belum diunggah disimpan per dokumen dan dipulihkan | OK |
+| B5 | Mobile PTK magang: "Magang, intern" dobel | "magang" hanya sekali (di posisi) | OK (analyze/test; tidak dites di simulator) |
+| B6 | Mobile "empty since 11 Dec 2026" (besok) | "terakhir dipegang sampai 10 Des 2026" untuk kursi yang pernah terisi | OK |
+| B7 | Mobile: Durasi tampil untuk Permanen | Disembunyikan untuk Permanent (PMN) | OK |
+| B8 | Mobile: toast "Isi kolom yang wajib" tidak menggulir | Menggulir ke field error paling atas | OK |
+
+### Sebelum → Sesudah
+
+**B38**
+- Sebelum: `tanggal_akhir` cukup `after:tanggal_awal`, sehingga jadwal yang sudah lewat diterima.
+- Sesudah: portal menolak dengan "The test end has already passed: pick a time in the future." FE 89 (`schedErr` + Edit Schedule) menolak lebih dulu dengan pesan yang sama.
+
+**B46/B69**
+- Sebelum: baris "other" tanpa kode dan tanpa jumlah tetap diproses dan memblokir Simpan.
+- Sesudah: dilewati oleh `CnbProposalGenerator`.
+
+**B49**
+- Sebelum: KPI selalu jumlah komponen sekarang.
+- Sesudah: `thp_saat_ini` isian kandidat (label "isian kandidat"), atau jumlah komponen sekarang bila kosong. Selisih proposal dibandingkan dengan angka itu.
+
+**B32**
+- Sebelum: HP "12ab" dan KTP 12 digit diterima.
+- Sesudah:
+  - HP = 8–15 digit (boleh diawali +; spasi, titik, tanda kurung dan tanda hubung diabaikan).
+  - KTP WNI = 16 digit.
+  - Web-career mengecek sebelum kirim: "Nomor HP 8–15 digit, boleh diawali +".
+
+**B72**
+- Sebelum: HR hanya mengunggah file.
+- Sesudah: dialog berisi file + isian data dokumen. KTP diisi awal dari detail kandidat. Dites: KK `3171-0110-0599-0001` → `no_kk` 3171011005990001, lalu Approved.
+
+**B27**
+- Sebelum: Escape di picker menutup picker dan dialog induk, dan pilihan penerima kembali ke default.
+- Sesudah: `closeTop` di 78 memanggil `rpkclose` / `rakno`. Escape pertama kembali ke dialog induk, Escape kedua menutup induk.
+
+**B28**
+- Sebelum: lencana "Not Started" selama review `rejected_manager`.
+- Sesudah: lencana "Sent back to recruiter" (merah).
+
+**B37**
+- Sebelum: "0 of 6 done here".
+- Sesudah: "Step 6 of 6 · 2 of 3 milestones" dengan tooltip "○ Administration Form / ✓ Cost submitted / ✓ Sent to HRIS".
+- Angka checklist halaman step (syarat Pass) tetap terpisah karena definisinya berbeda.
+
+**B51**
+- Sebelum: payroll.uji 403 pada `GET applied-candidates/ACAND…`.
+- Sesudah: 200. `PUT` tetap 403 (tulis tetap butuh menu pertama Candidate Database).
+
+**B54**
+- Sebelum: "oleh 9913253149".
+- Sesudah: "oleh WINDA RAMADHAN DUMMY".
+
+**B56**
+- Sebelum: daftar penanda tangan MCU/kontrak "hrrec.uji", "vphr.uji".
+- Sesudah: "GILANG WIJAYA DUMMY", "NADIA FIRMANSYAH DUMMY" (urut nama).
+
+**B77**
+- Sebelum: daftar dan detail menampilkan `tanggal_berlaku` (tanggal hitung C&B = hari dibuat) sebagai "join".
+- Sesudah: `tanggal_bergabung` kandidat; bila belum ada, "join belum ditentukan".
+
+**B17**
+- Sebelum: baris "Perusahaan" kosong, dan grid 2 kolom menyisakan sel abu-abu.
+- Sesudah: baris kosong disembunyikan, dan sel ganjil terakhir `col-span-2`.
+
+**B59**
+- Sebelum: Unggah di satu kartu → `revalidatePath("/portal","layout")` memasang ulang semua kartu, sehingga file pilihan kartu lain hilang.
+- Sesudah: `PICKED` (Map per `doc.id`) menyimpan file + isian sampai diunggah. Dites: pilih Akta Lahir + Ijazah, unggah Akta, Ijazah tetap terpilih lalu terunggah ("Sedang diperiksa").
+
+**B5**
+- Sebelum: "Shipping Admin (magang) untuk …, Magang, magang, dibutuhkan pada …".
+- Sesudah: "Shipping Admin (magang) untuk …, dibutuhkan pada …". Jenis rekrutmen yang bukan magang (mis. Contract) tetap disebut.
+
+**B6**
+- Sebelum: "kosong sejak 11 Des 2026" di bawah judul "saat ini belum ada pemegangnya".
+- Sesudah: "terakhir dipegang sampai 10 Des 2026". Kursi baru tetap "kosong sejak …".
+- Screenshot: `docs/img/ptk-mobile-kursi-kosong-11-12-2026.png`.
+
+**B7 / B8**
+- B7: field Durasi tidak tampil untuk Permanent.
+- B8: Kirim kosong menggulir ke "Dibutuhkan pada" yang error.
+- Screenshot: `docs/img/ptk-mobile-form-permanen-11-12-2026.png`.
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+**Portal (`api-portal-recruitment`)**
+- `CandidatePsikotesController` (B38): `tanggal_akhir` tambah aturan closure: harus setelah sekarang.
+- `App\Support\ContactFormat` (baru, B32):
+  - `phone()` → aturan validasi, pesan "The :attribute must be a phone number: 8 to 15 digits, a + is allowed at the start."
+  - `isPhone()`, `isKtp($v,$kewarganegaraan)` (16 digit hanya untuk `INA`).
+  - Dipakai di `ApplyRequest.no_hp`, `CandidateReferenceRequest.no_hp`, `CandidateDetailRequest.darurat_no_hp` + `withValidator` KTP ("The KTP number (NIK) must be 16 digits.").
+- `CnbProposalGenerator` (B46): baris lain tanpa kode dan tanpa `current.jumlah`/`expected.jumlah` dilewati. Test unit baru `test_an_empty_line_is_not_an_other_line`.
+- `OfferingController::present` (B54): setiap `proposals[]` + `letter_sent_by_nama`. `OfferingLetterController::present` + `letter_sent_by_nama` (dari `mst_biodata.nama`, null bila tidak ada).
+- `CnbApprovalController` (B77): baris daftar + `tanggal_bergabung`; `kandidat` (detail) + `tanggal_bergabung` (dari `trn_candidate.tanggal_bergabung`, null sebelum kandidat setuju). `tanggal_berlaku` tidak berubah (tanggal hitung).
+
+**HRIS backend**
+- `config/hris_portal.php` `paths.applied-candidates` + `/recruitment_cnb_proposal` (B51; hanya memperluas GET).
+- `RecruitmentPortalController::signerList` (B56): `nama` = `employees.full_name` (cadangan `users.name`), urut nama. Bentuk respons `[{nik,nama}]` tetap.
+
+**HRIS frontend**
+- `88-hris-rec-docs.js` (B72): unggah HR mengirim `{approve:1,_files:{file},data:{…}}`. Field per dokumen `DOCF` sama dengan portal `DocumentData::FIELDS`.
+- `89` (B38): validasi akhir tes.
+- `95` (B49, B77): `k.thp_saat_ini`; join dari `tanggal_bergabung`.
+- `92` (B54): `letter_sent_by_nama`.
+- `86` (B37): label milestones + tooltip.
+- `87` (B28): lencana sent back.
+- `78` (B27): `closeTop` membungkus `recpick` / `recask`.
+
+**Web-career**
+- `form-config.ts`: `FormField.format?: "phone" | "ktp"` dan `formatProblems()`.
+- Dicek di `profile-form.tsx`; kunci kamus baru `phoneFormat`, `ktpFormat`, `fixFormat`; `api-error-text.ts` aturan "must be a phone number".
+- `jobs/[slug]/page.tsx`: `Meta` + `wide`.
+- `documents/document-upload.tsx`: `PICKED`.
+
+**Mobile ESS** (PTK)
+- `controller_ptk.dart`: `fieldKey()`, `_showFirstError()`, pesan konfirmasi memakai kunci baru `'@details, needed by @date. …'`.
+- `screen_ptk.dart`: `key:` per field error; Durasi hanya bila bukan `PMN`; `_Choices` / `_LanguageRow` menerima `super.key`.
+- `ptk_widgets.dart`: `'last held until @value'`.
+- `id.dart`: 2 kunci baru.
+
+### Test
+- HRIS `RecruitmentPortalTest` 11 OK.
+- Portal unit 129 OK.
+- Web-career `tsc` + `eslint` bersih.
+- Mobile `flutter analyze` bersih, `flutter test` 229 OK.
+- Browser:
+  - HRIS: C&B Approval, Process, picker Escape.
+  - Web-career: Dokumen CAND2026120001.
+- Simulator iPhone 17 (FITRI): PTK B6/B7/B8.

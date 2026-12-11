@@ -8,13 +8,14 @@ const xMerge=L_=>{const m=new Map();L_.forEach(([k,n])=>m.set(k,(m.get(k)||0)+n)
 function xHome(){const d=XHOME.d,P=d.people,u=SRV.me,y=d.today.slice(0,4),S_=[];
  const kpi=(l,v,s,i,r)=>'<button class="card hm-k"'+(r&&canMenu(r)?' data-act="goto" data-id="'+r+'"':'')+'><span class="mut small">'+ic(i,15)+' '+l+'</span><b>'+v+'</b><span class="mut small">'+s+'</span></button>';
  const T=new Map();Object.keys(d.todo).forEach(r=>{const m=hmMod37(r),x=T.get(m)||{m,r,ap:0,po:0};x.ap+=d.todo[r].Open||0;x.po+=d.todo[r].Approved||0;T.set(m,x)});
- const todo=[...T.values()].sort((a,b)=>(b.ap+b.po)-(a.ap+a.po)),tot=todo.reduce((a,x)=>a+x.ap+x.po,0);
+ const todo=[...T.values()].sort((a,b)=>(b.ap+b.po)-(a.ap+a.po)),XQ=typeof window.xHomeQueue==='function'?window.xHomeQueue():[],tot=todo.reduce((a,x)=>a+x.ap+x.po,0)+XQ.reduce((a,x)=>a+x.n,0);
  let h=ph('Home',(new Date(d.today+'T00:00:00')).toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})+' · '+esc(u.name||''));
  if(P){const avg=(P.active+P.active-P.hired+P.left)/2||1;h+='<div class="grid g4 hm-ks">'+kpi('Active employees',fmtN(P.active),'of '+fmtN(P.total)+' total','users',SRVPDC)+kpi('New hires '+y,fmtN(P.hired),'joined since January','plus',NEW)+
   kpi('Turn Over '+y,fmtN(P.left),fmtN(P.left/avg*100)+'% of average headcount','out','/employee_termination')+kpi('To-do',fmtN(tot),'approval and posting','check','')+'</div>'}
  /* a short list in half the width, next to the other cards */
  S_.push(hmCard37('To-do',fmtN(tot)+' waiting',(todo.map(x=>'<button class="row jb" data-act="gotodo" data-id="'+esc(x.r)+'" style="width:100%;padding:8px 0;border:0;border-bottom:1px solid var(--line,#e5e7eb);background:none;cursor:pointer;text-align:left;gap:10px"><b style="font-weight:600;flex:1">'+esc(x.m)+'</b>'+
-  '<span class="small mut">'+(x.ap?x.ap+' to approve':'')+(x.ap&&x.po?' · ':'')+(x.po?x.po+' to post':'')+'</span>'+ic('right',16)+'</button>').join('')||'<p class="mut small" style="margin:0">Nothing to do.</p>')));
+  '<span class="small mut">'+(x.ap?x.ap+' to approve':'')+(x.ap&&x.po?' · ':'')+(x.po?x.po+' to post':'')+'</span>'+ic('right',16)+'</button>').join('')+XQ.map(x=>'<button class="row jb" data-act="goqueue" data-id="'+esc(x.r+'|'+(x.tab||''))+'" style="width:100%;padding:8px 0;border:0;border-bottom:1px solid var(--line,#e5e7eb);background:none;cursor:pointer;text-align:left;gap:10px"><b style="font-weight:600;flex:1">'+esc(x.m)+'</b>'+
+  '<span class="small mut">'+esc(x.txt.match(/^\d/)?x.txt:x.n+' '+x.txt)+'</span>'+ic('right',16)+'</button>').join('')||'<p class="mut small" style="margin:0">Nothing to do.</p>')));
  if(P){S_.push(hmCard37('Workforce per Organization Group',fmtN(P.active)+' active',hmBars37(xMerge(xPairs(P.department,k=>orgGroupOf37({kode_department:k}))).slice(0,15))));
   S_.push(hmCard37('Workforce per Company','',hmBars37(xPairs(P.company,k=>nmOf('/perusahaan',k)||k))));
   S_.push(hmCard37('Employment Type & Gender','',hmBars37(xPairs(P.type,k=>nmOf('/tipe_karyawan',k)||k))+'<div style="height:10px"></div>'+hmBars37(xPairs(P.gender))));

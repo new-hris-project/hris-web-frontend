@@ -35,7 +35,8 @@ const SAFE = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 // The HRIS screens use style attributes and small images in the code. Scripts in a page stay blocked.
-const SCREENS = { ...SAFE, 'content-security-policy': SAFE['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'").replace("img-src 'self'", "img-src 'self' data: blob:") };
+const SCREENS = { ...SAFE, 'content-security-policy': SAFE['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'").replace("img-src 'self'", "img-src 'self' data: blob:") + "; frame-src blob:" };
+// frame-src blob: the CV preview of the Shortlist shows the PDF the screen itself downloaded (an object URL), never another site (QA B24)
 // Some forms of the screens (for example the items of a salary decision) use small handlers inside the page. They are only
 // allowed in the temporary UAT mode on this computer, and must be replaced before production.
 if (UAT) SCREENS['content-security-policy'] += "; script-src-attr 'unsafe-inline'";

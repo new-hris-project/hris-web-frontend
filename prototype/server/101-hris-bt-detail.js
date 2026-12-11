@@ -8,10 +8,11 @@
 {const enc=encodeURIComponent;
  const DT={};
  const me=()=>String((SRV.me||{}).employee_no||'');
+ const LEGCITY=new WeakMap();
  const D=r=>DT[r]||(DT[r]={id:null,data:null,om:true,busy:0,err:'',rq:0,coll:{},tab:'trip',menu:null,raw:''});
  const load=(r,silent)=>{const s=D(r),id=s.id,q=s.rq=s.rq+1;if(!silent)s.busy=1;
   return btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(q!==s.rq||s.id!==id)return;const raw=JSON.stringify(j);if(silent&&raw===s.raw)return 'same';
-    s.raw=raw;s.data=j.data||null;s.om=!(j.is_office_management===false||j.is_office_management===0);s.err=s.data?'':'Business trip not found'},
+    s.raw=raw;s.data=j.data||null;(s.data&&s.data.destinations||[]).forEach(l=>(l.transports||[]).forEach(x=>LEGCITY.set(x,{o:l.nama_origin_city,d:l.nama_destination_city})));s.om=!(j.is_office_management===false||j.is_office_management===0);s.err=s.data?'':'Business trip not found'},
    e=>{if(q!==s.rq)return;if(!silent||!s.data)s.err=e.message||'Business trip not found'}).then(x=>{if(q===s.rq){s.busy=0;if(x!=='same'&&S.v===r)render()}})};
  /* the other screen (or the other party) may have changed the trip meanwhile: a screen opened again reloads its trip quietly */
  window.addEventListener('hashchange',()=>Object.values(DT).forEach(s=>{s.stale=1}));
@@ -62,9 +63,14 @@
  const whatOf=(x,h)=>h?'hotel':isAir(x)?'flight':'transport';
  const WHAT=h=>h?'Hotel':'Transport';
  const loc=(n,sc,txt)=>!btEmpty(n)?n+(btEmpty(sc)?'':' ('+sc+')'):(btEmpty(txt)?'-':txt);
- const org=x=>loc(x.nama_origin_location,x.short_code_origin_location,x.origin_text),dst=x=>loc(x.nama_destination_location,x.short_code_destination_location,x.destination_text);
+ /* "Any" airport / station leaves the place empty: show the leg's city instead of "-" (QA 11-12-2026) */
+ const anyCity=(x,k)=>{const c=(LEGCITY.get(x)||{})[k];return btEmpty(c)?'':c+' (any)'};
+ const org=x=>loc(x.nama_origin_location,x.short_code_origin_location,btEmpty(x.origin_text)?anyCity(x,'o'):x.origin_text),dst=x=>loc(x.nama_destination_location,x.short_code_destination_location,btEmpty(x.destination_text)?anyCity(x,'d'):x.destination_text);
  const rowTitle=(x,h)=>h?'Hotel · '+(x.nama_hotel||x.hotel_lainnya||'-'):(x.nama_transport_type||'Transport')+' · '+org(x)+' → '+dst(x);
  const rowWhen=(x,h)=>h?btD(x.check_in)+' - '+btD(x.check_out):btDTm(x.departure_at)+(btEmpty(x.return_at)?'':' · return '+btDTm(x.return_at));
+ /* the schedule the traveller asked for in an open reschedule (falls back to the current one) */
+ const newWhen=(x,h)=>{const rs=x.after_issue_request,nv=(rs&&(rs.new_dates||rs.requested_values))||{},v=k=>btEmpty(nv[k])?x[k]:nv[k];
+  return h?btD(v('check_in'))+' - '+btD(v('check_out')):btDTm(v('departure_at'))+(btEmpty(v('return_at'))?'':' · return '+btDTm(v('return_at')))};
  const booked=x=>!btEmpty(x.booking_at);
  const needsOffer=x=>['rejected','needs_offer'].includes(x.confirmation_status);
  const note=x=>(x.current_round||{}).confirmation_note||'';
@@ -199,7 +205,7 @@
    const [tone,icon,ttl,btn]=st.k==='issue'?['green','taskok',st.msg,B(h?'Issue booking':'Issue ticket','btdiss',{sm:1,ok:1,id:key+'|'+st.p.id})]:
     st.k==='book'&&needsOffer(x)?['red','replay','Book the '+w+' again',B('Book again','btdbook',{sm:1,p:1,id:key})]:
     st.k==='book'?['blue','ticket',st.resch?'Book the new schedule':'Book the '+w,B('Book','btdbook',{sm:1,p:1,id:key})]:['amber',h?'bed':'info',st.msg,''];
-   const c=BTTONE[tone],det=x.confirmation_status==='rejected'&&note(x)?'Rejected: "'+note(x)+'"':rowTitle(x,h)+' · '+rowWhen(x,h);
+   const c=BTTONE[tone],det=x.confirmation_status==='rejected'&&note(x)?'Rejected: "'+note(x)+'"':st.resch?rowTitle(x,h)+' · new schedule '+newWhen(x,h):rowTitle(x,h)+' · '+rowWhen(x,h);
    return '<div class="it" style="background:'+c[1]+';border-color:'+c[2]+'"><span style="color:'+c[3]+';display:inline-flex">'+ic(icon,18)+'</span><div class="tx"><b style="color:'+c[0]+'">'+esc(ttl)+'</b><span>'+esc(det)+'</span></div>'+btn+'</div>'}).join('');
   return '<div class="btd-c btd-todo"><div class="btd-ct" style="margin:0">'+esc(items.length?'Your to-do on this trip · '+items.length:'Nothing to do on this trip right now')+'</div>'+it+
    (waiting?'<p class="mut small" style="margin:8px 0 0">'+esc(waiting+(waiting===1?' item is':' items are')+' waiting for someone else. Each flight and hotel is answered on its own: a rejected one does not reopen the accepted ones.')+'</p>':'')+'</div>'};
@@ -414,7 +420,11 @@
 
  /* ---------- 3.1 Book / Re-Book / Book again / Book new schedule ---------- */
  ACT.btdbook=key=>srvWork('Loading…',async()=>{const r=S.v,f=find(r,key);if(!f)return;const {t,l,x,h}=f,rs=x.after_issue_request,rebook=booked(x)&&!rs,no=needsOffer(x),who='requester',w=whatOf(x,h);
-  let al=[],op=[];try{al=await agents();if(!h)op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type)}catch(e){btOops(e);return}
+  let al=[],op=[],lt='',LO={};try{al=await agents();if(!h)op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type);
+   /* "Any" airport / station / port: OM picks it when booking, the server needs both for every later OM edit (QA 11-12-2026) */
+   if(!h&&!rs){lt=((await types()).transport_types||[]).find(z=>z.kode===x.kode_transport_type)?.kode_location_type||'';
+    if(lt&&btEmpty(x.origin_location))LO.o=await locs(l.origin_city,lt);if(lt&&btEmpty(x.destination_location))LO.d=await locs(l.destination_city,lt)}}catch(e){btOops(e);return}
+  const LN=isAir(x)?'airport':'station / port';
   const eyebrow=no?'Book again · new offer':rs?'Book the new schedule':rebook?'Re-Book':'Step 1 of 3 · Book';
   const others=[].concat(l.transports||[],l.hotels||[]).filter(z=>z!==x&&booked(z)&&['confirmed','legacy_exempt'].includes(z.confirmation_status)&&!rowOff(z));
   const top=()=>{let o='<p class="small" style="margin:0 0 8px;font-weight:700;color:'+(no?'#B91C1C':'#1D4ED8')+'">'+esc(eyebrow)+'</p>';
@@ -433,6 +443,8 @@
   if(!h){if(isAir(x))F.push({k:'kode_operator',l:'Airline',t:'sel',opts:()=>op.map(z=>[z.kode,z.nama+'  ('+z.kode+')'])});else F.push(...provF(op))}
   F.push(...agentF(al));
   if(!h&&isAir(x))F.push({k:'flight_number',l:'Flight Number',t:'text',max:20});
+  if(LO.o)F.push({k:'origin_location',l:'Origin '+LN+' ('+(l.nama_origin_city||'-')+')',t:'sel',req:1,msg:'Pick the origin '+LN,opts:()=>LO.o.map(z=>[z.kode,'('+(z.short_code||'')+') '+z.nama])});
+  if(LO.d)F.push({k:'destination_location',l:'Destination '+LN+' ('+(l.nama_destination_city||'-')+')',t:'sel',req:1,msg:'Pick the destination '+LN,opts:()=>LO.d.map(z=>[z.kode,'('+(z.short_code||'')+') '+z.nama])});
   F.push({k:'tanggal_pesan',l:rebook?'Rebook date':'Order date',t:'date',req:h||rebook,msg:rebook?'Rebook date is required':'Order date is required'});
   F.push({k:'files',l:'Booking file',t:'file',multi:10,maxMb:5,ext:['pdf','jpg','jpeg','png','webp'],accept:'.pdf,.jpg,.jpeg,.png,.webp',req:!rebook,msg:'Select the booking file first',w:1,
    hint:rebook?'PDF / JPG / PNG / WEBP (optional, keeps the current file)':'PDF / JPG / PNG / WEBP'});
@@ -442,7 +454,7 @@
    extra:()=>'<div class="bt-sum" style="grid-template-columns:1fr;margin:12px 0 0"><div style="font-size:11px;font-weight:700;color:#64748B">WHAT HAPPENS NEXT</div><div style="font-size:12.5px">1. The '+who+' gets this offer and accepts or rejects it.<br>2. Once accepted, you issue the '+(h?'booking':'ticket')+' and enter the price.</div></div>'+
     '<p class="mut small" style="margin:8px 0 0">The '+who+' answers this '+w+' only.</p>',
    go:async v=>{const fl=await files64(v.files),b=Object.assign({id:x.id},agentBody(v));
-    if(!h&&isAir(x)&&v.kode_operator)b.kode_operator=v.kode_operator;if(!h&&!isAir(x))Object.assign(b,provBody(v));if(!h&&isAir(x)&&v.flight_number)b.flight_number=v.flight_number;if(v.tanggal_pesan)b.tanggal_pesan=v.tanggal_pesan;
+    if(!h&&isAir(x)&&v.kode_operator)b.kode_operator=v.kode_operator;if(!h&&!isAir(x))Object.assign(b,provBody(v));if(!h&&isAir(x)&&v.flight_number)b.flight_number=v.flight_number;if(LO.o)b.origin_location=v.origin_location;if(LO.d)b.destination_location=v.destination_location;if(v.tanggal_pesan)b.tanggal_pesan=v.tanggal_pesan;
     if(rebook){Object.assign(b,{id_round:x.id_current_booking_round,offer_version:x.offer_version});if(fl.length){b.file=fl[0].file;b.files=fl}return sendR(r,'PATCH',h?'replace_dinas_hotel_offer':'replace_dinas_transport_offer')(b)}
     b.files=fl;return sendR(r,'PATCH',h?'book_dinas_hotel':'book_dinas_transport')(b)}})});
 
@@ -516,17 +528,17 @@
   F.forEach(z=>z.msg='Please fill in the new dates');
   F.push({k:'reason',l:'Reason',t:'area',rows:3,req:1,msg:'Reason is required',w:1});
   F[F.length-2].chk=v=>{const a=h?v.check_in:v.departure_at,b=h?v.check_out:v.return_at;if(h&&(a<t.start_date||b>t.end_date))return 'Dates must be within the trip dates';return a&&b&&b<=a?'The end must be after the start':''};
-  form({t:'Reschedule '+W,sub:'The old ticket stays valid until it is replaced',w:520,F,d:h?{check_in:ymdOf(x.check_in),check_out:ymdOf(x.check_out)}:{departure_at:dtl(x.departure_at),return_at:dtl(x.return_at)},ok:'Request',
+  form({t:'Reschedule '+W,sub:h?'The current booking stays valid until it is replaced':'The old ticket stays valid until it is replaced',w:520,F,d:h?{check_in:ymdOf(x.check_in),check_out:ymdOf(x.check_out)}:{departure_at:dtl(x.departure_at),return_at:dtl(x.return_at)},ok:'Request',
    go:v=>{const b={id:x.id,id_round:x.id_current_booking_round,reason:String(v.reason).trim()},dt=s=>String(s).replace('T',' ').slice(0,16)+':00';
     if(h)Object.assign(b,{check_in:v.check_in,check_out:v.check_out});else{b.departure_at=dt(v.departure_at);if(v.return_at)b.return_at=dt(v.return_at)}
     return sendR(r,'POST','dinas_request/'+tp(h)+'/reschedule')(b)}})};
- ACT.btdrsp=key=>{const r=S.v,f=find(r,key);if(!f)return;const rs=f.x.after_issue_request;
+ ACT.btdrsp=key=>{const r=S.v,f=find(r,key);if(!f)return;const rs=f.x.after_issue_request,h=String(key).startsWith('1|');
   form({t:'Process Reschedule',sub:'Check with the supplier, then answer the requester',w:480,ok:'Save',
    F:[{k:'available',l:'New schedule',t:'sel',req:1,opts:()=>[['1','Available'],['0','Not available']]},
     Object.assign(rp('biaya_reschedule','Reschedule fee'),{show:v=>v.available==='1'}),
     {k:'reason',l:'Reason',t:'area',rows:3,req:1,msg:'Reason is required',show:v=>v.available==='0',w:1}],
    d:{available:'1',biaya_reschedule:btEmpty(rs.biaya_reschedule)?'':String(Math.round(+rs.biaya_reschedule))},
-   extra:v=>v.available==='1'?'<p class="mut small" style="margin:8px 0 0">One fee for the ticket. Every passenger gets this same amount once all replacements are issued.</p>':'',
+   extra:v=>v.available==='1'?'<p class="mut small" style="margin:8px 0 0">One fee for the '+(h?'booking':'ticket')+'. Every passenger gets this same amount once all replacements are issued.</p>':'',
    go:v=>sendR(r,'PATCH','process_dinas_reschedule')({id:rs.id,id_round:f.x.id_current_booking_round,available:+v.available,biaya_reschedule:v.available==='1'?+digits(v.biaya_reschedule)||0:0,reason:v.available==='1'?'':String(v.reason).trim()})})};
 
  /* ---------- rooms (3.10) ---------- */

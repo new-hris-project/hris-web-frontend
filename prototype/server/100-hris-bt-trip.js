@@ -54,7 +54,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  '.bt-split{display:flex;gap:12px;align-items:flex-start}.bt-left{width:340px;flex:none}.bt-right{flex:1;min-width:0}@media(max-width:1199px){.bt-left{width:320px}}'+
  '@media(max-width:999px){.bt-split{display:block}.bt-left{width:auto}.bt-split.sel .bt-left{display:none}.bt-split:not(.sel) .bt-right{display:none}}'+
  '.bt-lp{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:12px}.bt-tb{display:flex;gap:6px;align-items:center;margin-bottom:10px}.bt-tb input{flex:1;min-width:0}'+
- '.bt-ib{all:unset;cursor:pointer;position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid #E2E8F0;border-radius:10px;color:#475569;background:#fff}.bt-ib:hover{background:#F8FAFC}.bt-ib.on{border-color:#2563EB;color:#2563EB}.bt-ib:focus-visible{outline:2px solid #2563EB}'+
+ '.bt-ib{all:unset;cursor:pointer;position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid #E2E8F0;border-radius:10px;color:#475569;background:#fff}.bt-ib:hover{background:#F8FAFC}.bt-ib:disabled{opacity:.35;cursor:not-allowed;background:#fff}.bt-ib.on{border-color:#2563EB;color:#2563EB}.bt-ib:focus-visible{outline:2px solid #2563EB}'+
  '.bt-ib b{position:absolute;top:-6px;right:-6px;background:#2563EB;color:#fff;border-radius:999px;font-size:10px;min-width:16px;height:16px;display:grid;place-items:center;padding:0 3px}'+
  '.bt-mg{font-size:11px;font-weight:700;color:#64748B;margin:12px 2px 6px;text-transform:none}.bt-mg:first-child{margin-top:0}'+
  '.bt-tile{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff}.bt-tile:hover{border-color:#BFDBFE}.bt-tile.on{background:#EFF6FF;border-color:#BFDBFE}.bt-tile:focus-visible{outline:2px solid #2563EB}'+
@@ -284,8 +284,8 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
     esc(hotel?(z.nama_hotel||'-')+' · '+btD(z.check_in)+' – '+btD(z.check_out)+' · '+nights(z):(z.origin||'-')+' → '+(z.destination||'-')+' · '+(z.nomor_tiket||'-'))+'</div></div><b>'+esc(btRp((+z.harga||0)+(hotel?+z.biaya_laundry||0:0)))+'</b></div>').join('')+'</div>';
   const F=[{k:'tanggal_realisasi',l:'Realisation date',t:'date',req:1,msg:'Realisation date is required'}];
   if(!hotel)F.push({k:'coa',l:one?'COA':'COA (all selected tickets)',t:'text',max:30});
-  if(one){F.push({k:'harga',l:hotel?'Room price (final)':'Ticket price (final)',t:'text',req:1,msg:'Price is required',chk:v=>/^\d+$/.test(String(v.harga).trim())?'':'Use digits only'});
-   if(hotel)F.push({k:'biaya_laundry',l:'Laundry',t:'text',chk:v=>!String(v.biaya_laundry||'').trim()||/^\d+$/.test(String(v.biaya_laundry).trim())?'':'Use digits only'});
+  if(one){F.push({k:'harga',l:hotel?'Room price (final)':'Ticket price (final)',t:'text',req:1,msg:'Price is required',chk:v=>/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.harga).trim())?'':'Invalid price'});
+   if(hotel)F.push({k:'biaya_laundry',l:'Laundry',t:'text',chk:v=>!String(v.biaya_laundry||'').trim()||/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.biaya_laundry).trim())?'':'Invalid price'});
    F.push({k:'kode_dinas_metode_pembayaran',l:'Payment method',t:'sel',opts:()=>pm},{k:'catatan_biaya',l:'Note',t:'area',max:500,w:1})}
   const d={tanggal_realisasi:editing?String(x.tanggal_realisasi).slice(0,10):btYmd(new Date()),coa:one&&!btEmpty(x.coa)?x.coa:'750.10.10001'};
   if(one)Object.assign(d,{harga:x.harga==null?'':String(Math.round(+x.harga)),biaya_laundry:x.biaya_laundry==null?'':String(Math.round(+x.biaya_laundry)),
@@ -295,7 +295,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    extra:v=>(one&&hotel?'<p class="mut small" style="margin:6px 0 0">'+esc((+x.nights||0)+' nights: laundry is '+((+x.nights||0)>=3?'Company Charge':'Personal Charge')+' (3 nights or more = company).')+'</p>':'')+
     '<p class="mut small" style="margin:10px 0 0">Realised lines go into the purchase report.</p>',
    body:v=>({type:P.type,items:rows.map(z=>{const it={id:String(z.id),tanggal_realisasi:v.tanggal_realisasi};if(!hotel)it.coa=String(v.coa||'').trim();
-    if(one){it.harga=String(v.harga).trim();it.catatan_biaya=String(v.catatan_biaya||'').trim();if(v.kode_dinas_metode_pembayaran)it.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(hotel)it.biaya_laundry=String(v.biaya_laundry||'').trim()}
+    if(one){it.harga=String(v.harga).replace(/[^\d]/g,'');it.catatan_biaya=String(v.catatan_biaya||'').trim();if(v.kode_dinas_metode_pembayaran)it.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(hotel)it.biaya_laundry=String(v.biaya_laundry||'').replace(/[^\d]/g,'')}
     return it})}),
    go:b=>btApi('PATCH','dinas_realization',b),after:()=>{rload();counts()}})};
  ACT.btrone=id=>realise(picked([id]));

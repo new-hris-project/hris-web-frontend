@@ -15,7 +15,9 @@ async function rpApi(method,path,body){let r,j=null;
  catch(x){throw new Error('HRIS cannot be reached. Check the HRIS server, then try again.')}
  if(r.status===401&&j&&j.code){SRV.ready=false;location.replace('/');throw new Error('Your session ended.')}
  if(r.ok&&j&&j.success!==false)return j;
- const E=(j&&j.errors)||{},f=Object.keys(E)[0],er=new Error((f&&[].concat(E[f])[0])||(j&&j.message)||'Something went wrong. Try again.');er.status=r.status;er.data=j&&j.data;throw er}
+ // the portal sends its rule messages as data {field:[msg]} with message "<Label> validation failed." (ApiRequest::failedValidation)
+ const pv=j&&!j.errors&&/validation failed\.?$/.test(String(j.message||''))&&j.data&&typeof j.data==='object'&&!Array.isArray(j.data)?j.data:null;
+ const E=(j&&j.errors)||pv||{},f=Object.keys(E).find(k=>[].concat(E[k])[0]),er=new Error((f&&[].concat(E[f])[0])||(j&&j.message)||'Something went wrong. Try again.');er.status=r.status;er.data=j&&j.data;er.fields=E;throw er}
 const rpDate=v=>v?String(v).slice(0,10).split('-').reverse().join('-'):'';
 const rpWho=p=>p?esc(p.nama||'')+(p.nik?' <span class="mut small">'+esc(p.nik)+'</span>':''):'<span class="mut">—</span>';
 

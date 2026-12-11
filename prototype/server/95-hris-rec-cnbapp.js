@@ -53,7 +53,7 @@
   const rows=P.rows||[];
   const body=P.busy&&!rows.length?'<div class="card empty" role="status">Memuat…</div>':!rows.length?'<div class="card empty" style="font-size:13px;color:#64748B">'+EMPTY[P.tab]+'</div>':
    rows.map(x=>'<button type="button" class="ca-row" data-act="caopen" data-id="'+x.id+'">'+av(x.nama,40)+
-    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,x.tanggal_berlaku?'join '+K.date(x.tanggal_berlaku):null]))+'</span><small>'+esc(when(x))+'</small></div>'+
+    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,x.tanggal_bergabung?'join '+K.date(x.tanggal_bergabung):'join belum ditentukan']))+'</span><small>'+esc(when(x))+'</small></div>'+
     '<div class="t"><span>Take home pay / bulan</span><b>'+M(x.thp_proposal)+'</b>'+listChg(x)+'</div>'+ic('chevronRight',16)+'</button>').join('');
   return head+tabs+search+body};
  ACT.catab=k=>{const P=st();if(P.tab===k)return;P.tab=k;P.rows=[];load();render()};
@@ -70,15 +70,15 @@
  const chg=(p,b,vs)=>{p=N(p);b=N(b);if(p==null||b==null)return '';const d=p-b;
   return '<small style="color:'+(p>=b?'#16A34A':'#DC2626')+'">'+sign(d)+M(Math.abs(d))+(b!==0?' ('+K.pct(Math.abs(d)/b*100)+'%)':'')+' vs '+vs+'</small>'};
  const note=(t,txt,c)=>'<div class="ca-note" style="background:'+c+'0f;border-color:'+c+'"><b style="color:'+c+'">'+esc(t)+'</b><div>'+esc(txt)+'</div></div>';
- const summary=x=>{const k=x.kandidat||{},s=x.sheet,mo=K.nettMonthly(s)||{},yr=K.nettYearly(s)||{},cur=N(mo.current)!=null?mo.current:k.thp_saat_ini;
+ const summary=x=>{const k=x.kandidat||{},s=x.sheet,mo=K.nettMonthly(s)||{},yr=K.nettYearly(s)||{},typed=N(k.thp_saat_ini)!=null,cur=typed?k.thp_saat_ini:mo.current; // QA B49: the take home pay the candidate typed; the sum of the current components only when it is empty
   const now=dot([k.posisi_saat_ini,k.perusahaan_saat_ini]).replace(' · ',' di ');
   return '<div class="ca-card"><div style="display:flex;gap:14px;align-items:center">'+av(k.nama||k.kode,48)+'<div style="min-width:0">'+
    '<div style="font-size:16px;font-weight:700;color:#0F172A">'+esc(k.posisi||'-')+'</div>'+
    '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.department,k.lokasi_fisik,k.tipe_karyawan]))+'</div>'+
-   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,x.tanggal_berlaku?'join '+K.date(x.tanggal_berlaku):null]))+'</div>'+
+   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,k.tanggal_bergabung?'join '+K.date(k.tanggal_bergabung):'join belum ditentukan']))+'</div>'+
    (now?'<div style="font-size:12px;color:#64748B">Sekarang: '+esc(now)+'</div>':'')+'</div></div>'+
-   '<div class="ca-kpi"><div><span>Take home pay sekarang</span><b>'+M(cur)+'</b><small style="color:#64748B">isian kandidat</small></div>'+
-   '<div class="hi"><span>Take home pay proposal</span><b>'+M(mo.proposal)+'</b>'+chg(mo.proposal,mo.current,'sekarang')+'</div>'+
+   '<div class="ca-kpi"><div><span>Take home pay sekarang</span><b>'+M(cur)+'</b><small style="color:#64748B">'+(typed?'isian kandidat':'jumlah komponen sekarang')+'</small></div>'+
+   '<div class="hi"><span>Take home pay proposal</span><b>'+M(mo.proposal)+'</b>'+chg(mo.proposal,cur,'sekarang')+'</div>'+
    '<div><span>Harapan kandidat</span><b>'+M(k.thp_diharapkan)+'</b>'+chg(mo.proposal,k.thp_diharapkan,'harapan')+'</div>'+
    '<div><span>Nett setahun (proposal)</span><b>'+M(yr.proposal)+'</b>'+chg(yr.proposal,yr.current,'sekarang')+'</div></div>'+
    (x.catatan_kirim?note('Catatan payroll · '+(x.submitted_by_nama||x.submitted_by||'-'),x.catatan_kirim,'#2563EB'):'')+

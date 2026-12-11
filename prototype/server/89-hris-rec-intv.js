@@ -270,7 +270,7 @@
     (f.err?'<div class="err small" style="margin-top:6px">'+esc(f.err)+'</div>':'')+
     '<div style="margin-top:10px">'+(ed?B(has?'Start New Psikotes':'Generate Psikotes Account','rpkgen',{p:1,i:has?'plus':'key'}):'<span class="mut small">The psikotes can be set up while the psychotest step is open.</span>')+'</div></div>'}
   return h};
- const schedErr=(t,s,e)=>!t.length?'Pick at least one test.':!s||!e?'The test start and end are required.':e<=s?'The test end must be after the start.':'';
+ const schedErr=(t,s,e)=>!t.length?'Pick at least one test.':!s||!e?'The test start and end are required.':e<=s?'The test end must be after the start.':new Date(e)<=new Date()?'The test end has already passed: pick a time in the future.':'';
  const ord=t=>TESTS.map(x=>x[0]).filter(k=>t.includes(k));
  ACT.rpkt=k=>{const f=X.ctx().psf;f.tests=f.tests.includes(k)?f.tests.filter(x=>x!==k):f.tests.concat(k);f.err='';render()};
  RECINP.rpkf=el=>{const f=X.ctx().psf;f[el.dataset.k]=el.value};
@@ -286,7 +286,7 @@
    go:b=>rpApi('POST','candidates/'+enc(ctx.kode)+'/psikotes',{tests:TESTS.map(x=>x[0]).filter(k=>b['t_'+k]),tanggal_awal:api(b.s),tanggal_akhir:api(b.e),catatan:String(b.catatan).trim()}),after:()=>X.reload()})};
  ACT.rpksched=()=>{const ctx=X.ctx(),p=ctx.pk,a=p.attempt;
   recForm({t:'Edit Psikotes Schedule',sub:((p.account||{}).email||'')+' · Attempt '+(a.ke||1),w:640,d:{s:a.tanggal_awal,e:a.tanggal_akhir},
-   F:[{k:'s',l:'Start',t:'dtl',req:1},{k:'e',l:'End',t:'dtl',req:1,chk:v=>v.s&&v.e&&v.e<=v.s?'The test end must be after the start.':''}],
+   F:[{k:'s',l:'Start',t:'dtl',req:1},{k:'e',l:'End',t:'dtl',req:1,chk:v=>v.s&&v.e&&v.e<=v.s?'The test end must be after the start.':v.e&&new Date(String(v.e).replace(' ','T'))<=new Date()?'The test end has already passed: pick a time in the future.':''}],
    go:b=>rpApi('PATCH','candidates/'+enc(ctx.kode)+'/psikotes',{tanggal_awal:api(b.s),tanggal_akhir:api(b.e)}),after:()=>X.reload()})};
  ACT.rpkinv=()=>{const ctx=X.ctx(),em=((ctx.pk||{}).account||{}).email||'';recAsk({t:'Resend Invitation',ok:'Yes',msg:'Email the psikotes link, login email and password to '+esc(em)+' again?',
   go:()=>srvWork('Sending…',async()=>{try{const j=await rpApi('POST','candidates/'+enc(ctx.kode)+'/psikotes/invitation');toast(esc(j.message||'Data saved successfully'))}catch(e){toast(esc(e.message),'err')}})})};

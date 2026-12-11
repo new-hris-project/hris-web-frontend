@@ -104,6 +104,18 @@ SRVX['/generate_cuti']=r=>{const P=xp(r);P.y=P.y||xToday().slice(0,4);if(!xLoad(
 CHG.xyear=el=>{if(/^(19|20)\d\d$/.test(el.value)){xp(el.dataset.r).y=el.value;xAgain(el.dataset.r)}};
 ACT.xlvgen=()=>{const y=xp('/generate_cuti').y;openModal({k:'confirm',t:'Generate leave '+y+'?',b:'Active employees with enough service get the entitlement of the Leave Policy. Employees who already have it are skipped.',ok:'Generate',act:'xlvok',i:'play'})};
 ACT.xlvok=()=>xDo('/generate_cuti','Generating…',()=>sapi('POST','leave/generate',{year:+xp('/generate_cuti').y}),x=>x.added+' added, '+x.existing+' already there, '+x.not_eligible+' not eligible.');
+/* Leave balance in the details of Schedule Leave & Absence and Adjust Leave Entitlement (QA 11-12-2026): DB.leaveBal was loaded
+   only by Severance, so "Entitlement" and "Annual Leave Balance" showed 0. The balances of the years of the list are read from
+   leave/balances, and again after the list is reloaded (approve, post, unpost). */
+{const LVR=['/leave_adjust','/leave_schedule'],LVB={};
+ const yrs=r=>[...new Set((DB[r]||[]).map(x=>r==='/leave_adjust'?String(x.tahun||''):String(x.mulai||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))];
+ const load=async ys=>{for(const y of ys){try{const rows=(await sapi('GET','leave/balances?year='+y)).filter(b=>b.leave_type_code==='Annual Leave');
+   DB.leaveBal=(DB.leaveBal||[]).filter(b=>+b.tahun!==+y).concat(rows.map(b=>({nik:b.employee_no,nama:b.full_name,tahun:+y,tahun_jatah:+y,ent:+b.entitled||0,taken:(+b.entitled||0)-(+b.balance||0)})))}catch(e){delete LVB[y]}}
+  if(typeof srvKeep==='function')srvKeep('leaveBal')};
+ const _l=srvLoad;srvLoad=function(route){if(LVR.includes(route))Object.keys(LVB).forEach(y=>delete LVB[y]);return _l.apply(this,arguments)};
+ const _r=render;render=function(){const out=_r.apply(this,arguments);
+  if(SRV.ready&&LVR.includes(S.v)){const need=yrs(S.v).filter(y=>!LVB[y]);if(need.length){need.forEach(y=>{LVB[y]=1});load(need).then(()=>{if(LVR.includes(S.v)&&!S.modal)render()})}}
+  return out}}
 SRVX['/upload_attendance']=r=>{const P=xp(r);P.a=P.a||xToday().slice(0,8)+'01';P.z=P.z||xToday();P.tab=P.tab||'days';if(!xLoad(r,async p=>{p.d=await sapi('GET','attendance/'+p.tab+'?from='+p.a+'&to='+p.z+'&page='+p.pg)}))return xWait(r,'Attendance');const D=P.d,n=Math.max(1,Math.ceil(D.total/100));
  return ph('Attendance','The first and the last tap of a day are the time in and the time out. Payroll does not use attendance.')+'<section class="card" style="overflow:hidden"><div class="tbar"><div class="row" style="gap:8px;flex-wrap:wrap"><select data-chg="xatab" aria-label="View" style="width:auto"><option value="days"'+(P.tab==='days'?' selected':'')+'>Days</option><option value="taps"'+(P.tab==='taps'?' selected':'')+'>Taps</option></select><input type="date" data-chg="xadate" data-k="a" value="'+P.a+'" aria-label="From"><input type="date" data-chg="xadate" data-k="z" value="'+P.z+'" aria-label="To"></div>'+
   '<div class="row" style="gap:6px">'+B('Template','xatpl',{sm:1,i:'dl'})+(xBtn(r,'Upload')?'<label class="btn p sm" style="cursor:pointer">Upload Excel<input type="file" id="xattf" accept=".xlsx" style="position:absolute;width:1px;height:1px;opacity:0"></label>':'')+B('Reload','xagain',{sm:1,id:r})+'</div></div>'+

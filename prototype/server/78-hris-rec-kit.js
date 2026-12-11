@@ -49,8 +49,10 @@ const recAsk=o=>{RAK=Object.assign({back:S.modal&&S.modal.k!=='recask'?S.modal:n
 {const _m78b=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='recask'||!RAK)return _m78b();
   let under='';if(RAK.back){S.modal=RAK.back;try{under=modalHtml()}finally{S.modal=M}under=under.replace(/ id="mdt"/g,'').replace(/ data-close="1"/,'').replace(/ (id|for)="(tp_|rt_|rmf_|rpk_|ft_)[^"]*"/g,'')}
   return under+'<div class="ov c" style="background:rgba(15,23,42,.25)"><div class="md" role="alertdialog" aria-modal="true" aria-labelledby="mdt" style="width:min(520px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">'+esc(RAK.t)+'</h2>'+
-   '<p style="margin:10px 0 0;line-height:1.5">'+RAK.msg+'</p></div><div class="mf">'+B('Cancel','rakno')+B(RAK.ok||'Continue','rakyes',{p:!RAK.d,d:!!RAK.d})+'</div></div></div>'}}
+   '<p style="margin:10px 0 0;line-height:1.5">'+RAK.msg+'</p></div><div class="mf">'+B(RAK.cancel||'Cancel','rakno')+B(RAK.ok||'Continue','rakyes',{p:!RAK.d,d:!!RAK.d})+'</div></div></div>'}}
 ACT.rakno=()=>{const me=RAK;S.modal=me&&me.back||null;RAK=null;render();if(me&&me.no)me.no()};
+/* Escape or a click beside the picker / the question goes back to the dialog under it, as Cancel does (QA B27), instead of closing both */
+{const _ct78=closeTop;closeTop=function(){const k=S.modal&&S.modal.k;if(k==='recpick'&&RPK)return ACT.rpkclose();if(k==='recask'&&RAK)return ACT.rakno();return _ct78.apply(this,arguments)}}
 ACT.rakyes=()=>{const me=RAK;S.modal=me&&me.back||null;RAK=null;render();if(me)me.go()};
 /* files of the portal (CV, documents, letters): downloaded through HRIS and saved by the browser */
 const recDownload=async(path,fallback)=>{let r;

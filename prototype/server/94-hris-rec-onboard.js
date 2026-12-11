@@ -165,7 +165,7 @@
  const note=(cls,icon,t)=>'<div class="ob-nt '+cls+'">'+ic(icon,15)+'<span>'+esc(t)+'</span></div>';
  const OFL=[['kode_perusahaan','Company'],['kode_posisi','Position'],['kode_tingkat_jabatan','Grade'],['kode_tipe_karyawan','Employment Status'],['durasi_kontrak_bulan','Contract (months)'],['kode_lokasi','Location'],['nik_atasan','Report To'],['masa_percobaan_bulan','Probation (months)']];
  const refName=(col,k)=>{if(!k)return '';const r=(typeof refRows==='function'?refRows(col):[]).find(x=>String(x.kode)===String(k));return r?k+' · '+(r.nama||r.name||''):k};
- const termShow=(k,o)=>{const v=o[k];if(k==='masa_percobaan_bulan'){if(o.kode_tipe_karyawan!=='PMN')return null;return v?String(v):'No probation'}if(v==null||v==='')return '-';
+ const termShow=(k,o)=>{const v=o[k];if(k==='masa_percobaan_bulan'){if(o.kode_tipe_karyawan!=='PMN')return null;return v?v+' months':'Not filled (required for Permanent)'}if(v==null||v==='')return '-';
   return k==='kode_perusahaan'?refName('/perusahaan',v):k==='kode_tingkat_jabatan'?refName('/tingkat_jabatan',v):k==='kode_tipe_karyawan'?refName('/tipe_karyawan',v):String(v)};
  X.sec.onboarding=ctx=>{if(!decides())return '';const o=ctx.ob,c=ctx.c||{},so=X.stepOf('onboarding'),offStep=!!(X.stepOf('offering'));
   const live=c.status_rekrutmen==='in_process'||c.status_rekrutmen==='completed';
@@ -205,7 +205,7 @@
    {k:'kode_lokasi',l:'Location',t:'pick',pick:{search:look('lokasi/dropdown',x=>[x.kode,(x.nama||x.kode)+(x.nama_lokasi_grup?' · '+x.nama_lokasi_grup:'')])}},
    {k:'nik_atasan',l:'Report To',t:'pick',pick:{search:look('karyawan/dropdown',x=>[String(x.nik),(x.nama||'')+' ('+x.nik+')'])}},
    {k:'tanggal_bergabung',l:'Join Date',t:'date',req:1},
-   {k:'masa_percobaan_bulan',l:'Probation (months)',t:'int',show:v=>v.kode_tipe_karyawan==='PMN',ph:'No probation'}],
+   {k:'masa_percobaan_bulan',l:'Probation (months) * · 1–24, HRIS gets Probation',t:'int',show:v=>v.kode_tipe_karyawan==='PMN',ph:'3'}],
    d:Object.assign({},o,{tanggal_bergabung:o.tanggal_bergabung}),
    go:async b=>{try{return await rpApi('PATCH','onboardings/'+o.id,b)}catch(e){if(e.status===409&&e.data&&e.data.reason==='join_date_passed')throw new Error(JDP);throw e}},after:()=>X.reload()})};
  ACT.obletdl=()=>{const ctx=X.ctx(),o=ctx&&ctx.ob;if(o)K.view('onboardings/'+o.id+'/letter/pdf',{name:cLabel(o)+'_'+nm(ctx)+'.pdf'})};
@@ -334,10 +334,11 @@
    if(me.st==='load'&&!me.d)body='<div class="card empty" role="status" style="margin:24px">Loading…</div>';
    else if(me.st==='err'&&!me.d)body='<div style="padding:24px">'+K.box('e',esc(me.err||'Confirmation data cannot be loaded.'))+'</div>';
    else{const hc=d.hris_check||{},rj=rejected(d),bl=cdBlk(d),skS=new Set((d.sections||[]).filter(s=>!s.sent).map(s=>s.key).concat((d.dilewati||[]).map(x=>x.bagian)));
+    // the first three tiles count problems: none shows ✓ ("0 · Lolos cek HRIS" read as nothing passed)
     const card=(c,v,t)=>'<div class="ob-sc" style="--c:'+c+'"><b>'+esc(v)+'</b><span>'+esc(t)+'</span></div>';
-    const sum='<div class="ob-sum">'+card(!hc.ran?'#2563EB':rj.length?'#DC2626':'#16A34A',hc.ran?String(rj.length):'–',!hc.ran?'Cek HRIS tidak berjalan: '+(hc.message||'-'):rj.length?'Ditolak cek HRIS · '+rj.map(s=>s.title||secLab(s.key)).join(', '):'Lolos cek HRIS (stage 1 & 2)')+
-     card((d.missing||[]).length?'#DC2626':'#16A34A',String((d.missing||[]).length),(d.missing||[]).length?'Data wajib kurang: Pass akan ditolak':'Data wajib lengkap')+
-     card(d.hris_draft_id!=null?'#2563EB':bl.length?'#B45309':'#16A34A',d.hris_draft_id!=null?'✓':String(bl.length),d.hris_draft_id!=null?'Sudah dikirim ke HRIS (draft '+d.hris_draft_id+')':bl.length?'Pass belum bisa: '+blkText(bl):'Pass bisa dilakukan')+
+    const sum='<div class="ob-sum">'+card(!hc.ran?'#2563EB':rj.length?'#DC2626':'#16A34A',hc.ran?(rj.length?String(rj.length):'✓'):'–',!hc.ran?'Cek HRIS tidak berjalan: '+(hc.message||'-'):rj.length?'Ditolak cek HRIS · '+rj.map(s=>s.title||secLab(s.key)).join(', '):'Lolos cek HRIS (stage 1 & 2)')+
+     card((d.missing||[]).length?'#DC2626':'#16A34A',(d.missing||[]).length?String((d.missing||[]).length):'✓',(d.missing||[]).length?'Data wajib kurang: Pass akan ditolak':'Data wajib lengkap')+
+     card(d.hris_draft_id!=null?'#2563EB':bl.length?'#B45309':'#16A34A',d.hris_draft_id!=null?'✓':bl.length?String(bl.length):'✓',d.hris_draft_id!=null?'Sudah dikirim ke HRIS (draft '+d.hris_draft_id+')':bl.length?'Pass belum bisa: '+blkText(bl):'Pass bisa dilakukan')+
      card('#2563EB',String(skS.size),'Bagian dilewati / sebagian diisi HRIS')+'</div>';
     const nNotes=(d.missing||[]).length+(d.dilewati||[]).length+(d.problem?1:0)+(hc.ran&&!hc.ok||!hc.ran?1:0);
     const nav='<nav class="ob-nav" aria-label="Bagian">'+(d.sections||[]).map(s=>{const c=(s.errors||[]).length?'#DC2626':s.sent?'#16A34A':'#94A3B8';

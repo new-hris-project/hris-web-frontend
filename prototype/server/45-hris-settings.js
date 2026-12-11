@@ -33,7 +33,7 @@ SRVX['/mass_termination']=r=>{if(!SRV.types[TRM])return srvLock(r);if(!SRV.loade
 const XSEV={st:'',err:''};
 const _indAll45=indAll37;indAll37=function(nik,p){const x=S.v==='/severance'&&xSalOf(nik,TODAY);return x?Object.assign({},x.items):_indAll45.apply(this,arguments)};
 async function xSevLoad(){const T=(DB[TRM]||[]).filter(r=>r.hitung_pesangon==='Yes'),Y=[...new Set(T.map(r=>String(r.tanggal_efektif||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))],L_=[];
- for(const y of Y)(await sapi('GET','leave/balances?year='+y)).filter(b=>b.leave_type_code==='Annual Leave').forEach(b=>L_.push({nik:b.employee_no,tahun:+y,ent:+b.entitled||0,taken:+b.taken||0}));
+ for(const y of Y)(await sapi('GET','leave/balances?year='+y)).filter(b=>b.leave_type_code==='Annual Leave').forEach(b=>L_.push({nik:b.employee_no,tahun:+y,ent:+b.entitled||0,taken:(+b.entitled||0)-(+b.balance||0)}));
  DB.leaveBal=L_;srvKeep('leaveBal');if(SRV.types['/salary_by_schedule']&&!SRV.loaded['/salary_by_schedule'])await srvLoad('/salary_by_schedule')}
 const _sevX=SRVX['/severance'];SRVX['/severance']=r=>{if(!SRV.types[TRM])return srvLock(r);if(!SRV.loaded[TRM]){srvLoad(TRM).then(()=>{if(S.v===r)render()});return srvWait(r)}
  const ok=xSal(TODAY);if(ok!==true)return ok===false?srvWait(r):ph('Severance Pay Process','')+'<div class="banner" role="alert">'+esc(ok)+'</div>';

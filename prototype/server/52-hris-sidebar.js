@@ -29,3 +29,9 @@ const _fav52=ACT.fav;ACT.fav=id=>{_fav52(id);SBKEEP.set('inf-fav',FAV)};
 /* the sidebar keeps its scroll position when a page opens or the screen is drawn again (the user, 04-12-2026) */
 const _render52=render;render=function(){const s=document.querySelector('nav.sbx .sbl'),y=s?s.scrollTop:0;const r=_render52.apply(this,arguments);
  const n=document.querySelector('nav.sbx .sbl');if(s&&n&&n!==s&&y)n.scrollTop=y;return r};
+/* the sidebar above replaced side() without the rights filter of 24-useraccess.js, so every user saw every module (QA B22, 10-12-2026):
+   menus the user cannot open (canMenu, the same check go() makes) and modules left empty are hidden again; super admin (menus null) sees all */
+{const _s52=side;side=function(){const M=SRV.me&&SRV.me.menus;if(!S.auth||!SRV.me||M===null)return _s52();
+ const keep=[];umAllLeaves().forEach(l=>{const n=IDX_R[l.r];if(n&&!canMenu(l.r)){keep.push(n);n.hid=true}});
+ const sk=SECTS.map(s=>s.k);SECTS.forEach(s=>{s.k=s.k.filter(m=>umLeaves(m).length)});
+ try{return _s52()}finally{keep.forEach(n=>delete n.hid);SECTS.forEach((s,i)=>s.k=sk[i])}}}

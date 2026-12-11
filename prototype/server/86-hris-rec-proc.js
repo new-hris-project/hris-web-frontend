@@ -148,14 +148,17 @@ const RPROC={R:'/recruitment_process'};
     (ap?'<span class="rp-tag" style="margin-top:3px;color:'+(me?'#D97706':'#1E3A8A')+';background:'+(me?'#FFFBEB':'#EFF6FF')+'">'+esc(ap+(me?' needed':' pending'))+'</span>':'');
    let prog;const st_=c.steps||[];
    if(!ip)prog=st_.filter(t=>t.progress==='passed').length+' of '+st_.length+' steps passed';
-   else if(!P.step){const ck=(w&&w.checks)||[];prog='Step '+(Math.max(0,steps.indexOf(w?w.tahapan:s))+1)+' of '+steps.length+(ck.length?' · '+ck.filter(k=>k.done).length+' of '+ck.length+' done here':'')}
+   /* the milestones of the stage from the portal (also what waits on others: schedule, user form…), not the checklist the step page
+      asks before Pass (QA B37): named so, and listed on hover */
+   else if(!P.step){const ck=(w&&w.checks)||[];prog='Step '+(Math.max(0,steps.indexOf(w?w.tahapan:s))+1)+' of '+steps.length+(ck.length?' · '+ck.filter(k=>k.done).length+' of '+ck.length+' milestones':'');
+    if(ck.length)prog='<span title="'+esc(ck.map(k=>(k.done?'✓ ':'○ ')+k.label).join('\n'))+'">'+esc(prog)+'</span>'}
    else prog=((w&&w.checks)||[]).map(k=>'<div class="rp-ck"><i class="'+(k.done?'d':'')+'">'+(k.done?'✓':'')+'</i>'+esc(k.label)+'</div>').join('')||'-';
    const col=w?(me?'#D97706':w.who==='user'?'#4F46E5':w.who==='manager'?'#1E3A8A':'#94A3B8'):'';
    const wait=!ip||!w?'-':'<span class="rp-dot" style="background:'+col+'"></span>'+esc(whoLabel(c,w)+' · '+(whatLabel(c,w)||''));
    const canAct=s&&!(s==='offering'&&!canOpenOffering());
    const act=!canAct?'':B(me&&w.who==='manager'&&s==='psychotest'?'Review Retest':'Open '+SL(s),'rpopen',{sm:1,p:!!me,id:c.kode+'|'+s});
    return '<div class="rp-row"><div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="rp-av">'+esc(ini(full(c)))+'</span><div style="min-width:0"><b style="display:block">'+esc(full(c)||'-')+'</b><span class="mut small">'+esc(sub)+'</span></div></div>'+
-    '<div>'+stepC+'</div><div>'+(P.step?prog:esc(prog))+'</div><div>'+wait+'</div><div style="text-align:right">'+act+'</div></div>'};
+    '<div>'+stepC+'</div><div>'+(P.step||/^<span/.test(prog)?prog:esc(prog))+'</div><div>'+wait+'</div><div style="text-align:right">'+act+'</div></div>'};
   return '<div class="rp-card"><div class="rp-ch">'+head+'</div><div class="rp-row h"><div>Candidate</div><div>Step</div><div>'+(P.step?esc(SL(P.step).toUpperCase())+' PROGRESS':'Progress')+'</div><div>Waiting on</div><div style="text-align:right">Action</div></div>'+
    (rows.length?rows.map(row).join(''):'<p class="mut" style="padding:18px 4px;margin:0">'+(P.step?'No candidate in '+esc(SL(P.step))+' right now':'Nobody here')+'</p>')+
    '<div class="rp-leg" style="margin-top:10px"><span><i style="background:#D97706;border-radius:50%"></i>Waiting on me</span><span><i style="background:#4F46E5;border-radius:50%"></i>Waiting on user (MSS)</span><span><i style="background:#94A3B8;border-radius:50%"></i>Waiting on others (recruiter, candidate, C&amp;B, payroll)</span></div></div>'};

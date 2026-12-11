@@ -257,7 +257,7 @@ function jobLog(e,tipe,ef){const X=pmX(e.nik);X.jobh.push({pcn:'PCN/2026/'+pad(9
 const _modalHtml=modalHtml;
 modalHtml=function(){const M=S.modal;if(M.k!=='pmf')return _modalHtml();const E=M.err||{},V_=M.vals||{};
  const h='<h2 style="font-size:18px;font-weight:700" id="mdt">'+esc(M.t)+'</h2>'+(M.sub?'<p class="mut small" style="margin:6px 0 0">'+M.sub+'</p>':'')+'<form class="fg pmf" id="pmff" data-sub="pmf" novalidate style="margin-top:14px">'+pform(M.fs).map(f=>inp(f,V_[f.k],E[f.k])).join('')+'<button type="submit" hidden></button></form>';
- return '<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+(M.w||640)+'px,100%)"><div class="mh">'+h+'</div><div class="mf">'+B('Cancel','mclose')+B(M.ok||'Save','pmfok',{p:!M.d,d:M.d,i:M.i||'check'})+'</div></div></div>'};
+ return '<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+(M.w||640)+'px,100%)"><div class="mh">'+h+'</div><div class="mf">'+B(M.no||'Cancel','mclose')+B(M.ok||'Save','pmfok',{p:!M.d,d:M.d,i:M.i||'check'})+'</div></div></div>'};
 function pmfRead(){const M=S.modal,o={},E={};pform(M.fs).forEach(f=>{const el=document.getElementById('f_'+f.k);let v=el?String(el.value).trim():'';if(['num','money'].includes(f.type)&&v!=='')v=+v;o[f.k]=v;if(f.req&&v==='')E[f.k]=f.l+' is required'});return {o,E}}
 const PMOK={};
 SUB.pmf=()=>ACT.pmfok();

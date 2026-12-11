@@ -76,7 +76,7 @@
  const ndClose=()=>{ND=null;S.modal=null;render()};
  ACT.rcnx=()=>{if(ND&&!ND.busy)ndClose()};
  ACT.rcngo=()=>{const d=ND;if(!d||d.busy)return;const v=d.v,note=String(v.note||'').trim(),E={},r=(d.rs||[]).find(a=>a.kode===v.alasan);
-  if(d.date&&!v.date)E.date=(d.date||'Tanggal')+' wajib diisi.';
+  if(d.date&&!v.date)E.date=(d.date||'Tanggal')+' wajib diisi.';else if(d.date&&d.dateMin&&v.date<d.dateMin)E.date=(d.date||'Tanggal')+' tidak boleh sebelum '+rpDate(d.dateMin)+'.';
   if(d.reason&&!v.alasan)E.alasan='Select a reason.';
   if((d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1)))&&!note)E.note=(d.noteLabel||'Catatan')+' wajib diisi.';
   d.e=E;if(Object.keys(E).length){render();return}

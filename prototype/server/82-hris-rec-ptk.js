@@ -56,7 +56,7 @@
  const canAssign=p=>['approved','posted'].includes(p.status);
  /* the old canCancel: an unfinished PTK; before a recruiter, whoever assigns recruiters, after it, that recruiter */
  const canCancel=p=>!ended(p.status)&&(hasRec(p)?p.recruiter.nik===myNik():recCan(K.rec));
- const cat=c=>({penggantian:'Replacement',penambahan:'Additional'})[c]||c||'';
+ const cat=c=>({penggantian:'Replacement',penambahan:'Additional',posisi_baru:'New position'})[c]||c||'';
  /* "in 12 days" / "3 days late" and its colour; nothing for a finished PTK */
  const due=(v,s)=>{if(ended(s))return ['',''];const d=until(v);if(d==null)return ['',''];if(d<0)return [d===-1?'1 day late':-d+' days late',RED];
   if(d===0)return ['today',AMBER];return ['in '+plural(d,'day'),d<=14?AMBER:''];};
@@ -184,7 +184,7 @@
    if(RD!==me)return;me.d=a.data||{};me.h=Array.isArray(h.data)?h.data:[];me.err=''}catch(e){if(RD===me)me.err=e.message}
   if(RD===me){me.busy=false;if(S.modal&&S.modal.k==='pqd')render()}};
  /* after a change: the list again, and the dialog when it is open on that PTK */
- const changed=kode=>{const P=xp(R);P.st='';const v=xp(V);v.st='';if(RD&&RD.kode===kode&&S.modal&&S.modal.k==='pqd'){loadDetail()}else if(!S.modal)render()};
+ const changed=kode=>{const P=xp(R);P.st='';const v=xp(V);v.st='';if(RD&&RD.kode===kode&&S.modal&&S.modal.k==='pqd'){loadDetail()}else{if(RD&&RD.kode===kode)RD=null;/* a closed detail must not feed later dialogs with old data (QA B13) */if(!S.modal)render()}};
  ACT.pqdet=k=>openDetail(k);
  const card=(t,right,body)=>'<section class="rec-sec"><div class="row" style="align-items:center;gap:8px;margin-bottom:10px"><b style="font-size:13.5px">'+esc(t)+'</b><span style="flex:1"></span>'+(right||'')+'</div>'+body+'</section>';
  const kv=rows=>'<div class="rec-kv">'+rows.map(([l,v])=>'<span>'+l+'</span><div>'+(v==null||v===''?'<span class="mut">-</span>':v)+'</div>').join('')+'</div>';

@@ -136,7 +136,10 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
  const typeCache={p:null};const types=()=>typeCache.p||(typeCache.p=medApi('GET','ess_medical_type?page=1&limit=100').then(j=>j.data||[]).catch(e=>{typeCache.p=null;throw e}));
  ACT.mcrev=id=>{const [r,x]=rowOf(id);if(!x)return;const M={k:'mcrev',r,x,hari:x.hari??'',room:x.actual_biaya_kamar??'',lines:(x.detail||[]).map(d=>({id:d.id,e:d.id_expense,amt:int(d.jumlah_klaim),note:d.deskripsi||''})),exp:null,prop:+x.hari>0,err:''};
   openModal(M);Promise.all([expenses(x.id_medical_type),types()]).then(([e,t])=>{M.exp=e;const ty=t.find(z=>z.kode===x.id_medical_type);M.prop=!!(ty&&+ty.is_propotional)||+x.hari>0;if(S.modal===M)render()},e=>{M.err=e.message;M.exp=[];if(S.modal===M)render()})};
- RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.i;if(i!=null){M.lines[+i][k]=k==='amt'?num(el.value):el.value}else M[k]=k==='note'?el.value:num(el.value)};
+ // the total follows the typed amounts without a render (a render would drop the focus): it stayed at the old total (QA 11-12-2026)
+const rvTotal=M=>rp(M.lines.reduce((a,l)=>a+(+l.amt||0),0));
+RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.i;if(i!=null){M.lines[+i][k]=k==='amt'?num(el.value):el.value}else M[k]=k==='note'?el.value:num(el.value);
+ const t=document.getElementById('mc_rvtot');if(t)t.textContent=rvTotal(M)};
  CHG.mcrve=el=>{const M=S.modal;if(M)M.lines[+el.dataset.i].e=el.value};
  ACT.mcrvadd=()=>{const M=S.modal;M.lines.push({id:'',e:'',amt:null,note:''});render()};
  ACT.mcrvdel=i=>{const M=S.modal;M.lines.splice(+i,1);render()};
@@ -200,7 +203,7 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
   if(M.k==='mcrej')return box('Reject Medical','The employee sees this reason in ESS.','<label class="lbl"><span>Reason <span class="req" aria-hidden="true">*</span></span><textarea id="mc_why" rows="3" data-recinp="mcwhy">'+esc(M.why||'')+'</textarea></label>',B('Cancel','mclose')+B('Reject','mcrejok',{d:1}),520);
   if(M.k==='mcrev'){const x=M.x;
    const body=!M.exp?'<div class="mut">Loading…</div>':(M.prop?'<div class="fg">'+inp('Rawat Inap (days)','inputmode="numeric" data-recinp="mcrv" data-k="hari"',M.hari,1)+inp('Room cost per day','inputmode="numeric" data-recinp="mcrv" data-k="room"',M.room,1)+'</div>'+(x.batas_biaya_kamar!=null?'<div class="mut small" style="margin:4px 0 10px">Room limit '+rp(x.batas_biaya_kamar)+'/day; a room above it pays claim × limit / room cost.</div>':''):'')+
-    '<h3 style="font-size:14px;margin:8px 0 6px">Expenses</h3>'+lineRows(M,M.exp,'mcrv')+B('Add expense','mcrvadd',{sm:1,i:'plus'})+'<div class="row" style="justify-content:space-between;margin-top:10px;font-weight:700"><span>Total</span><span>'+rp(M.lines.reduce((a,l)=>a+(+l.amt||0),0))+'</span></div>';
+    '<h3 style="font-size:14px;margin:8px 0 6px">Expenses</h3>'+lineRows(M,M.exp,'mcrv')+B('Add expense','mcrvadd',{sm:1,i:'plus'})+'<div class="row" style="justify-content:space-between;margin-top:10px;font-weight:700"><span>Total</span><span id="mc_rvtot">'+rvTotal(M)+'</span></div>';
    return box(M.r===MPRO?'Revise Medical Claim':'Edit claim',esc(x.nama_karyawan||'')+' · '+esc(x.medical_type||'')+' · #'+esc(x.id),body,B('Cancel','mclose')+B('Save','mcrvok',{p:1,i:'check'}),720)}
   /* mcnew */
   const steps='<div class="mc-steps" aria-hidden="true">'+[0,1,2].map(i=>'<span class="'+(i<=M.step?'on':'')+'"></span>').join('')+'</div><div class="mut small" style="margin-bottom:10px">Step '+(M.step+1)+' of 3 · '+['Employee and medical type','Expenses, treatment and receipts','Review'][M.step]+'</div>';
