@@ -145,3 +145,177 @@ Tidak ada tabel atau kolom baru. Yang bertambah: 9 koleksi di `schema.json` (isi
 - **hris-web-frontend:** `prototype/server/176-hris-cnb-settings.js` (baru, di daftar `scripts/build-hris-server.mjs`): route `/recruitment_cnb_settings` + 9 sub-route `/recruitment_cnb_settings/<tab>` (hak = route induk).
 - **portal:** `App\Support\HrisPayroll` (baru), `HrisApi::post()`, `HrisMasters::NAMES['trn_detail_perusahaan']` → `company-locations`; `PayrollRates` ditulis ulang (fungsi publik sama; `pphTemplate()->id` = kode, `pphComponents(string $kode)`, `name()` baru); `SalaryCriteria::values()` → API (fungsi pencocokan murni tetap untuk test-nya); `HrisTransfer::byCutoff/salaryLines`, `CnbProposalSheet::membership`, `CnbProposalController` (nama), `HrisPreview` (nama master payroll); `AppServiceProvider` tanpa `db_payroll`; `.env.example` tanpa `DB_PAYROLL_DATABASE`.
 
+
+## 8. C&B Proposal memakai aturan Members HRIS (12-12-2026)
+
+Keputusan user: KPP, NPP BPJS TK, NPP BPJS Kesehatan dan PPh 21 Template kandidat mengikuti aturan HRIS yang sudah ada (KPP Master / BU BPJS TK / BU BPJS Kesehatan › Members dan PPh 21 Template › Members, commit rekan `96002f3`). Pengaturan kita yang isinya sama dihapus, supaya tidak dobel.
+
+### 8.1 Ringkasan
+
+| Bagian | Sebelum | Sesudah |
+|---|---|---|
+| Layar C&B Proposal Settings | 9 tab (termasuk NPP BPJS TK, NPP BPJS Kesehatan, KPP, PPh Template) | 5 tab: Salary Items, Company Templates, BPJS Formula, BPJS TK, BPJS Kesehatan |
+| Sumber KPP / NPP / PPh di portal | master `/cnb_setting/{kpp_map,npp_tk_map,npp_kes_map,pph_template_map}` | `POST payroll/memberships` (API v1, aturan `Membership::resolve` / `pphTemplate` yang dipakai New Employee dan PCN) |
+| Kriteria | KPP/NPP TK: perusahaan + lokasi payroll + tingkat jabatan; NPP Kes: perusahaan + tingkat jabatan; PPh: perusahaan + lokasi payroll + tipe karyawan | aturan HRIS: perusahaan, lokasi kerja, lokasi payroll, tingkat jabatan (baris dengan isian cocok terbanyak); PPh: perusahaan |
+
+### 8.2 Hasil banding (portal `main` vs full-api, 7 kandidat)
+
+| Cek | Hasil |
+|---|---|
+| `CnbProposalSheet::membership` | sama untuk KPP, NPP TK, NPP Kes, template BPJS; `pph_template.kode` "2" → "UMUM" (sudah disengaja sejak bagian 7); CAND2026120002 (tanpa lokasi payroll/tingkat jabatan) kini mendapat NPP Kes J05-0001 dan PPh UMUM, karena aturan HRIS tidak butuh kriteria yang kosong |
+| `cnb-proposals/options` (2 kandidat), `cnb-proposals/latest` (2), `cnb-approvals/{1,8}`, `onboardings/2/hris-preview` | sama, kecuali kode PPh di atas |
+| Layar HRIS | tab tinggal 5 (dicek di browser) |
+
+Data lokal: setting Members diisi lewat API HRIS (`PUT settings/values/{kppMem,nppTkMem,nppKesMem}`, tercatat di audit) setara dengan peta lama J05, dan anggota PPh 21 Template diisi dengan perintah rekan `hris:pph-template-members` (UMUM, 69 perusahaan).
+
+### 8.3 Test
+
+- `ApiPublicDataTest` 7 OK (baru: `test_memberships_follow_the_hris_member_rules`; master `cnb-tax-office-map` kini 404).
+- `ApiVersionOneTest` 10 OK. Portal unit 129 OK.
+
+### 8.4 Skema DB
+
+Tidak berubah. Baris lama koleksi `/cnb_setting/{kpp_map,npp_tk_map,npp_kes_map,pph_template_map}` di `master_records` lokal dibiarkan (tidak dibaca lagi, tidak dihapus); skrip isi awal production tidak lagi membuatnya.
+
+### 8.5 Perubahan field & kontrak data (untuk developer / AI)
+
+- **hris-backend:** endpoint baru `POST /hris-api/v1/payroll/memberships` (scope `payroll.criteria`, `PublicDataController::memberships`), body `{company_code*, location_code, payroll_location_code, job_level_code}` → `data.{tax_office, bpjs_employment, bpjs_health, tax_template}` (`{code,name}` atau null) + `data.errors.<kind>` (`not_set` atau pesan HRIS). Nama master v1 `cnb-npp-employment-map`, `cnb-npp-health-map`, `cnb-tax-office-map`, `cnb-tax-template-map` **dihapus** (404). `schema.json`: 4 koleksi `/cnb_setting/*` di atas dihapus. `cnb-settings-from-payroll.sql` tidak lagi menyalin `mst_npp_*_detail`, `mst_kpp_detail`, `mst_template_pph_detail_kriteria`. Kontrak bagian 7.3.
+- **portal:** `PayrollRates::memberships()` baru (cache 60 detik); `nppTk($co,$ploc,$lvl,$work=null)`, `kpp($co,$ploc,$lvl,$work=null)`, `nppKes($co,$lvl,$work=null,$ploc=null)` (parameter lokasi kerja baru, opsional); `pphTemplate()` tanda tangan sama, kini dari Members PPh. `CnbProposalSheet::membership` mengirim lokasi kerja slot PTK; `HrisTransfer` mengirim `kode_lokasi` offering.
+- **hris-web-frontend:** `176-hris-cnb-settings.js` 4 tab dihapus.
+
+## 9. Time Management HRIS membaca shift ESS lewat API ESS (12-12-2026)
+
+Sebelumnya, Time Management (Attendance Status, Work Schedule, Change Shift; kode rekan 11-12) membaca dan menulis database ESS langsung (`ess_master_api.mst_shift`, `mst_shift_detail`, `mst_shift_assignment`, `mst_activity`; `ess_transaction_api.trn_shift`, `trn_activity`). Ini melanggar aturan satu pemilik per database. Sekarang HRIS bertanya ke api-ess.
+
+### 9.1 Sebelum → Sesudah
+
+| Bagian | Sebelum | Sesudah |
+|---|---|---|
+| Master shift/aktivitas/shift per lokasi | `ShiftModel`, `ShiftDetailModel`, `ShiftAssignmentModel`, `ActivityModel` (DB ESS) | api-ess `GET hris/time_masters` |
+| Shift karyawan + aktivitas harian | `TrnShiftModel`, `TrnActivityModel` (DB ESS) | api-ess `POST hris/time_rows` |
+| Change Shift (tulis `trn_shift`) | `new TrnShiftModel()->save()` dari HRIS | api-ess `POST hris/shift_change` (aturan HRIS tetap dicek di HRIS dulu: data scope, tanggal resign, kunci payroll) |
+| ESS mati | `ess_error` + data HRIS tetap tampil | sama |
+
+### 9.2 Hasil banding (respons HRIS sebelum vs sesudah, :3390)
+
+| Respons | Hasil |
+|---|---|
+| `time/attendance` Desember 2026 hal. 1 dan 2 (194 karyawan, 6.014 hari) | identik byte per byte |
+| `time/attendance?status=ACT004` | identik |
+| `time/schedule` TEGUH, FITRI, EKO (Des 2026) | identik |
+| Change Shift S01 TEGUH 05–10 Jan 2027 | tersimpan (`trn_shift` id 194, `created_by` uatadmin), langsung tampil di riwayat dan sumber shift hari itu "Employee" |
+| Change Shift kode `ZZZ` | 422 `shift_code` "This shift is not found in Shift Setting." (sama dengan sebelumnya) |
+
+Temuan saat uji: NIK angka berubah menjadi int karena `array_keys()`, lalu ditolak validasi api-ess. Diperbaiki di client (`strval`).
+
+### 9.3 Test
+
+- HRIS `TimeManagementEssTest` 3 OK (baru): master dari API, NIK terkirim sebagai teks dengan service key tanpa X-Nik, shift tidak dikenal ditolak, ESS mati → `essError`.
+- api-ess `HrisOnBehalfTest` 4 OK (daftar rute `hris/*` ditambah 3).
+
+### 9.4 Skema DB
+
+Tidak berubah.
+
+### 9.5 Catatan
+
+- `App\Http\Controllers\EmployeeController` lama (draft New Employee api-hris) masih memakai `ShiftModel`/`TrnShiftModel`, tetapi rutenya tidak diteruskan proxy mana pun di full-api (tidak terpakai). Tidak diubah.
+- Lokal: `.env.hrisapi` `HRIS_ESS_API_URL` diarahkan ke api-ess full (:8211); sebelumnya masih ke api-ess `main` (:8201).
+
+### 9.6 Perubahan field & kontrak data (untuk developer / AI)
+
+- **api-ess** (`Hris\HrisTimeController`, middleware `hrisOnBehalf:service`, header `X-Service-Key`, JSON polos):
+  - `GET hris/time_masters` → `data.activities[{kode, nama, is_present(bool)}]`, `data.shifts[{kode, nama, days[{hari, waktu_masuk, waktu_keluar}]}]`, `data.shift_assignments[{kode_shift, kode_lokasi}]`.
+  - `POST hris/time_rows {nik[] (teks, maks 20.000), from, to, history?}` → `data.shifts[{nik, kode_shift, tanggal_awal, tanggal_akhir}]` (+ `id`, `created_at`, `created_by` bila `history`), urut tanggal awal terbaru; `data.activities[{nik, kode_activity, date, time_in, time_out}]` dalam rentang, urut id.
+  - `POST hris/shift_change {nik, kode_shift, from, to?, by}` → `data.id`; shift tidak dikenal → 400 `{success:false, code:'SHIFT_NOT_FOUND'}`.
+- **hris-backend:** `Services/Hris/TimeManagement/EssTimeData` (baru); `AttendanceStatus` (konstruktor + `EssTimeData`), `TimeManagementController` (konstruktor + `EssTimeData`; `schedule().history` dan `changeShift` lewat API). Bentuk respons HRIS tidak berubah.
+
+## 10. Kunci koreksi absensi setelah payroll diposting (12-12-2026)
+
+Keputusan bagian 8 `CLAUDE.md` full-api: setelah payroll diproses, absensi bulan itu terkunci. api-ess sudah bertanya ke HRIS (`GET payroll/periods`, bagian 5) di semua jalur: approve koreksi (`GeneralController`), minta batal (`AttendanceController`), setujui batal (`AttendanceCancellationService`). Celah yang tersisa: jawaban di-cache 5 menit, jadi selama 5 menit setelah payroll diposting koreksi masih bisa disetujui.
+
+### 10.1 Sebelum → Sesudah
+
+| Bagian | Sebelum | Sesudah |
+|---|---|---|
+| Cache "sudah diposting" | `hris-posted|nik|bulan`, 5 menit | `hris-posted|versi|nik|bulan`, 5 menit; versi per bulan |
+| Webhook `payslip.published` | diabaikan api-ess | menaikkan versi bulan `data.period`, jadi kunci langsung berlaku |
+| Langganan webhook api-ess (lokal) | tanpa `payslip.published` | + `payslip.published` (`hris:api-webhook api-ess --events=...`, secret tidak berubah) |
+
+### 10.2 Hasil uji
+
+| Cek | `main` (payroll_2026) | full-api (HRIS) |
+|---|---|---|
+| TEGUH Nov 2026 | false | **true** (HRIS punya payroll Nov Posted, `payroll_runs` id 2; `payroll_2026` lama tidak) |
+| TEGUH Des 2026 | false | false |
+| EKO Okt 2026 | true | true |
+
+Beda November disengaja: sumber payroll sekarang HRIS.
+
+Test api-ess `PayrollPostedLockTest` 1 OK (sebelum webhook masih cache, sesudah webhook langsung terkunci, bulan lain tidak terpengaruh).
+
+### 10.3 Skema DB
+
+Tidak berubah.
+
+### 10.4 Perubahan field & kontrak data (untuk developer / AI)
+
+- api-ess `TrnGajiFinalModel::postedVersionUp(string $bulan)` (baru), kunci cache `hris-posted-ver|Y-m`.
+- api-ess `HrisWebhookController`: event `payslip.published` dengan `data.period` `YYYY-MM` → `postedVersionUp`.
+- Production: langganan webhook api-ess harus memuat `payslip.published` (CATATAN-SETTING-PRODUCTION no. 14).
+- Belum diubah (sama dengan `main`): bila HRIS tidak bisa dihubungi, `isPosted()` menjawab false (koreksi tidak terkunci).
+
+## 11. Cek slip gaji mobile ESS dan riwayat per tanggal (12-12-2026)
+
+### 11.1 Slip gaji (api-ess `payslip_gaji` → HRIS `hris-ess/payslip`, token karyawan)
+
+Jalurnya berjalan di full-api (api-ess :8211 → HRIS :3389). Dibanding `main` (api-ess :8201 → HRIS :3200), slip November 2026:
+
+| Karyawan | `main` | full-api | Beda |
+|---|---|---|---|
+| TEGUH 9959542361 | income 8.027.406, THP 7.288.522 | income 7.673.265, THP 6.934.381 | I60 Jaminan Pensiun Comp 124.260 + I62 JHT Company 229.881 tidak tampil |
+| EKO 9969863458 | income 37.066.719, THP 30.710.677 | income 35.892.280, THP 29.536.238 | I60 221.726 + I62 952.713 tidak tampil |
+| Potongan, baris lain, periode, tanggal posting | sama | sama | |
+
+**Penyebab (kode Payroll rekan, tidak kami ubah):** `Bridge\LegacyPayslipSync::components()` membaca penanda take-home-pay dari `payroll_2026.mst_komponen_gaji`. Di full-api database lama diblokir (`NoLegacyDatabases`), jadi kembali ke aturan cadangan "semua jenis kecuali Employer". I60 dan I62 berjenis Employer, padahal di tabel lama `take_home_pay = 1` (tampil di slip app lama). Master HRIS `/komponen_gaji` tidak punya field take-home-pay.
+
+**Usul untuk rekan:** field `take_home_pay` (Yes/No) di master Salary Item `/komponen_gaji`, isi awal dari `payroll_2026.mst_komponen_gaji` (skrip sekali), lalu `components()` membaca master HRIS. Dicatat di DISKUSI 30. Status: **beda, menunggu rekan.**
+
+### 11.2 Riwayat per tanggal (api-ess)
+
+Dua tempat membaca tipe karyawan pada tanggal tertentu dari salinan `trn_riwayat_tipe_karyawan`: `TemplateMedicalDetailModel::tipe_karyawan` (klaim keluarga per tipe, tanggal kwitansi) dan `MedicalSaldoService::is_probation`. Salinan hanya berisi satu baris "saat ini" per karyawan (mulai tanggal masuk), karena API v1 tidak punya riwayat dan HRIS tidak menyimpan riwayat tipe karyawan (hanya bisa diturunkan dari PCN yang di-Post, data Core HR).
+
+`main` juga sama: LegacySync menulis satu baris saat ini per karyawan. Jadi **perilaku sama dengan `main`, tidak diubah.** Kalau nanti dibutuhkan riwayat yang benar, butuh endpoint v1 riwayat penugasan dari Core HR (rekan).
+
+## 12. Id keluarga klaim Medical lama, rujukan yatim, `generate_nik2` (12-12-2026, usulan)
+
+Tidak ada kode yang diubah di bagian ini. Ketiganya butuh keputusan user atau data production.
+
+### 12.1 Id keluarga klaim Medical lama
+
+- Salinan api-ess memberi id keluarga = NIK × 100 + urutan keluarga HRIS (`HrisCacheSync::rid`). Klaim lama menyimpan `trn_medical.id_keluarga` = id `trn_keluarga` lama, jadi klaim keluarga lama tidak akan menemukan pasiennya (nama pasien kosong di riwayat dan laporan).
+- Data lokal: `ess_transaction_api.trn_medical` 6 klaim, 0 klaim keluarga; `ess_transaction` lama juga 0. Tidak ada yang bisa diuji di lokal.
+- **Usul:** saat pindah data production, jalankan pemetaan sekali `id_keluarga` lama → id baru dengan mencocokkan NIK karyawan + nama + tanggal lahir (dari `hr_transaksi_2026.trn_keluarga` lama ke keluarga HRIS). Yang tidak cocok dilaporkan, tidak dihapus. Skrip dibuat setelah user setuju dan setelah ada data production untuk diuji.
+
+### 12.2 23 rujukan yatim `created_by` / `updated_by`
+
+- Temuan rekan di data :3300 (6 kolom di master rekrutmen dan `mst_activity`). Di data lokal kita: 0 (dicek semua kolom `created_by`/`updated_by` NIK 10 digit di `talent_recruitment_api` dan `ess_master_api` terhadap `hris_api.employees`).
+- Kolom ini hanya catatan siapa yang membuat/mengubah; tidak ada FK lagi dan tidak dipakai untuk aturan.
+- **Usul:** dibiarkan apa adanya (data tidak dihapus/diubah). Layar menampilkan NIK tanpa nama bila karyawannya tidak ada di HRIS.
+
+### 12.3 `ess_master_api.generate_nik2`
+
+- Tidak dipanggil dari kode mana pun: full-api (5 aplikasi + hris-backend), `main`, api-hris lama. Tidak ada trigger yang memakainya. Di MariaDB lokal fungsinya juga tidak ada.
+- Fungsinya membaca `mst_biodata`, yang tidak ada di `ess_master`, jadi sudah tidak bisa jalan.
+- **Usul:** tidak dibuat di database `_api` production (atau dibuat lalu dibiarkan tidak terpakai). Keputusan ke rekan (pemilik build struktur).
+
+## 13. `payroll/cutoff` mengikuti cut-off per bulan Salary (12-12-2026)
+
+Rekan menambahkan cut-off khusus per bulan Salary saat Generate (commit `771d601`, `payroll_runs.cutoff_date`). Endpoint kita `GET payroll/cutoff` sebelumnya hanya membaca Payroll Policy, jadi tanggal mulai PPh/BPJS di kiriman Onboarding portal bisa beda dengan payroll.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Bulan tanpa cut-off sendiri | hari Policy − 1 (lokal: 15) | sama (dicek: Nov/Des 2026 = 15) |
+| Bulan Salary dengan `cutoff_date` | tetap Policy | `cutoff_date` bulan itu, `cutoff_day` = hari + 1 |
+
+Test `ApiPublicDataTest::test_the_payroll_cutoff_of_a_month` ditambah (7 OK); `PayrollTest` rekan 23 OK. Bentuk respons tidak berubah. Skema DB tidak berubah.

@@ -1,9 +1,11 @@
 /* ===== Recruitment › Configuration › C&B Proposal Settings (the user, 12-12-2026) =====
    The settings the C&B proposal of the recruitment portal reads besides the payroll masters of HRIS: which salary items the sheet
-   shows and how, the salary templates of a company, the BPJS base formula per template, and which BPJS, NPP, KPP and PPh template
-   a company + location + job level / employee type gets. They were tables of the old payroll database (payroll_2026: C&B columns of
-   mst_komponen_gaji, trn_template_gaji_perusahaan, mst_bpjs_*_formula, mst_bpjs_*_detail, mst_npp_*_detail, mst_kpp_detail,
-   mst_template_pph_detail_kriteria), copied once into the HRIS masters /cnb_setting/* (hris-backend
+   shows and how, the salary templates of a company, the BPJS base formula per template, and which BPJS template a company +
+   location + job level / employee type gets. The KPP, the NPP of BPJS TK / Kesehatan and the PPh 21 template are NOT here: the
+   C&B proposal follows the HRIS rules (KPP Master / BU BPJS TK / BU BPJS Kesehatan › Members, PPh 21 Template › Members; the user,
+   12-12-2026: "use the colleague's rules, no own setting"), read through API v1 POST payroll/memberships. They were tables of the
+   old payroll database (payroll_2026: C&B columns of mst_komponen_gaji, trn_template_gaji_perusahaan, mst_bpjs_*_formula,
+   mst_bpjs_*_detail), copied once into the HRIS masters /cnb_setting/* (hris-backend
    database/full-api/cnb-settings-from-payroll.sql). HR changes them here, never in the database; the portal reads them through
    API v1. One menu with a tab per setting; its User Group rights (View / Add / Edit) cover every tab (schema.json menus). */
 const CNBS='/recruitment_cnb_settings';
@@ -23,15 +25,7 @@ const CNBT=[
  ['/cnb_setting/bpjs_tk_map','BPJS TK','The BPJS Ketenagakerjaan template of a company + payroll location and employee type (the first by code that has a rate and a formula for the salary template).',
   COc+'|'+LOc+'|'+ETc+'|BPJS TK Template#kode_bpjs_tk|Updated',CO+'|'+LO+'|'+ET+'|BPJS TK Template*:ref=/bpjs_tk>kode_bpjs_tk'],
  ['/cnb_setting/bpjs_kes_map','BPJS Kesehatan','The BPJS Kesehatan template of a job level (the first by code that has a rate and a formula for the salary template).',
-  JLc+'|BPJS Kesehatan Template#kode_bpjs_kes|Updated',JL+'|BPJS Kesehatan Template*:ref=/bpjs_kesehatan>kode_bpjs_kes'],
- ['/cnb_setting/npp_tk_map','NPP BPJS TK','The BPJS Ketenagakerjaan NPP of a company + payroll location and job level.',
-  COc+'|'+LOc+'|'+JLc+'|NPP#kode_npp|Updated',CO+'|'+LO+'|'+JL+'|NPP*:ref=/npp_bpjs_tk>kode_npp'],
- ['/cnb_setting/npp_kes_map','NPP BPJS Kesehatan','The BPJS Kesehatan NPP of a company and job level.',
-  COc+'|'+JLc+'|NPP#kode_npp|Updated',CO+'|'+JL+'|NPP*:ref=/npp_bpjs_kes>kode_npp'],
- ['/cnb_setting/kpp_map','KPP','The tax office (KPP) of a company + payroll location and job level.',
-  COc+'|'+LOc+'|'+JLc+'|KPP#kode_kpp|Updated',CO+'|'+LO+'|'+JL+'|KPP*:ref=/kpp>kode_kpp'],
- ['/cnb_setting/pph_template_map','PPh Template','The PPh 21 template of a company + payroll location and employee type: it decides which salary items are taxed on the C&B proposal.',
-  COc+'|'+LOc+'|'+ETc+'|PPh Template#kode_pph_template|Updated',CO+'|'+LO+'|'+ET+'|PPh Template*:ref=/pph_template>kode_pph_template']];
+  JLc+'|BPJS Kesehatan Template#kode_bpjs_kes|Updated',JL+'|BPJS Kesehatan Template*:ref=/bpjs_kesehatan>kode_bpjs_kes']];
 L(CNBS,{t:'cnbset',ti:'C&B Proposal Settings',c:'',f:''});LIVE.add(CNBS);
 CNBT.forEach(([r,t,d,c,f])=>{L(r,{ti:'C&B Proposal Settings',su:t+': '+d,add:'Add '+t.replace(/s$/,'')+' Setting',q:'Search '+t.toLowerCase()+'...',st:1,c,f});LIVE.add(r)});
 /* the menu: Recruitment › Configuration, after Recruitment SLA */
