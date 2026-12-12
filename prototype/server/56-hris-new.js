@@ -695,6 +695,6 @@ if(V.si37){const _vl3=vList;vList=function(route){if(route!=='/komponen_gaji')re
   const lab=P.sak==='bonus'?'Bonus':'THR';SAK=lab;
   try{if(view==='sum')return put(thrSum(lab),b);P.sat='thr';return put(_v(route).replace(/THR per employee by religious holiday/,lab+' per employee'),b)}finally{SAK=''}};
  /* the Excel of THR/Bonus keeps the chosen kind */
- const _xl=ACT.thrxl;ACT.thrxl=function(){const P=pst(SAR);SAK=P.sak==='bonus'?'Bonus':P.sak==='thr'?'THR':'';try{return _xl.apply(this,arguments)}finally{SAK=''}};
+ const _xl=ACT.thrxl;ACT.thrxl=function(){const P=pst(SAR);SAK=P.sak==='bonus'?'Bonus':P.sak==='thr'?'THR':'';try{return (typeof thrXlNew==='function'?thrXlNew:_xl).apply(this,arguments)}finally{SAK=''}};
  CHG.sakind=el=>{const P=pst(SAR);P.sak=el.value;render()};
  ACT.saview=id=>{pst(SAR).sav=id;render()}}
