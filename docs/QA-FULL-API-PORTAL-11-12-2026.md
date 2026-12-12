@@ -127,7 +127,7 @@ Tidak ada perubahan tabel atau database. Tidak perlu migrate atau SQL.
 - **`uraian_pekerjaan[].id`** kini `null` (API v1 tidak punya id baris uraian); tidak dibaca HRIS maupun web-career.
 - **`karyawan/dropdown`** berbeda urutan/isi: sudah beda sejak 11-12 (daftar karyawan aktif dari v1).
 - **Face Card mobile ESS belum dipindah ke api-ess.** Datanya memakai aturan khusus HRIS (data scope User Group menu Facecard, Report Settings jumlah tahun PA/PDR, riwayat jabatan impor, nilai PA) yang belum ada di API v1. `hris-ess/facecard` tetap berjalan sampai diputuskan.
-- Portal masih membaca DB `psikotes_api` langsung (milik aplikasi psikotes, tim kita); dicatat untuk dirapikan.
+- ~~Portal masih membaca DB `psikotes_api` langsung~~ **Selesai 12-12-2026:** lewat api-psikotes (bagian 18).
 - Masih dari DB lama sampai poin B: kecamatan (alamat kandidat), kop surat + logo perusahaan (Offering Letter, Surat MCU).
 
 ## 11. Perubahan field & kontrak data (untuk developer / AI)
@@ -195,3 +195,39 @@ Tidak ada tabel atau kolom baru. Tidak perlu migrate atau SQL. Production: isi `
 ## 17. Skema DB
 
 Tidak ada tabel atau kolom baru (hanya baris `master_records`). Production: jalankan skrip isi awal di atas, lalu beri User Group yang mengurus surat rekrutmen menu `/recruitment_letter_settings`.
+
+## 18. Portal membaca psikotes lewat api-psikotes (12-12-2026)
+
+Portal (api-portal-recruitment) sebelumnya membaca dan menulis database `psikotes_api` langsung (13 model + koneksi `psikotes`). Database itu milik api-psikotes, jadi sekarang portal memanggil api-psikotes.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Kode psikotes (akun, attempt, batch, skor CFIT/PAPI/KPL/IST, Excel, foto kamera) | di portal, query ke `psikotes_api` | dipindah ke api-psikotes `App\Http\Controllers\Portal\*` + `App\Models\Portal\*` (salinan kode portal yang sama), rute `api/internal/portal/*` |
+| Portal | 13 model psikotes, koneksi `psikotes`, `db_psikotes` | dihapus; `PsikotesApi` + `PsikotesAccount` / `PsikotesAttempt` (nama properti/metode sama dengan model lama); controller psikotes meneruskan jawaban api-psikotes lewat `jsonTrue`/`jsonFalse` portal (trait `ForwardsPsikotes`) |
+| Aturan kandidat (tahap terbuka, retest menunggu manager, `trn_candidate_psikotes`, email undangan) | portal | tetap di portal |
+| Mulai attempt + simpan pilihan step | satu transaksi lintas DB | attempt dibuat di api-psikotes, lalu `trn_candidate_psikotes`; bila simpan portal gagal, attempt kosong itu dihapus lagi |
+| Foto kamera | portal membaca `HRIS_STORAGE_PATH/psikotes_foto` + `PSIKOTES_IMAGE_PATH` | api-psikotes membaca folder yang ia simpan sendiri (`config('psikotes.photo_path')`, `storage/saveImage`) |
+| Respons ke HRIS / web | | sama persis |
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- **api-psikotes baru, rute internal `api/internal/portal/*`** (header `X-Internal-Key` = `INTERNAL_API_KEY`, sama dengan portal; tanpa/ salah kunci = 404; JSON polos, tidak dienkripsi):
+  - batch/peserta (isi + pesan sama dengan rute portal lama): `POST peserta/register`, `POST peserta/{email}/reset-login`, `GET|POST batches` (POST body `{email[], attributes}` = `BatchPsikotesRequest::batchAttributes()`), `GET|PATCH batches/{id}`.
+  - skor: `GET scores/{email}/{type}?attempt=&position=`, `GET images/{email}?attempt=`, `POST scores/search`, `POST scores/kpl/search`, `GET report/excel` / `report/check` `?email=&attempt=&position=&candidate=` (`position` = posisi PTK kandidat milik attempt; `candidate` hanya nama file sementara).
+  - akun/attempt: `GET account?email=` → `{account{id,email,login_chances,login_at,created_at}|null, latest, attempts_count}`; `GET attempts?email=`; `GET attempts/{id}?id_peserta=`; `POST attempts {email, nama_lengkap, kode_candidate, kode_ptk, tests[], tanggal_awal, tanggal_akhir, created_by}`; `PATCH attempts/{id}`; `DELETE attempts/{id}` (409 bila sudah ada jawaban); `POST account/reset-login {email}`; `GET invitation?email=` → `{found, password|null, start, end}`.
+  - Attempt = `{id, ke, id_peserta, email, kode_candidate, kode_ptk, id_batch_peserta, batch, created_by, created_at, tanggal_tes, tests, progress, complete, running, start, end, answered_at, tested_at, latest_id}`.
+- api-psikotes: dependensi baru `phpoffice/phpspreadsheet ^5` (Excel hasil, sama dengan portal), config `config/internal.php`.
+- Portal: `CandidatePsikotes::account()` → `PsikotesAccount`, `attempt()` → `PsikotesAttempt`, baru `latest()`; `TrnCandidatePsikotesModel::sesi()` dihapus (relasi lintas DB).
+- Env portal: baru `PSIKOTES_API_URL`; `DB_PSIKOTES_DATABASE`, `PSIKOTES_IMAGE_PATH` tidak dipakai. Env api-psikotes: baru `INTERNAL_API_KEY`.
+
+### Hasil uji
+
+| Uji | Hasil |
+|---|---|
+| 57 respons baca lewat HRIS (`account`, `history`, `images`, Excel `psikotes`, `report`, skor `cfit/papi/kraeplin/ist_ra/ist_zr`, `?attempt=`) untuk 5 kandidat: kode lama (HEAD, server sementara) vs baru | **sama persis** (isi Excel dibandingkan per file sheet + gambar). Beda pertama (`posisi` skor CFIT null) sudah diperbaiki: portal mengirim posisi PTK |
+| Tulis lewat HRIS pada CAND2026120001 (tahap Psychotest dibuka sementara, lalu dikembalikan): retest tanpa catatan 422, request retest, request kedua 409, reject, request + approve (attempt ke-3 dibuat), jadwal lewat 422, ubah jadwal, reset login, kirim undangan, "use" attempt lama 409, batal attempt → kembali ke attempt 5, "use" 5 | OK; data dikembalikan (57 respons sama lagi dengan baseline) |
+| Email undangan | job mengambil akun dari api-psikotes; terkirim gagal karena `MAIL_FROM` lokal kosong (masalah lama, sama dengan sebelumnya) |
+| Rute internal batch/peserta langsung: list, buat batch, email dobel 400, detail, patch + tambah peserta, register + email dobel, reset login, scores/search, kpl/search, kunci salah/kosong 404 | OK (data uji dihapus) |
+| Test portal Unit 129, api-psikotes 5 (baru `PortalInternalKeyTest` 3) | OK |
+
+Skema DB tidak berubah.
