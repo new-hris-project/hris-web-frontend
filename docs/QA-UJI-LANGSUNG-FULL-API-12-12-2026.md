@@ -101,3 +101,29 @@ Data / setting lokal (bukan kode):
 - `DinasBookingService` (hris-backend): inisial perusahaan untuk nomor GL hotel = inisial master; bila kosong = kode perusahaan.
 - api-ess `CreateTalentRequestRequest`: aturan `exists` memakai koneksi `hr_master_2026.<tabel>` (salinan HRIS `ess_hris_cache_api`).
 - Production: master `/bank_account_type` wajib berisi `TAB` dan `CASH` (O-2).
+
+## 6. Lanjutan 12-12-2026: aksi Business Trip yang belum teruji
+
+Diuji lewat tampilan HRIS full-api (:3390) di panel browser. Login lewat form dengan akun uji (`om.uji`, lalu `recruiter.uji` = EKO 9969863458). Pengajuan reschedule TEGUH dikirim lewat api-ess full-api (:8211) dengan token TEGUH.
+
+| # | Aksi | Trip | Langkah | Hasil |
+|---|---|---|---|---|
+| B-1 | Add Guest (OM) | DNS/2026/12/00006 | Trip details › Passengers › Add Guest. Add kosong ditolak (Name, KTP, Phone wajib). Lalu Dewi Tamu Uji, KTP 3578000000000903, Perempuan | OK: "Guest added successfully", tampil sebagai penumpang ke-3 |
+| B-2 | Edit guest | 00006 | Isi Passport Number C7654321 | OK: "Passenger updated successfully", kolom Passport terisi |
+| B-3 | Remove guest | 00006 | Hapus Dewi, konfirmasi "Issued tickets and bookings stay as history" | OK: "Guest removed successfully", baris dicoret "(removed)", tidak dihapus |
+| B-4 | Cancel Route | DNS/2026/12/00007 (multi trip) | Business Trip Request › Transport & Hotel › Route 3 › Cancel Route. Tanpa alasan ditolak ("Alasan is required"), lalu dengan alasan | OK: "Destination canceled". Route 3 dan bus-nya berlabel Canceled dengan alasan. Rute 1–2 menjadi "Waiting for re-approval, booking is paused" (aturan app lama) |
+| B-5 | Reschedule Approvals: Approve | DNS/2026/12/00004 hotel | TEGUH ajukan 15–18 → 16–18 Des, EKO buka dialog Reschedule Approvals (tanggal lama → baru + alasan tampil), Approve | OK: "Reschedule decided", `status` = `waiting_om`, `decided_by` = EKO |
+| B-6 | Reschedule Approvals: Reject | 00004 transport | TEGUH ajukan jam 09:00 → 13:00 (pengajuan di luar tanggal trip ditolak api-ess `reschedule_dates_invalid`). Reject tanpa alasan ditolak, lalu dengan alasan | OK: `status` = `rejected`, alasan tampil di detail trip pemohon |
+| B-7 | Close Trip | – | Tidak ada trip yang sudah mulai dan belum ditutup (00004 mulai 15-12, 00012 mulai 22-12; 00011 sudah Finished sejak `main`) | **belum diuji**, ulangi mulai 15-12 |
+
+International sudah diuji 10-12 (QA-BUSINESS-TRIP bagian "Lanjutan 10-12-2026").
+
+Observasi (tidak diubah):
+
+| # | Observasi | Status |
+|---|---|---|
+| O-13 | Dialog Reschedule Approvals menulis "requested by 9959542361" (NIK, dari `created_by`), bukan nama | sama dengan `main` (FE 100 baris 209); usul tampilkan nama, perubahan UI menunggu persetujuan pengguna |
+| O-14 | Menu profil user tanpa karyawan (om.uji) menulis "· undefined" di bawah nama (`profDD`: `me.posisi` dan `me.nik` tidak ada di `auth/me`) | sama dengan `main`; file `06-app.js`/`39-hris-server.js` milik System (rekan) |
+| O-15 | Menu titik tiga rute (Edit/Cancel Route) hanya muncul bila User Group punya tombol Edit di `/ess_dinas_reservation` (kunci `editRoute`) | sesuai desain. Data uji lokal: grup "Office Management (uji)" diberi Edit, grup "Recruiter (uji)" diberi menu `/ess_dinas_reservation` (Edit) untuk Reschedule Approvals |
+
+Kode tidak berubah di bagian ini. Skema DB tidak berubah.
