@@ -70,7 +70,18 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  '.bt-seg button.on{background:#0F172A;color:#fff}.bt-seg.lt button.on{background:#EFF5FF;color:#1D4ED8}.bt-seg button:focus-visible{outline:2px solid #2563EB}.bt-seg .bd{background:#D97706;color:#fff;border-radius:999px;font-size:10.5px;padding:0 6px;min-width:10px;text-align:center}'+
  '.bt-qc{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}.bt-q{all:unset;box-sizing:border-box;cursor:pointer;flex:1 0 190px;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:12px;position:relative}'+
  '.bt-q .i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}.bt-q .n{font-size:24px;font-weight:700;line-height:1}.bt-q .l{font-size:12.5px;font-weight:600;margin-top:4px}.bt-q .h{font-size:11px;color:#64748B}.bt-q:focus-visible{outline:2px solid #2563EB}.bt-q .ck{position:absolute;top:8px;right:8px}'+
- '.bt-rs{background:#F8FAFC;border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}.bt-rs>div:first-child{flex:1;min-width:0;font-size:12.5px;color:#334155;line-height:1.55}.bt-rs b{color:#0F172A}'+
+ '.ov.bt-sd{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(15,23,42,.35)}.ov.bt-sd .drw{width:min(540px,100%);border-radius:20px 0 0 20px;animation:btSdIn .22s ease-out}'+
+ '.ov.bt-sd .drw .dh{padding:18px 22px}.ov.bt-sd .drw .db{padding:16px 22px;background:#F8FAFC}.ov.bt-sd .drw .db>*{max-width:none}.ov.bt-sd .drw .df{padding:12px 22px}'+
+ '@keyframes btSdIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.ov.bt-sd .drw{animation:none}}'+
+ '.bt-rq{background:#fff;border:1px solid #E2E8F0;border-radius:14px;margin-bottom:14px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}.bt-rq .hd{display:flex;gap:12px;align-items:center;padding:14px 16px}'+
+ '.bt-rq .av{width:40px;height:40px;border-radius:999px;background:#EEF2FF;color:#4338CA;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}.bt-rq .nm{flex:1;min-width:0}.bt-rq .nm b{display:block;font-size:14px;color:#0F172A}.bt-rq .nm span{font-size:12px;color:#64748B}'+
+ '.bt-rq .ch{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;flex:none}.bt-rq .ch.h{background:#FFFBEB;color:#B45309}.bt-rq .ch.t{background:#EFF5FF;color:#1D4ED8}'+
+ '.bt-rq .inf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:0 16px 12px}.bt-rq .inf span{display:block;font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.04em;margin-bottom:1px}.bt-rq .inf b{display:block;font-size:12.5px;color:#0F172A;font-weight:600}.bt-rq .inf i{display:block;font-style:normal;font-size:12px;color:#475569}'+
+ '.bt-rq .cg{margin:0 16px 12px;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden}.bt-rq .cg table{width:100%;border-collapse:collapse;font-size:12.5px}.bt-rq .cg th{background:#F8FAFC;text-align:left;font-size:11px;font-weight:600;color:#64748B;padding:7px 10px}.bt-rq .cg td{padding:8px 10px;border-top:1px solid #F1F5F9;color:#0F172A}'+
+ '.bt-rq .cg td.o{color:#64748B}.bt-rq .cg tr.x td.n{color:#B45309;font-weight:700}.bt-rq .cg tr.x td.o{text-decoration:line-through}.bt-rq .cg .s{color:#94A3B8;font-size:11px;font-weight:400}'+
+ '.bt-rq .why{display:block;margin:0 16px 12px;background:#F8FAFC;border-left:3px solid #CBD5E1;border-radius:0 8px 8px 0;padding:8px 12px;font-size:12.5px;font-weight:400;color:#334155;text-transform:none;letter-spacing:normal}.bt-rq .why span{font-weight:400;display:block;font-size:10.5px;color:#64748B;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}'+
+ '.bt-rq .ft{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;background:#FBFBFD;border-top:1px solid #F1F5F9}.bt-rq .sk{padding:0 16px 12px;font-size:12px;color:#94A3B8}'+
+ '@media (max-width:560px){.bt-rq .inf{grid-template-columns:1fr}.ov.bt-sd .drw{border-radius:0}}'+
  '.bt-real .tw td,.bt-real .tw th{white-space:nowrap}.bt-bulk{display:flex;gap:10px;align-items:center;background:#EFF5FF;border:1px solid #BFD3FE;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px;font-weight:600;color:#1D4ED8}'+
  '.bt-sum{background:#F1F4F8;border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.bt-sum span{display:block;font-size:11.5px;color:#64748B}.bt-sum b{font-size:13px;color:#0F172A}'+
  '.bt-menu{position:relative;display:inline-block}.bt-menu>div{position:absolute;right:0;top:100%;z-index:20;background:#fff;border:1px solid #E2E8F0;border-radius:10px;box-shadow:0 10px 24px rgba(15,23,42,.12);min-width:190px;padding:4px}'+
@@ -200,18 +211,42 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  /* ---------- Reschedule Approvals (dialog_dinas_reschedule_approvals) ---------- */
  let RSA=null;
  const RSL={departure_at:'Departure',return_at:'Return',check_in:'Check-in',check_out:'Check-out'};
- const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err=''},e=>{if(RSA===me){me.rows=[];btOops(e)}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
- ACT.btrsa=()=>{RSA={rows:[],busy:1,doing:null};openModal({k:'btrsa'});rsaLoad()};
+ /* the approvals list only carries ids and NIKs: the trip detail adds names, the trip and the item (UAT 12-12-2026) */
+ const rsaTrips=me=>{[...new Set(me.rows.map(x=>x.id_dinas).filter(id=>id&&!(id in me.trip)))].forEach(id=>{me.trip[id]=null;
+   btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(RSA!==me)return;me.trip[id]=j.data||j;render()},()=>{})})};
+ const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err='';rsaTrips(me)},e=>{if(RSA===me){me.rows=[];btOops(e)}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
+ ACT.btrsa=()=>{RSA={rows:[],busy:1,doing:null,trip:{}};openModal({k:'btrsa'});rsaLoad()};
+ const rsaItem=(t,x)=>{for(const d of (t&&t.destinations)||[])for(const i of (x.item_type==='hotel'?d.hotels:d.transports)||[])if(String(i.id)===String(x.item_id))return {d,i};return null};
+ const rsaIni=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+ const rsaJoin=a=>a.filter(v=>!btEmpty(v)&&String(v).trim()).join(' · ');
+ const rsaVal=(k,v)=>btEmpty(v)?'-':/_at$/.test(k)?btDTm(v):btD(v);
+ const rsaCard=x=>{const t=RSA.trip[x.id_dinas],f=rsaItem(t,x),hot=x.item_type==='hotel',rq=x.requested_values||{},og=x.original_values||{},dis=RSA.doing===x.id;
+   const who=t?t.nama_requester:'',nik=(t&&t.created_by)||x.created_by||'-';
+   const trav=t?(t.nama_employee||(t.candidate&&(t.candidate.nama||t.candidate.nama_lengkap))||''):'',travK=t?(t.nik||t.kode_candidate||''):'';
+   const other=t&&trav&&(String(travK)!==String(t.created_by)||trav!==t.nama_requester);
+   let item='<b>-</b>';if(f){const i=f.i;item=hot?'<b>'+esc(i.nama_hotel||i.hotel_lainnya||'-')+'</b><i>'+esc(rsaJoin([f.d.nama_destination_city,i.jumlah_kamar?i.jumlah_kamar+' room'+(+i.jumlah_kamar===1?'':'s'):'']))+'</i>':
+    '<b>'+esc(rsaJoin([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' ')])||'-')+'</b><i>'+esc(i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:(f.d.nama_origin_city||'')+' → '+(f.d.nama_destination_city||''))+'</i>'}
+   const rows=Object.keys(rq).map(k=>{const same=String(og[k]??'')===String(rq[k]??'');
+    return '<tr class="'+(same?'':'x')+'"><td>'+esc(RSL[k]||k)+'</td><td class="o">'+esc(rsaVal(k,og[k]))+'</td><td class="n">'+esc(rsaVal(k,rq[k]))+(same?' <span class="s">no change</span>':'')+'</td></tr>'}).join('');
+   return '<article class="bt-rq" aria-label="'+esc((hot?'Hotel':'Transport')+' reschedule '+(x.id_dinas||''))+'">'+
+    '<div class="hd"><div class="av" aria-hidden="true">'+esc(rsaIni(who||nik))+'</div><div class="nm"><b>'+esc(who||nik)+'</b><span>'+esc(rsaJoin(['NIK '+nik,x.id_dinas]))+'</span></div>'+
+     '<span class="ch '+(hot?'h':'t')+'">'+ic(hot?'bed':'plane',13)+(hot?'Hotel':'Transport')+'</span></div>'+
+    (t?'<div class="inf"><div><span>Trip</span><b>'+esc(t.purpose||'-')+'</b><i>'+esc(rsaJoin([t.nama_trip_type,t.nama_route_type,btD(t.start_date)+' – '+btD(t.end_date)]))+'</i></div>'+
+      '<div><span>'+(hot?'Hotel':'Transport')+'</span>'+item+'</div>'+
+      (other?'<div><span>Traveller</span><b>'+esc(trav)+'</b><i>'+esc(travK)+'</i></div>':'')+'</div>'
+     :'<div class="sk" role="status">Loading trip details…</div>')+
+    '<div class="cg"><table><thead><tr><th scope="col">Schedule</th><th scope="col">Current</th><th scope="col">Requested</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    (btEmpty(x.reason)?'':'<div class="why"><span>Reason</span>'+esc(x.reason)+'</div>')+
+    '<div class="ft">'+B('Reject','btrsno',{sm:1,i:'xx',id:x.id,dis})+B('Approve','btrsok',{sm:1,ok:1,i:'check',id:x.id,dis})+'</div></article>'};
  {const _m100=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btrsa'||!RSA)return _m100();
-   const val=(k,v)=>btEmpty(v)?'-':/_at$/.test(k)?btDTm(v):btD(v);
    const body=RSA.busy&&!RSA.rows.length?'<div class="card empty" role="status">Loading…</div>':!RSA.rows.length?'<div class="bt-emp">No reschedule is waiting for you</div>':
-    RSA.rows.map(x=>{const rq=x.requested_values||{},og=x.original_values||{},dis=RSA.doing===x.id;
-     return '<div class="bt-rs"><div><b>Trip '+esc(x.id_dinas||'-')+' · '+(x.item_type==='hotel'?'Hotel':'Transport')+' · requested by '+esc(x.created_by||'-')+'</b><br>'+
-      Object.keys(rq).map(k=>esc((RSL[k]||k)+': '+val(k,og[k])+' → '+val(k,rq[k]))).join('<br>')+(btEmpty(x.reason)?'':'<br>Reason: '+esc(x.reason))+'</div>'+
-      '<div class="row" style="gap:6px;flex:none">'+B('Reject','btrsno',{sm:1,i:'xx',id:x.id,dis})+B('Approve','btrsok',{sm:1,ok:1,i:'check',id:x.id,dis})+'</div></div>'}).join('');
-   return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+
-    '<h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">Reschedule Approvals</h2><p class="mut small" style="margin:2px 0 14px">Reschedules from your team waiting for your decision</p>'+body+'</div>'+
-    '<div class="mf">'+B('Close','btrsx')+'</div></div></div>'}}
+    RSA.rows.map(rsaCard).join('');
+   const n=RSA.rows.length;
+   return '<div class="ov bt-sd" data-close="1"><aside class="drw" role="dialog" aria-modal="true" aria-labelledby="mdt">'+
+    '<div class="dh"><div><div class="mut small">Business Trip</div><h2 id="mdt" style="font-size:19px;font-weight:700;margin-top:2px">Reschedule Approvals</h2>'+
+     '<div class="mut small" style="margin-top:2px">'+(n?n+' waiting for your decision':'Reschedules from your team waiting for your decision')+'</div></div>'+
+     '<button class="icb" data-act="btrsx" aria-label="Close">'+ic('x',18)+'</button></div>'+
+    '<div class="db">'+body+'</div><div class="df">'+B('Close','btrsx')+'</div></aside></div>'}}
  const rsaDecide=(id,approve,reason)=>{const me=RSA,x=me&&me.rows.find(z=>String(z.id)===String(id));if(!x)return;me.doing=x.id;render();
   btApi('PATCH','dinas_request/reschedule/decision',{id:x.id,id_round:x.id_round,approve:approve?1:0,reason:reason||''}).then(j=>toast(esc(j.message||'Reschedule decided')),btOops)
    .finally(()=>{if(RSA===me){me.doing=null;rsaLoad()}})};
@@ -309,5 +344,5 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    if(r===BTREQ)return reqView();if(r===BTOM){if(!xp(BTOM)._c){xp(BTOM)._c=1;counts()}return omView()}}return _page100.apply(this,arguments)}}
 
 /* a reason dialog (showOmRejectReasonDialog): o={t,sub,ok,go(reason) → promise} */
-function btReason(o){window.recForm({t:o.t,sub:o.sub,w:460,ok:o.ok,F:[{k:'reason',l:o.label||'Alasan',t:'area',rows:4,req:1,msg:(o.label||'Alasan')+' is required',ph:'Contoh: Dokumen tidak lengkap',w:1}],
+function btReason(o){window.recForm({t:o.t,sub:o.sub,w:460,ok:o.ok,back:o.back,F:[{k:'reason',l:o.label||'Alasan',t:'area',rows:4,req:1,msg:(o.label||'Alasan')+' is required',ph:'Contoh: Dokumen tidak lengkap',w:1}],
  go:async b=>{const r=await o.go(String(b.reason||'').trim());if(o.back){setTimeout(()=>{S.modal=o.back;render()},0)}return Object.assign({silent:1},r||{})},after:o.after})}
