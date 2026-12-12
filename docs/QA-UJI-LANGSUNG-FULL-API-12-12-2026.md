@@ -382,3 +382,45 @@ Trip lama 00004 (mulai 15-12) dan 00012 (mulai 22-12) belum bisa ditutup, karena
 | C7 | Tampil di HRIS | `business-trip/trn_dinas_detail` 00019 dan 00020 | `status` Finished, `finished_at`, `finished_by`, `actual_return_date` terisi. OK |
 
 Perbaikan: tidak ada. Skema DB tidak berubah. Trip uji baru: DNS/2026/12/00019 (TEGUH) dan DNS/2026/12/00020 (EKO), keduanya Finished.
+
+## 10. Lanjutan 12-12-2026 (sore): Finish trip dihapus dari mobile ESS, Close Trip hanya di HRIS
+
+Keputusan pengguna (12-12-2026): "jangan ada finish trip di mobile ess. yang ada hanya close trip saja di hris". Skema DB tidak berubah.
+
+### Ringkasan
+
+| No | Bagian | Perubahan |
+|---|---|---|
+| CT1 | mobile ESS | Tombol "Finish trip" di detail trip dan baris "Finish trip" di menu ⋮ daftar trip dihapus, beserta dialog, panggilan API `PATCH dinas_request/finish`, field `canFinish` dan 8 terjemahannya |
+| CT2 | api-ess | `PATCH dinas_request/finish` selalu ditolak `trip_closed_in_hris` (app versi lama di HP karyawan tidak bisa menutup trip); `can_finish` di detail selalu `false`; `finish_refusal` dihapus |
+| CT3 | HRIS (101) | Tombol Close Trip OM di Accommodation & Transport untuk **semua** trip (karyawan, tamu, kandidat), tidak lagi hanya trip kandidat |
+
+### Sebelum → Sesudah
+
+| No | Sebelum | Sesudah |
+|---|---|---|
+| CT1 | Pemohon/karyawan bisa menutup trip sendiri dari mobile (Finish trip, isi tanggal kembali) | Mobile tidak punya Finish trip; trip ditutup OM di HRIS, mobile hanya menampilkan "Closed" + keterangan siapa dan kapan |
+| CT2 | api-ess menerima `PATCH dinas_request/finish` dari pemohon/karyawan | Ditolak: "Perjalanan dinas ditutup oleh Office Management di HRIS" (`code: trip_closed_in_hris`) |
+| CT3 | OM hanya melihat Close Trip pada trip kandidat; trip karyawan hanya bisa ditutup pemohon (mobile) | OM melihat Close Trip pada semua trip yang sudah disetujui final, belum ditutup; aktif mulai tanggal berangkat (`POST finish_dinas`, aturan backend tidak berubah) |
+
+### Matriks test
+
+| No | Test | Hasil |
+|---|---|---|
+| CT-T1 | `flutter analyze` + `flutter test` mobile | bersih, 231 lolos (5 skip) |
+| CT-T2 | api-ess `TranslationCatalogTest`, `CheckAccessTest`, `DinasTripBadgesTest` | 2 / 12 / 7 lolos |
+| CT-T3 | api-ess `DinasBusinessTripFixesTest` | 6 lolos, 2 gagal; 2 yang sama juga gagal di kode sebelum perubahan (bukan regresi) |
+| CT-T4 | Trip DNS/2026/12/00021 (FITRI, approver DINDA): detail `can_finish=false`; `PATCH dinas_request/finish` dengan token FITRI | ditolak `trip_closed_in_hris` |
+| CT-T5 | OM (om.uji) `POST finish_dinas` trip karyawan 00021: tanggal 13-12 (sesudah hari ini) | ditolak "Actual return date must be between the start date and today" |
+| CT-T6 | Sama, tanggal 12-12 | berhasil; `finished_by` = OM, `actual_return_date` 12-12, `trn_activity` FITRI tinggal 12-12 |
+| CT-T7 | Simulator iPhone 17, ARIEF, trip 00022 (Approved, Ongoing): menu ⋮ dan detail | hanya View details / Edit request / Cancel request; detail hanya "Cancel trip"; tidak ada Finish trip |
+| CT-T8 | HRIS 3390 om.uji, A&T, trip karyawan 00022 | tombol Close Trip tampil; dialog tanggal → "Dinas finished successfully", badge Finished, To book 5 → 4 |
+| CT-T9 | Mobile ARIEF setelah CT-T8 (refresh detail) | badge "Closed" + "This business trip was closed on 12 Dec 2026 by FAJAR GUNAWAN DUMMY", Back on 12 Dec |
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- api-ess `PATCH dinas_request/finish`: rute tetap ada (app lama), jawaban selalu `{"success":false,"message":<lang domain.dinas_trip_closed_in_hris>,"code":"trip_closed_in_hris"}`.
+- api-ess detail trip (`dinas_request/detail`, field aksi): `can_finish` tetap dikirim, nilainya selalu `false`.
+- Kunci bahasa baru api-ess: `domain.dinas_trip_closed_in_hris` (en/id).
+- Mobile: `DinasDetail.canFinish`, `DinasService.finish()`, `ControllerTripDinasDetail.finish()` dihapus.
+- HRIS FE `101-hris-bt-detail.js`: kondisi tombol OM Close Trip = `om && A.closeTrip && canFinish(t)` (tanpa `btIsCand`). Jalur Close Trip pemohon di HRIS (`PATCH dinas_request/finish` lewat proxy hris-backend) tidak diubah.

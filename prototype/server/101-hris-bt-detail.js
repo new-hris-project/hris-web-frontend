@@ -191,7 +191,8 @@
   if(!om&&A.cancelReq&&!btClosed(t))acts.push(B('Cancel Trip','btdrcx',{sm:1,d:1}));
   if(!om&&A.finish&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om&&A.cancelTrip&&!btClosed(t)&&btIsCand(t)&&!btYes(t.is_finished))acts.push(B('Cancel Trip','btdccx',{sm:1,d:1}));
-  if(om&&A.closeTrip&&btIsCand(t)&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
+  /* Close Trip: Office Management closes every trip in HRIS (employee, guest, candidate); the mobile app has no Finish trip (user, 12-12-2026) */
+  if(om&&A.closeTrip&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om)acts.push(B('Trip details','btddet',{sm:1,i:'info'}));
   acts.push('<button type="button" class="bt-ib" data-act="btdref" title="Refresh" aria-label="Refresh">'+ic('refresh',16)+'</button>');
   const name=btIsCand(t)?(t.candidate||{}).nama:t.nama_employee;
