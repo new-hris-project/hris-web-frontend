@@ -339,7 +339,7 @@ POLPAGES.forEach(p=>{if(p.l==='Termination'&&typeof p.f==='string')p.f=p.f.split
      '<td class="r">'+x.accounts+'</td></tr>'),'No employees here.')+pg.html+'</section>'};
  function xEbaInactive(r){const P=xp(r),off=(P.rows||[]).filter(x=>!x.is_active);if(!off.length||!xBtn(r,'Edit'))return '';
   return '<section class="card" style="margin-top:12px"><div class="tbar"><b>Inactive accounts</b><span class="mut small">Make one active again to pay the held salary.</span></div>'+
-   xTable([['From'],['Until'],['Bank'],['Holder'],['']],off.map(x=>'<tr><td>'+esc(dfmt(x.effective_from))+'</td><td>'+esc(dfmt(x.effective_to))+'</td><td>'+esc(xShow(xList(XKIND[r][1].bank_code),x.bank_code))+'</td><td>'+esc(x.account_holder||'')+'</td><td>'+B('Make active','xebaon',{sm:1,id:x.id})+'</td></tr>'))+'</section>'}
+   xTable([['Start Date'],['End Date'],['Bank'],['Holder'],['']],off.map(x=>'<tr><td>'+esc(dfmt(x.effective_from))+'</td><td>'+esc(dfmt(x.effective_to))+'</td><td>'+esc(xShow(xList(XKIND[r][1].bank_code),x.bank_code))+'</td><td>'+esc(x.account_holder||'')+'</td><td>'+B('Make active','xebaon',{sm:1,id:x.id})+'</td></tr>'))+'</section>'}
  ACT.xebatab=id=>{const Q=xp(LS);Q.has=id;pst(R0).pg=1;xAgain(LS);render()};
  CHG.xebaq=el=>{xp(LS).q=el.value.trim();pst(R0).pg=1;xAgain(LS)};
  ACT.xebaemp=id=>{const P=xp(R0);P.nik=id;P.typed='';P.st='';render()};

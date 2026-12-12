@@ -8,7 +8,7 @@ const xeiNik=el=>{const v=String(el.value||'').trim(),m=v.match(/^(\d{4,})\b/);r
 function xeiFields(){const L=[];document.querySelectorAll('.ep input[type=hidden]').forEach(h=>L.push([h,h.closest('.ep')]));
  document.querySelectorAll('input[list]').forEach(i=>{const dl=document.getElementById(i.getAttribute('list')),o=dl&&dl.querySelector('option');if(o&&/^\d{4,}\s+-\s/.test(o.value))L.push([i,i])});return L}
 /* the card of the form itself (not ours) */
-const xeiHasOwn=el=>{const f=el.closest('#frm,form,.md,.drw,section');return !!(f&&f.querySelector('.wip:not(.xei)'))};
+const xeiHasOwn=el=>{const f=el.closest('#frm,form,.md,.drw,section'),n=f&&f.nextElementSibling;return !!(f&&(f.querySelector('.wip:not(.xei)')||n&&n.matches&&n.matches('div')&&n.querySelector('.wip:not(.xei)')))};
 /* the card goes after the grid cell of the field (full width, as the card of the other forms), not inside the field */
 const xeiCell=n=>{let c=n;while(c.parentElement&&c.parentElement!==document.body){const d=getComputedStyle(c.parentElement).display;if(d==='grid'||d==='inline-grid')return c;c=c.parentElement}return n};
 function xeiShow(el,after){after=xeiCell(after);let box=after.nextElementSibling;if(!(box&&box.classList.contains('xei')))box=null;
