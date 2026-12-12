@@ -163,3 +163,206 @@ Pengguna: tampilan B-8 kurang bagus, dan jangan memakai pop-up dialog, tetapi pa
 - Dites di browser sebagai EKO: 2 kartu (hotel + transport, isi pengajuan asli id 6 dan 7 yang hanya dimunculkan di browser seperti B-8), Reject › Cancel kembali ke panel, klik di luar dan Escape menutup panel, panel kosong "No reschedule is waiting for you" dengan data asli.
 
 Perubahan field & kontrak data: tidak ada (endpoint dan respons tetap). Skema DB tidak berubah.
+
+### 6.3 Uji reschedule end-to-end (HRIS OM + mobile, 12-12-2026)
+
+Trip DNS/2026/12/00004 (TEGUH 9959542361, atasan EKO 9969863458, OM `om.uji`). Semua dari tampilan: HRIS di browser, mobile di simulator iPhone 17.
+
+| # | Langkah | Hasil |
+|---|---|---|
+| R1 | A&T, filter antrean "Reschedule" | trip 00004 muncul dengan kotak "Reschedule requested · To process" |
+| R2 | OM Process → Available, biaya kosong | diterima (biaya opsional) → status `booking` |
+| R3 | OM Book new schedule (16–18 Des, file voucher baru) | penawaran terkirim; mobile menampilkan "New dates 16–18 Des" dan file |
+| R4 | TEGUH menerima penawaran di mobile | status `issuing`; mobile "Accepted. Office Management is issuing the new ticket" |
+| R5 | OM Issue replacement (SBM-779901, Rp 1.750.000) | "Hotel booking issued successfully"; request 6 `issued`; mobile setelah tarik-ulang: Rescheduled, 16–18 Des, 2 malam, SBM-779901, Rp 1.750.000 |
+| R6 | TEGUH mengajukan reschedule baru (check-out 18 → 17 Des) | pemilih tanggal hanya membuka tanggal dalam trip; request 8 `waiting_superior`, approver EKO; kartu trip "Reschedule with your leader" |
+| R7 | EKO menyetujui di MSS mobile | dialog "Approve this reschedule?" dengan hotel dan tanggal; request 8 `waiting_om`; daftar persetujuan EKO kosong lagi |
+| R8 | OM Process → Not available, alasan kosong | ditolak: "Reason is required" |
+| R9 | OM Process → Not available dengan alasan | "Reschedule processed"; request 8 `unavailable`; hotel tetap Issued 16–18 Des; kotak request hilang |
+| R10 | Mobile TEGUH | hotel tetap 16–18 Des, tombol Reschedule tetap ada; notifikasi "Reschedule not available: Hotel penuh …, The booking keeps its dates" |
+
+Arti "Not available": supplier tidak bisa memberikan jadwal baru (penuh, kursi habis, tidak bisa diubah). Permintaan ditutup, booking lama tetap berlaku, pemohon mendapat notifikasi beserta alasan OM.
+
+Temuan (kode dibandingkan dengan app lama api-hris `DinasRescheduleService`: sama persis, jadi **bukan regresi full-api**; tidak diubah, menunggu keputusan pengguna):
+
+| # | Temuan | Dampak |
+|---|---|---|
+| F-A | `stage_issue` tidak mengosongkan `tanggal_realisasi` saat booking pengganti di-issue | booking pengganti (harga/tanggal baru) langsung terlihat "Realised" memakai tanggal realisasi lama, tidak masuk antrean "To realise" dan Purchase Report tidak mencatat realisasi baru |
+| F-B | chip trip di mobile menampilkan "Reschedule Rejected" (dari request transport 7) walau hotel sudah berhasil di-reschedule atau request terakhir "not available" | label menyesatkan |
+| F-C | biaya reschedule opsional saat Process; bila 0, dialog biaya tidak muncul | perlu dipastikan ini memang aturan bisnis |
+| F-D | kartu persetujuan MSS hanya berjudul "Business Trip" tanpa kata "Reschedule" (dialog konfirmasinya sudah benar) | kosmetik |
+| F-E | alasan OM (atasan saat menolak) menimpa kolom `reason` milik pemohon | alasan pemohon tetap ada di `trn_dinas_booking_event` (`reschedule_requested`), jadi tidak hilang |
+| F-F | kartu hotel di mobile tidak menampilkan bahwa request terakhir "not available" | info hanya lewat notifikasi |
+
+Perubahan field & kontrak data: tidak ada. Skema DB tidak berubah.
+
+### 6.4 Perbaikan tampilan Accommodation & Transport (keluhan pengguna 12-12-2026)
+
+Gambar sebelum/sesudah: `docs/BT-TAMPILAN-SEBELUM-SESUDAH-12-12-2026.html` (gambar di `docs/img/bt-tampilan-12-12-2026/`).
+
+| Keluhan | Sebelum | Sesudah |
+|---|---|---|
+| Kotak "Reschedule requested" | kotak kuning penuh, teks `Check-in: 15 Dec → 16 Dec` | kartu putih bergaris kiri biru (permintaan supplier batal: merah); judul + chip status ("To process", "Waiting for requester", …); tabel Current / Requested (nilai lama dicoret, "no change" bila sama); blok REASON; biaya reschedule; catatan "The current booking stays valid …"; tombol Process di kanan bawah |
+| Kotak sempit di samping tombol | kotak request ada di baris header bersama tombol Issue/menu, lebar ±270px, tanggal terpotong ke baris baru | kotak request dan catatan pindah ke bawah header, lebar penuh (`.btx-rq`) |
+| Kolom kiri kosong saat menggulir | daftar trip ikut tergulir habis, kiri kosong | daftar kiri menempel (`position:sticky`) dengan gulir sendiri; kotak cari tetap di atas (layar ≥1000px) |
+| Daftar file booking | label "Booking files" + tautan bergaris bawah berderet | grup berlabel kecil (titik warna; "New schedule offer" oranye, "Earlier offer" abu dan redup) dengan file sebagai chip berbingkai + ikon klip, nama panjang dipotong |
+
+- File: `prototype/server/101-hris-bt-detail.js` (`reqBox`, `requests()`, `rowCard`, render file booking, CSS `.btd-req`, `.btx-rq`, `.btd-file`, `.btd-fg`) dan `prototype/server/100-hris-bt-trip.js` (CSS sticky `.bt-left`).
+- Dites di browser sebagai `om.uji` pada trip 00004 (request transport dan hotel, berbagai status) dan ukuran layar sempit (<1100px: kotak tanpa indentasi).
+
+Perubahan field & kontrak data: tidak ada (hanya tampilan). Skema DB tidak berubah.
+
+### 6.5 Perbaikan F-A dan F-B (persetujuan pengguna 12-12-2026: "Ya, perbaiki dulu")
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| F-A | Issue replacement (`DinasRescheduleService::stage_issue`) menyalin nilai booking baru ke baris penumpang, tetapi `tanggal_realisasi` lama tetap tersimpan. Booking pengganti langsung terlihat "Realised" dengan tanggal booking lama, tidak masuk antrean "To realise", dan Purchase Report tidak mencatat realisasi baru. Bukti data: hotel passenger 8 SBM-779901 di-issue 12-12 Rp1.750.000 dengan `tanggal_realisasi` 2026-12-10. | Saat booking pengganti di-issue, `tanggal_realisasi` dikosongkan, kecuali nilai issue sendiri mengisinya. Booking pengganti menunggu realisasinya sendiri. Berlaku untuk transport dan hotel. |
+| F-B | Badge trip "Reschedule Rejected" (dari request transport yang ditolak atasan) tidak menyebut sisi. Di mobile terlihat seolah hotel juga ditolak, padahal hotel berhasil di-reschedule. Kartu item tidak memberi tahu item mana yang ditolak. | Server mengirim sisi yang ditolak (`reschedule_rejected_sides`) dan per baris `reschedule_rejected {id, reason}`. Mobile menampilkan "Transport Reschedule Rejected" / "Hotel Reschedule Rejected" (teks lama dipakai bila kedua sisi ditolak). Catatan di tab Trip disesuaikan per sisi. Kartu item yang ditolak menampilkan "Reschedule rejected by your leader. This ticket/booking stays valid and cannot be rescheduled again." beserta alasan atasan. Pil header detail tetap satu baris dan mengecil bila tidak muat (sebelumnya overflow 19 px). |
+
+File:
+- hris-backend dan api-ess (salinan yang harus sinkron): `app/Services/DinasRescheduleService.php` (`stage_issue`), `app/Services/DinasTripFormatter.php` (`rejected_reschedule_sides()` menggantikan `has_rejected_reschedule()`, field baru di list/detail dan `row_common`), `tests/Feature/DinasRescheduleTest.php` (test baru `test_issued_replacement_waits_for_its_own_realisation`).
+- Mobile: `lib/redesign/modules/trip/model/model_dinas.dart`, `screen/screen_trip_form.dart`, `lib/redesign/translations/id.dart` (6 kunci baru).
+
+Uji:
+
+| # | Uji | Hasil |
+|---|---|---|
+| FX1 | api-ess `DinasRescheduleTest` | 11 OK (41 assertion), termasuk test baru |
+| FX2 | hris-backend `DinasRescheduleTest` | test baru error sama dengan test Dinas lain sebelum perubahan (sqlite tanpa tabel `employees` untuk Compat): baseline HEAD 9 test 7 error → 10 test 8 error, tidak ada regresi |
+| FX3 | mobile `flutter analyze` / `flutter test` | bersih / 229 OK |
+| FX4 | Mobile TEGUH trip 00004 (simulator iPhone 17) | daftar trip "Transport Reschedule Rejected"; header detail satu baris; tab Trip catatan transport; kedua kartu leg transport (satu tiket PP) "Reschedule rejected by your leader … Reason: Uji full-api: jadwal pagi tetap"; tab Hotel tanpa catatan ditolak, tombol Reschedule tetap ada |
+| FX5 | Siklus live F-A: TEGUH ajukan reschedule hotel (check-in 16 → 15 Des) dari mobile → request 9 `waiting_superior` (EKO) → EKO setuju (service api-ess yang sama dengan tombol MSS) → `om.uji` HRIS Process Available biaya Rp200.000 → Book new schedule (file voucher) → TEGUH Confirm di mobile ("Bookings to check") → OM Issue replacement SBM-779955 Rp2.400.000 | request 9 `issued`; hotel passenger 8: `nomor_booking` SBM-779955, `harga` 2.400.000, **`tanggal_realisasi` NULL** (sebelumnya 2026-12-10), `issued_at` 2026-12-12 10:17, jadi kembali masuk antrean realisasi |
+
+Perubahan field & kontrak data (untuk developer / AI):
+- Respons trip (list dan detail) api-ess dan hris-backend (`DinasTripFormatter`): field baru `reschedule_rejected_sides` (array `transport`/`hotel`, kosong bila tidak ada), di samping `badges`. Badge server tetap teks lama "Reschedule Rejected".
+- Baris transport/hotel (`row_common`): field baru `reschedule_rejected` = `{id, reason}` bila relasi `rejected_reschedule` dimuat dan ada, selain itu `null`.
+- `DinasTripFormatter::has_rejected_reschedule()` diganti `rejected_reschedule_sides(): array` (method publik di-rename).
+- Issue replacement mengosongkan `trn_dinas_{transport,hotel}_passenger.tanggal_realisasi`.
+- Mobile: badge `Transport Reschedule Rejected` / `Hotel Reschedule Rejected` (terjemahan id).
+
+Skema DB tidak berubah.
+
+Temuan F-C, F-D, F-E, F-F tetap menunggu keputusan pengguna.
+
+## 7. Lanjutan 12-12-2026: folder file lewat .env, dialog Business Trip jadi panel samping, uji batal trip sampai refund
+
+Permintaan pengguna: (1) semua folder file diatur di `.env`, tidak ditulis di kode, agar di production cukup mengganti env; uji pemindahan path dan pastikan semua lampiran bisa dibuka; (2) uji batal trip yang sudah issued sampai refund; (3) dialog Business Trip tidak boleh pop-up di tengah (cara lama), semuanya panel dari samping; (4) sebelum pindah modul, pastikan Business Trip tidak ada masalah.
+
+### 7.1 Perbaikan (Sebelum → Sesudah)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| P-1 | Folder file ditulis di kode: hris-backend dan api-ess menyimpan ke `storage_path()` sendiri; portal dan api-psikotes menebak folder `../api-hris/storage` (atau `HRIS_STORAGE_PATH`) untuk CV, proses kandidat, hasil technical test, foto psikotes. Path absolut mesin lama tersimpan di sebagian baris DB. | Kelas `App\Support\FileStorage` (hris-backend + api-ess, isi sama) dan `config/file_storage.php`: folder sendiri = `FILE_STORAGE_PATH`, folder aplikasi pasangan (hanya dibaca) = `ESS_STORAGE_PATH` (di HRIS) / `HRIS_STORAGE_PATH` (di api-ess). Portal `config/filesystems.php` dan api-psikotes `config/psikotes.php` memakai `FILE_STORAGE_PATH` (+ `HRIS_STORAGE_PATH` hanya untuk tata letak lama). Upload baru disimpan relatif. Path absolut lama dibaca ulang lewat bagian setelah `/storage/` terakhir. Kosong = `storage/` aplikasi (cara lama). Lokal: `full-api/file-storage/{hris-backend,api-ess,portal,psikotes}`, isi lama disalin, folder lama dipindah ke `storage/_sebelum-pindah` (tidak di-commit). |
+| P-2 | Dialog Business Trip (Book/Issue/Edit/Cancel/Realise/Refund, master, konfirmasi, pemilih karyawan) muncul di tengah layar. | Saat menu Business Trip terbuka, semua dialog `.ov.c > .md` tampil sebagai panel dari kanan setinggi layar, isi bisa di-scroll, tombol aksi tetap di bawah (`105-hris-bt-create.js`, class `bt-side` di `#ov`). Daftar pemilih (recPick) mengisi tinggi panel. Wizard create trip, Reschedule Approvals dan drawer trip sudah panel samping sebelumnya. |
+| P-3 | File bukti pembatalan supplier (refund) yang diunggah OM tidak bisa dibuka lagi di HRIS; `dinas_file` tidak mengenal tipenya. Hanya mobile yang menampilkannya. Aplikasi lama juga tidak menampilkannya. | `DinasOMController::dinas_file` tipe baru `booking_cancellation` (pemilik file `OWNER_CANCELLATION`, path harus tercatat untuk pembatalan itu). Kartu transport/hotel di A&T menampilkan blok "Supplier cancellation": refund (Money/Voucher), metode bayar, waktu selesai, catatan, chip file. |
+| P-4 | Daftar Realisasi tidak membedakan tiket/hotel yang dibatalkan (aplikasi lama membaca `item_canceled` tetapi tidak menampilkannya). | Kolom Trip memberi label merah "Canceled" bila `item_canceled` (tooltip: realisasikan baris refund). |
+| P-5 | **Regresi full-api:** notifikasi Business Trip dari HRIS gagal semua. Email (`HRISEmailService`, `ApprovalEmailService`) membaca `mst_biodata` dan token email approval di `hr_master_2026`; push membaca token perangkat di `hr_master_2026`. Diblok `NoLegacyDatabases` (log: "Email not sent", "Dinas push notification failed", "Approval email not sent"). | Email: nama + email karyawan dari `hris_api` (`Compat\BiodataModel`). Token email approval di `ess_transaction_api` (koneksi `ess_transaction`), tempat api-ess membaca link `/approval/{token}`. Push: HRIS memanggil api-ess `POST hris/push` (X-Service-Key, `HrisPushController` → `PushNotificationService`), karena perangkat dan Firebase milik sisi ESS. |
+| P-6 | `ESS_APPROVAL_LINK_BASE` tidak diisi (juga di `main`), sehingga email approval atasan untuk trip yang dibuat di HRIS tidak pernah terkirim. | Lokal diisi `http://127.0.0.1:8211` (api-ess). Catatan production no. 20. |
+
+### 7.2 Uji
+
+| # | Uji | Hasil |
+|---|---|---|
+| U1 | Semua file BT lewat HRIS `dinas_file` setelah pindah folder | 59/59 terbuka |
+| U2 | File Medical/izin/IDP/TD/pembatalan lewat HRIS `medical-ess/ess_file` (termasuk 9 path absolut lama) | 16/16 |
+| U3 | Semua file lewat api-ess `hris/getFile` (jalur mobile) | 75/75 |
+| U4 | Upload baru OM (booking, tiket, voucher, bukti pembatalan) | tersimpan relatif di `file-storage/hris-backend` (mis. `issued_dinas_transport_file/DNS/2026/12/00014_1.pdf`, `dinas_cancellation_file/DNS/2026/12/00014_1.pdf`), bukan di `storage/` |
+| U5 | Trip uji **DNS/2026/12/00014** (TEGUH, PAD→MEDAN 12–13 Des, GA + Swiss-Belinn): dibuat + disetujui EKO via API ESS → `om.uji` Book flight + Rooms + Book hotel di HRIS → TEGUH Confirm all di mobile → OM Issue ticket (Rp1.250.000) + Issue booking (Rp900.000) → TEGUH Cancel trip di mobile ("Rapat di Medan dibatalkan") → EKO setujui pembatalan → OM Complete Supplier Cancellation tiket (Money, fee Rp150.000, file) dan hotel (Voucher, fee 0, file) | Semua langkah OK; trip "Canceled by Employee"; dua `trn_dinas_booking_cancellation` `completed` |
+| U6 | Mobile TEGUH setelah refund | status "Canceled" + alasan; tab Transport: Refund Money, fee Rp150.000, jumlah refund Rp1.100.000, "Refund proof → Open" membuka PDF |
+| U7 | HRIS History filter Canceled → 00014 | blok "Supplier cancellation" + 2 chip file; unduh 200 PDF; file milik pembatalan lain ditolak 400 |
+| U8 | Realisasi tiket batal 00014 | label "Canceled"; Realise (panel samping) tersimpan `tanggal_realisasi`, `biaya_refund` 150.000; masuk Purchase Report (`refund` 150.000) |
+| U9 | Panel samping, `om.uji`: Book flight, Edit Transport, konfirmasi Cancel Transport, Issue Ticket, Issue booking, Complete Supplier Cancellation, Realise | semua panel kanan setinggi layar (lebar 480–760), tombol di bawah |
+| U10 | Panel samping, `btadm.uji` (grup baru UJI-BTADM): Add/Edit 14 master BT + Dinas Special Access + Golden Ticket + Select Employee | semua panel kanan; pemilih bertumpuk benar |
+| U11 | Panel samping halaman Request: Create (wizard) + pemilih "Who travels", Reschedule Approvals, konfirmasi | panel kanan; daftar pemilih kini mengisi panel |
+| U12 | Notifikasi setelah P-5 (tinker, akun dummy) | email `true` (MAIL log); `hris/push` 200 `no_device` (Firebase lokal belum diset); email approval: 2 token baru di `ess_transaction_api.approval_email_token`, link Reject dibuka api-ess 200 |
+| U13 | Test | hris-backend `BusinessTripTest` 6 OK (baru: file pembatalan), `DinasEmployeeApprovalEmailTest` 3 OK (disesuaikan); api-ess `HrisOnBehalfTest` + `CheckAccessTest` 16 OK |
+| U14 | Log HRIS hari ini, setelah perbaikan | tidak ada error baru dari modul BT/Medical; error `TemplateMedicalModel:277` (00:06) dan `DinasRuleService:808` (02:46) sudah diperbaiki sebelumnya |
+
+### 7.3 Observasi
+
+- Menu profil HRIS menampilkan "· undefined" di bawah nama user tertentu (bagian umum aplikasi, bukan modul BT).
+- Mobile daftar trip: susunan badge "Trip Approved / Check your booking / Ongoing" agak padat.
+- Tabel penumpang trip batal masih berstatus "Issued" dengan kolom "Refund Rp …" (sama dengan aplikasi lama); kartu baris sudah "Canceled".
+- Push sungguhan belum bisa diuji: menunggu Firebase (`TODO/SETTING-FIREBASE.md`).
+
+### 7.4 Perubahan field & kontrak data (untuk developer / AI)
+
+- `.env` baru: hris-backend `FILE_STORAGE_PATH`, `ESS_STORAGE_PATH` (sudah ada, kini lewat `config('file_storage.other_root')`), `ESS_APPROVAL_LINK_BASE` (lokal); api-ess `FILE_STORAGE_PATH`, `HRIS_STORAGE_PATH`; portal dan api-psikotes `FILE_STORAGE_PATH` (+ `HRIS_STORAGE_PATH` cadangan). Config baru `config/file_storage.php` (`root`, `other_root`) di hris-backend + api-ess; portal `filesystems.file_root`; psikotes `psikotes.file_root`.
+- Path yang disimpan di DB untuk upload baru = relatif terhadap `FILE_STORAGE_PATH` aplikasi penyimpan.
+- hris-backend `GET business-trip/dinas_file`: `type` baru `booking_cancellation` (`id` = `trn_dinas_booking_cancellation.id`, `file_path` opsional harus tercatat di `trn_dinas_file` pemilik `cancellation`).
+- api-ess rute baru `POST /api/hris/push` (middleware `hrisOnBehalf:service`): body `{niks[] (≤200), title, body, data{context, context_id}}` → `{success, data: {nik: sent|failed|no_device}}`.
+- hris-backend `TrnApprovalEmailTokenModel`: koneksi `ess_transaction`, tabel `approval_email_token` (dulu `hr_master_2026.approval_email_token`). `HRISEmailService` dan `ApprovalEmailService` membaca `App\Models\Compat\BiodataModel`. `DinasNotificationService::push` memanggil `EssOnBehalf::call('POST','push')`.
+- Frontend: `101` fungsi `doneCancel` (blok Supplier cancellation dari `completed_booking_cancellation`), `100` kolom Trip realisasi berisi HTML label Canceled, `105` CSS `#ov.bt-side`.
+- Skrip uji `recruitment-parity/tools/hris-user.py`: grup `UJI-BTADM` + user `btadm.uji` (login di file akun uji, 0600).
+
+Skema DB tidak berubah.
+
+## 8. Lanjutan 12-12-2026: kriteria Kewarganegaraan Medical, panel samping Medical, F-D/F-E/F-F, cek 3 bug
+
+Keputusan pengguna (12-12-2026):
+- Klaim keluarga Medical tergantung setting template.
+- Karyawan WNA: "tergantung settingan, kalau belum ada, dibuatkan". Pengguna memilih kriteria baru di Template Medical.
+- Penilaian bintang IDP/TD (O1): "tidak usah dulu".
+- Usul lain disetujui: F-C tidak diubah; F-D, F-E dan F-F diperbaiki.
+- "semua di medical juga jangan ada yang bentuk nya dialog. semua dibuat yang dari kanan itu."
+- Tiga bug dari tangkapan layar diminta dicek dan diperbaiki bila belum.
+
+### 8.1 Ringkasan
+
+| # | Hal | Hasil |
+|---|---|---|
+| M-1 | Kriteria Kewarganegaraan (WNI/WNA) di Template Medical | Selesai, dites langsung |
+| M-2 | Semua dialog Medical menjadi panel kanan | Selesai, dites |
+| F-D | Judul kartu persetujuan MSS untuk reschedule | Selesai, test unit |
+| F-E | Alasan penolakan atasan tidak menimpa alasan pemohon | Selesai, dites HRIS + API |
+| F-F | Reschedule "Not available" dari OM tampil di HRIS dan mobile | Selesai, dites HRIS + simulator |
+| Bug 1 | Refresh Dashboard/Purchase Report BT tertimpa aksi detail trip | Aksi dipisah, dites |
+| Bug 2 | `medical_claim_list` membuka klaim semua karyawan | Sudah tertutup sejak 10-12; dites ulang, tidak ada perubahan |
+| Bug 3 | SO Setup error 500 untuk NIK yang tidak ada | Sudah tertutup; dites ulang, tidak ada perubahan |
+
+### 8.2 Perbaikan (Sebelum → Sesudah)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| M-1 | Template Medical dicocokkan dengan 5 kriteria (lokasi, jenis kelamin, status nikah, grup tingkat jabatan, tipe karyawan). Template khusus WNA tidak bisa dibuat. | Kriteria ke-6, `kewarganegaraan`: WNI (kode kewarganegaraan kosong atau `INA`) atau WNA (kode lain). Kriteria ini opsional: template tanpa isian berlaku untuk semua kewarganegaraan, sehingga template lama tetap cocok seperti sebelumnya. Tanggungan keluarga tetap diatur per baris detail template (`allow_spouse`, `allow_child`, dst.). Layar Template Medical dan Assignment (`104`) menampilkan kolom Nationality. |
+| M-2 | Dialog Medical (form template, pilih jenis medical, tambah Medical Type, Assign, detail saldo, konfirmasi Generate) muncul di tengah layar. | Semua tampil sebagai panel dari kanan (`105` `BTSIDE` juga mencakup rute Medical). |
+| F-D | Kartu persetujuan reschedule di MSS mobile berjudul "Business Trip", sama dengan permintaan trip baru. | Judul "Business Trip · Reschedule" (`MssApprovalCompact.typeOf`). |
+| F-E | Saat atasan menolak reschedule (atau OM menjawab Not available), alasan keputusan menimpa `reason` milik pemohon, sehingga alasan pemohon hilang. | `reason` pemohon tidak diubah. Catatan keputusan disimpan sebagai event ronde booking (`reschedule_superior_rejected` / `reschedule_unavailable`) dan dibaca lewat `TrnDinasRescheduleRequestModel::decision_note()`. |
+| F-F | Reschedule yang dijawab OM "Not available" tidak terlihat di mana pun. Kartu tiket/hotel tampak normal, pemohon tidak tahu permintaannya ditolak. | Field baru `reschedule_unavailable`. HRIS (`101` `rsNote`) menampilkan "Reschedule not available (Office Management) · this booking stays valid" beserta catatan OM dan alasan pemohon; untuk penolakan atasan tampil "Reschedule rejected by the superior · …". Mobile (`screen_trip_form`) menampilkan catatan "Reschedule not available…" beserta alasannya. |
+| Bug 1 | Tombol Refresh Dashboard dan Purchase Report (`99`) memakai aksi `btdref`, yang juga dibungkus oleh detail trip (`101`). Saat diuji ulang, isinya sudah benar karena ada penjaga, tetapi rentan tertimpa. | `99` memakai aksi sendiri `btdashref`. `btdref` di `101` hanya memuat ulang detail trip dan tidak melakukan apa-apa bila tidak ada trip terbuka. |
+
+### 8.3 Uji
+
+| # | Uji | Hasil |
+|---|---|---|
+| U1 | Template lama tanpa isian Nationality | Tampil "All", tetap cocok untuk semua karyawan |
+| U2 | Simpan MED-D-WNA (golongan D, WNA) saat MED-D masih "All" | Ditolak karena overlap (benar). Setelah MED-D diset WNI dan lokasi MED-D-WNA dibatasi KP01: tersimpan, saldo 23 karyawan di-generate ulang |
+| U3 | ARIEF (dummy, kewarganegaraan diubah ke MAL) | Saldo MED-D ditutup 11-12; saldo MED-D-WNA MT001 Rp5.750.000 mulai 12-12; New claim hanya menawarkan "Diri Sendiri" (keluarga tidak ditanggung template ini); panel Assign menampilkan "Nationality WNA (foreign)" |
+| U4 | Dialog Medical | Form template, pemilih jenis medical, tambah Medical Type, Assign, detail saldo, konfirmasi Generate: semua panel kanan |
+| U5 | F-E: DINDA menolak reschedule tiket 00012 (request 10) dengan catatan | Alasan pemohon "Rapat Medan mundur sehari (uji F-E)" tetap utuh; HRIS menampilkan catatan atasan dan alasan pemohon |
+| U6 | F-F di HRIS: om.uji menjawab Not available untuk reschedule hotel 00012 (request 11) dan 00004 (request 12, TEGUH → disetujui EKO) | Kartu hotel menampilkan "Reschedule not available (Office Management)", catatan OM dan alasan pemohon |
+| U7 | F-F di mobile (simulator iPhone 17, TEGUH, build full-api) | Tab Hotel trip 00004: "Reschedule not available. Office Management could not get the new dates; this booking stays valid. Reason: Hotel penuh 16-18 Des…" |
+| U8 | F-D | `test/mss_reschedule_title_test.dart` 2 OK (reschedule = "Business Trip · Reschedule", trip baru tetap "Business Trip") |
+| U9 | Bug 1: Refresh Dashboard, Purchase Report, detail trip A&T | Dashboard memanggil `dashboard_dinas`, Purchase Report `report_dinas_ticket`, detail trip `trn_dinas_detail?id=DNS/2026/12/00004` |
+| U10 | Bug 2: `medical_claim_list` | Token ESS langsung ke `:3389/api/...` dan `:3390/hris-api/...` → 404. medreq.uji (Medical Request saja) lewat HRIS: 1 klaim miliknya dari 8 klaim di DB, juga dengan `mine=0` |
+| U11 | Bug 3: NIK `0000000000` di SO Setup | `create_people` → "Karyawan 0000000000 tidak aktif atau tidak ditemukan di HRIS"; `change_request` → "Biodata tidak ditemukan silahkan cek ulang NIK" (HTTP 400, bukan 500) |
+| U12 | Test otomatis | hris-backend `TemplateMedicalNationalityTest` 3 OK, `MedicalEssTest` 2 OK, `BusinessTripTest` 6 OK; api-ess `DinasRescheduleTest` 12 OK (2 baru); mobile `flutter analyze` bersih, test baru 2 OK. hris-backend `DinasRescheduleTest` sama dengan sebelum perubahan (masalah sqlite Compat yang sudah ada) |
+
+### 8.4 Observasi
+
+- Total plafon di Medical Balance ikut menjumlah baris MED-D yang sudah ditutup. Perilaku ini sudah ada sebelumnya dan tidak diubah.
+- ARIEF berstatus "Belum Nikah" padahal punya istri; ini data dummy.
+- Data dummy yang diubah: ARIEF kewarganegaraan MAL; FITRI `manager_employee_id` = DINDA; template MED-D = WNI; template baru MED-D-WNA. Trip uji 00012 (request 10 ditolak atasan, 11 not available) dan 00004 (request 12 not available).
+
+### 8.5 Perubahan field & kontrak data (untuk developer / AI)
+
+- **Skema DB (disetujui pengguna, lokal sudah dijalankan; rekan menjalankan di lokalnya dan production):** `ess_master_api.mst_template_medical_assignment.field` ENUM ditambah nilai `'kewarganegaraan'`. SQL: `hris-ess-recruitment/api-employee-self-service/database/sql/2026_12_12_template_medical_kewarganegaraan.sql`. Tidak ada tabel atau kolom baru.
+- `TemplateMedicalModel::$fields` = 6 field (tambah `kewarganegaraan`); `$fields_opsional = ['kewarganegaraan']`; nilai `WNI` / `WNA` (`$kewarganegaraan`, `kewarganegaraan($kode)`: kosong/`INA` = WNI). Kriteria opsional kosong disimpan tanpa baris dan dibaca sebagai `['*']`.
+- Simpan template (`ESSInputController`): `kewarganegaraan` boleh kosong (= semua), nilai lain ditolak bila bukan `WNI`/`WNA`.
+- Opsi template (`ESSController`): tambah daftar `kewarganegaraan`; versi template mengembalikan `kewarganegaraan: ['*']` bila kosong.
+- Detail trip (api-ess dan hris-backend `DinasTripFormatter`, transport + hotel):
+  - `reschedule_rejected` = `{id, reason, request_reason}`. `reason` sekarang catatan atasan (dulu menimpa alasan pemohon); `request_reason` = alasan pemohon (baru).
+  - Field baru `reschedule_unavailable` = `{id, reason, request_reason, requested, at}` atau null: reschedule terakhir ronde aktif yang dijawab OM Not available, selama tidak ada reschedule aktif lain.
+- Event ronde booking baru: `reschedule_superior_rejected`, `reschedule_unavailable` (kolom `alasan` = catatan keputusan).
+- Mobile: `model_dinas.dart` field `rescheduleUnavailableReason` (transport + hotel); 2 kunci terjemahan baru di `id.dart`; judul kartu MSS reschedule "Business Trip · Reschedule".
+- Frontend: `99` aksi `btdashref` (dulu `btdref`); `101` `btdref` hanya untuk detail trip; `104` field `kewarganegaraan`; `105` `BTSIDE` mencakup rute Medical.

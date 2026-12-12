@@ -52,6 +52,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const s=document.createElement('style');s.textContent=
  '.bt-pill{display:inline-flex;align-items:center;gap:4px;border:1px solid;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.45}'+
  '.bt-split{display:flex;gap:12px;align-items:flex-start}.bt-left{width:340px;flex:none}.bt-right{flex:1;min-width:0}@media(max-width:1199px){.bt-left{width:320px}}'+
+ /* the list stays in view while the detail scrolls: it sticks under the top bar and scrolls on its own */
+ '@media(min-width:1000px){.bt-left{position:sticky;top:62px}.bt-left .bt-lp{max-height:calc(100vh - 74px);overflow-y:auto;overscroll-behavior:contain;padding-top:0}'+
+ '.bt-left .bt-tb{position:sticky;top:0;z-index:2;background:#fff;padding-top:12px;padding-bottom:8px;margin-bottom:2px}}'+
  '@media(max-width:999px){.bt-split{display:block}.bt-left{width:auto}.bt-split.sel .bt-left{display:none}.bt-split:not(.sel) .bt-right{display:none}}'+
  '.bt-lp{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:12px}.bt-tb{display:flex;gap:6px;align-items:center;margin-bottom:10px}.bt-tb input{flex:1;min-width:0}'+
  '.bt-ib{all:unset;cursor:pointer;position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid #E2E8F0;border-radius:10px;color:#475569;background:#fff}.bt-ib:hover{background:#F8FAFC}.bt-ib:disabled{opacity:.35;cursor:not-allowed;background:#fff}.bt-ib.on{border-color:#2563EB;color:#2563EB}.bt-ib:focus-visible{outline:2px solid #2563EB}'+
@@ -268,10 +271,10 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const pax=x=>(x.nama_passenger||'-')+(x.nik_passenger?' ('+x.nik_passenger+')':' (guest)');
  const nights=x=>{const n=+x.nights||0;return n+' night'+(n===1?'':'s')};
  const realPill=x=>btEmpty(x.tanggal_realisasi)?btPill('Not yet','amber'):btPill(btD(x.tanggal_realisasi),'green');
- const TC=[['Trip',x=>x.id_dinas],['Passenger',pax],['Company',x=>x.nama_perusahaan],['Route',x=>(x.origin||'-')+' → '+(x.destination||'-')],['Departure',x=>btDTm(x.departure_at)],
+ const TC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Passenger',pax],['Company',x=>x.nama_perusahaan],['Route',x=>(x.origin||'-')+' → '+(x.destination||'-')],['Departure',x=>btDTm(x.departure_at)],
   ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btRp(x.harga),1],
   ['Refund',x=>btEmpty(x.biaya_refund)?'-':btRp(x.biaya_refund),1],['COA',x=>x.coa],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
- const HC=[['Trip',x=>x.id_dinas],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
+ const HC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
   ['Room Price',x=>btRp(x.harga),1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
   ['Laundry Charge',x=>(+x.nights||0)>=3?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const realView=()=>{const P=RS();if(!P.res&&!P.busy&&!P.err)rload();const iss=btCan('om.issue'),rows=(P.res&&P.res.data)||[],C=P.type==='hotel'?HC:TC;

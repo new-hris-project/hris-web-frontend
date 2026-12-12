@@ -533,3 +533,19 @@
     '<button type="button" class="bc-x" data-act="bcclose" title="Close" aria-label="Close"'+(W.saving?' disabled':'')+'>'+ic('bcx',18)+'</button></div>'+stepper+'<div class="bc-bd">'+body+'</div><div class="bc-ft">'+foot+'</div></div></div>'+
     (W.sub?(W.sub.k==='guest'?guestSub():rowSub()):'')}}
 }
+
+/* ---------- Business Trip: every dialog opens as a side panel, not a centre pop-up (the user, 12-12-2026) ----------
+   While a Business Trip menu is open, any centred dialog (".ov.c > .md": book / issue / rooms / confirmations / masters /
+   pickers) is laid out as a panel from the right, like the trip drawer (bt-sd): full height, body scrolls, actions stay at the bottom. */
+{const BTSIDE=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|dinas_target_access|dinas_golden_ticket)$/.test(r)||
+  /* Medical (user 12-12-2026): no centre dialogs either */ /^\/(ess_medical_[a-z_]+|ess_kelas_kamar|generate_medical|log_generate_medical|medical_[a-z_]+|module\/med)$/.test(r);
+ const st=document.createElement('style');st.textContent=
+  '#ov.bt-side .ov.c{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(15,23,42,.35)}'+
+  '#ov.bt-side .ov.c>.md{margin:0;height:100%;max-height:none!important;max-width:100%;min-width:min(480px,100%);border-radius:20px 0 0 20px;display:flex!important;flex-direction:column;overflow:auto;animation:btSdIn .22s ease-out}'+
+  '#ov.bt-side .ov.c>.md>.mh{overflow:visible!important;flex:none}'+
+  '#ov.bt-side .ov.c>.md>.mf{position:sticky;bottom:0;margin-top:auto;z-index:1}'+
+  /* pickers (recPick) keep a fixed 360px list: in a full-height panel the list fills it */
+  '#ov.bt-side .ov.c>.md>.mh [style*="max-height:360px"]{max-height:calc(100vh - 170px)!important}'+
+  '@media (max-width:560px){#ov.bt-side .ov.c>.md{border-radius:0}}@media (prefers-reduced-motion:reduce){#ov.bt-side .ov.c>.md{animation:none}}';
+ document.head.appendChild(st);
+ const _rbt=render;render=function(){const o=document.getElementById('ov');if(o)o.classList.toggle('bt-side',!!(S&&BTSIDE(S.v)));return _rbt.apply(this,arguments)};}

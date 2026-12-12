@@ -135,14 +135,27 @@
   '.btd-tl{position:relative;padding-left:40px}.btd-tl:before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:#E2E8F0}.btd-leg{position:relative;margin-bottom:12px}'+
   '.btd-leg .btx-n{position:absolute;left:-40px;top:12px;width:30px;height:30px;border-radius:50%;background:#2563EB;color:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:700}.btd-leg.off .btx-n{background:#94A3B8}'+
   '.btd-lh{all:unset;box-sizing:border-box;display:flex;width:100%;gap:8px;align-items:center;cursor:pointer}.btd-lh[aria-disabled=true]{cursor:default}.btd-lh .rt{font-size:14.5px;font-weight:700;color:#0F172A}.btd-lh:focus-visible{outline:2px solid #2563EB;border-radius:6px}'+
+  '.btx-rq{padding-left:50px}.btx-rq .btd-req{max-width:none}@media(max-width:1100px){.btx-rq{padding-left:0}}'+
   '.btx-row{border:1px solid #DCE1EA;border-radius:14px;padding:12px;margin-top:10px;background:#fff}.btx-row .btx-top{display:flex;gap:10px;align-items:flex-start}.btx-row .ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none}'+
   '.btx-row .rt{font-size:13.5px;font-weight:700;color:#0F172A;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.btd-kv{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:#475569;margin-top:6px}.btd-kv b{color:#0F172A;font-weight:600}'+
   '.btd-sec{border-top:1px solid #EEF2F7;margin-top:10px;padding-top:8px}.btd-sec h5{font-size:11.5px;font-weight:700;color:#64748B;margin:0 0 6px;text-transform:uppercase;letter-spacing:.03em}'+
   '.btd-sec table{width:100%;border-collapse:collapse;font-size:12px}.btd-sec th{text-align:left;color:#64748B;font-weight:600;padding:4px 6px;border-bottom:1px solid #EEF2F7;white-space:nowrap}.btd-sec td{padding:6px;border-bottom:1px solid #F5F7FA;vertical-align:top}'+
   '.btd-trk{display:flex;gap:14px;flex-wrap:wrap;background:#F8FAFC;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:11.5px}.btd-trk span{display:inline-flex;gap:5px;align-items:center}'+
   '.btd-trk i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #CBD5E1}.btd-trk .k-ok{color:#166534}.btd-trk .k-ok i{background:#16A34A;border-color:#16A34A}.btd-trk .k-cur{color:#1D4ED8;font-weight:600}.btd-trk .k-cur i{border-color:#2563EB;background:radial-gradient(#2563EB 35%,#fff 40%)}.btd-trk .k-no{color:#94A3B8}'+
-  '.btd-add{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;font-size:12px;color:#64748B}.btd-file{all:unset;cursor:pointer;color:#2563EB;text-decoration:underline;display:inline-flex;gap:4px;align-items:center;font-size:12px;margin-right:10px}'+
-  '.btd-req{border:1px solid #FDE68A;background:#FFFBEB;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12.5px;color:#92400E;line-height:1.55}.btd-req .ac{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}'+
+  '.btd-add{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;font-size:12px;color:#64748B}.btd-file{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#1E293B;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:5px 10px;max-width:100%}'+
+  '.btd-file:hover{border-color:#93C5FD;background:#EFF6FF;color:#1D4ED8}.btd-file:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.btd-file svg{color:#64748B;flex:none}.btd-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.btd-fg{margin-top:10px}.btd-fg .fh{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}.btd-fg .fh i{width:6px;height:6px;border-radius:50%;background:var(--d,#2563EB)}'+
+  '.btd-fg .fh em{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0;color:#94A3B8}.btd-fg .fl{display:flex;flex-wrap:wrap;gap:6px}.btd-fg.old .btd-file{opacity:.75}'+
+  '.btd-req{--t:#B45309;--b:#FEF3C7;display:block;width:100%;box-sizing:border-box;border:1px solid #E2E8F0;border-left:3px solid var(--t);background:#fff;border-radius:10px;margin-top:10px;font-size:12.5px;color:#334155;line-height:1.5}'+
+  '.btd-req.k-blue{--t:#2563EB;--b:#EFF6FF}.btd-req.k-red{--t:#DC2626;--b:#FEF2F2}'+
+  '.btd-req .h{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #F1F5F9}.btd-req .h .i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--b);color:var(--t);flex:none}'+
+  '.btd-req .h b{font-weight:650;color:#0F172A;font-size:13px}.btd-req .h .c{margin-left:auto;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--b);color:var(--t);white-space:nowrap}'+
+  '.btd-req .rb{display:block;padding:8px 12px 10px}.btd-req .cg{display:grid;grid-template-columns:auto auto auto;justify-content:start;gap:3px 18px;font-size:12px;white-space:nowrap}.btd-req .cg .th{color:#64748B;font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;padding-bottom:2px}'+
+  '.btd-req .cg .l{color:#64748B}.btd-req .cg .o{color:#475569}.btd-req .cg .o.x{color:#94A3B8;text-decoration:line-through}.btd-req .cg .n{color:#0F172A;font-weight:600}.btd-req .cg .s{color:#94A3B8;font-style:italic}'+
+  '.btd-req ul{margin:0;padding-left:18px}.btd-req .why{margin-top:8px;background:#F8FAFC;border-radius:8px;padding:6px 10px}.btd-req .why span{display:block;font-size:10.5px;color:#64748B;font-weight:600;text-transform:uppercase;letter-spacing:.04em}'+
+  '.btd-req .kv{margin-top:8px;display:flex;gap:6px;font-size:12px}.btd-req .kv span{color:#64748B}.btd-req .kv b{color:#0F172A}'+
+  '.btd-req .nt{margin-top:8px;font-size:11.5px;color:#64748B;display:flex;gap:6px;align-items:flex-start}.btd-req .nt svg{flex:none;margin-top:1px}'+
+  '.btd-req .ac{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}'+
   '.btd-kvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px}.btd-kvg span{display:block;font-size:11.5px;color:#64748B}.btd-kvg b{font-size:13px;color:#0F172A;font-weight:600;word-break:break-word}'+
   '.btx-act{display:flex;gap:6px;align-items:center;flex:none}'+
   /* narrow screens: the buttons of a row go under its text, smaller queue cards, a slimmer timeline */
@@ -249,9 +262,11 @@
   if(needsOffer(x)){const lo=h?[x.nama_room_type,x.nama_travel_agent||x.travel_agent_text].filter(v=>!btEmpty(v)).join(' · '):[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ');
    o+='<div style="margin-top:8px">'+nt('red','undo',esc(x.confirmation_status==='needs_offer'?'A city changed: send a new offer.':'Rejected by the '+who+(note(x)?': "'+note(x)+'"':'.'))+(lo?'<br>Last offer: '+esc(lo):''))+'</div>'}
   if(!btEmpty(x.canceled_reason))o+='<p class="small" style="color:#B91C1C;margin:6px 0 0">Canceled: '+esc(x.canceled_reason)+'</p>';
-  o+=requests(r,t,x,h,A);
-  if(st&&(st.wait||st.k==='rooms'))o+='<div style="margin-top:8px">'+nt(st.wait?'grey':'amber',st.wait?'hour':'info',esc(st.msg))+'</div>';
+  o+=doneCancel(x,A);o+=rsNote(x);
   o+='</div><div class="btx-act">'+mainBtn(t,x,h,st,key)+rowMenu(r,t,l,x,h,A,key)+'</div></div>';
+  /* requests and the waiting note go under the row header at full width (not squeezed next to the buttons) */
+  const rq=requests(r,t,x,h,A)+(st&&(st.wait||st.k==='rooms')?'<div style="margin-top:8px">'+nt(st.wait?'grey':'amber',st.wait?'hour':'info',esc(st.msg))+'</div>':'');
+  if(rq)o+='<div class="btx-rq">'+rq+'</div>';
   /* the lower sections */
   if(bk||!btEmpty(x.tanggal_pesan))o+='<div class="btd-sec"><h5>Booking</h5>'+bookingSec(r,t,x,h,A,key)+'</div>';
   if(h)o+='<div class="btd-sec"><h5>Rooms</h5>'+roomsSec(r,t,l,x,A,key)+'</div>';
@@ -290,20 +305,28 @@
    Object.keys(rq).forEach(k=>{const L=CHL[k]||k;if(seen[L])return;
     if(k==='passengers'){if(ids(rq[k])===live)return}else if(cmp(rq[k])===cmp(og[k]))return;
     seen[L]=1;lines.push(TXT.includes(k)?L+': '+fv(k,og[k])+' → '+fv(k,rq[k]):L+' changed')});
-   lines.push('Acceptance and Issue stay blocked until this is answered');
-   o+='<div class="btd-req"><b>'+esc(A.om?'The requester asked to change this booking':'You asked to change this booking')+'</b><br>'+lines.map(esc).join('<br>')+
-    '<div class="ac">'+(!A.om&&A.editRoute?B('Withdraw','btdcwd',{sm:1,id:key}):'')+(A.om&&A.declineChange?B('Decline','btdcdc',{sm:1,id:key})+B('Publish new offer','btdbook',{sm:1,p:1,id:key}):'')+'</div></div>'}
+   const ac=(!A.om&&A.editRoute?B('Withdraw','btdcwd',{sm:1,id:key}):'')+(A.om&&A.declineChange?B('Decline','btdcdc',{sm:1,id:key})+B('Publish new offer','btdbook',{sm:1,p:1,id:key}):'');
+   o+=reqBox({ic:'edit',t:A.om?'The requester asked to change this booking':'You asked to change this booking',chip:'Change requested',
+    body:lines.length?'<ul>'+lines.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul>':'',notes:['Acceptance and Issue stay blocked until this is answered'],ac})}
   const bc=x.booking_cancellation;
   if(bc){const can=A.om&&A.cancel&&btYes((x.capabilities||{}).can_complete_booking_cancellation);
-   o+='<div class="btd-req" style="background:#FEF2F2;border-color:#FECACA;color:#B91C1C"><b>Supplier cancellation requested</b><br>Reason: '+esc(bc.requested_reason||'-')+(can?'':'<br>Waiting for Office Management to finish this')+
-    (can?'<div class="ac">'+B('Reject','btdscr',{sm:1,id:key})+B('Complete','btdscc',{sm:1,p:1,id:key})+'</div>':'')+'</div>'}
+   o+=reqBox({k:'red',ic:'alert',t:'Supplier cancellation requested',chip:can?'To complete':'Waiting for Office Management',why:bc.requested_reason||'-',
+    notes:can?[]:['Waiting for Office Management to finish this'],ac:can?B('Reject','btdscr',{sm:1,id:key})+B('Complete','btdscc',{sm:1,p:1,id:key}):''})}
   const rs=x.after_issue_request;
   if(rs&&open){const nd=rs.new_dates||{},od=rs.old_dates||{},RL={departure_at:'Departure',return_at:'Return',check_in:'Check-in',check_out:'Check-out'};
-   o+='<div class="btd-req"><b>Reschedule requested</b><br>'+Object.keys(nd).map(k=>esc((RL[k]||k)+': '+fv(k,od[k])+' → '+fv(k,nd[k]))).join('<br>')+(btEmpty(rs.reason)?'':'<br>Reason: '+esc(rs.reason))+
-    ((+rs.biaya_reschedule||0)>0?'<br>Reschedule fee: '+esc(btRp(rs.biaya_reschedule)):'')+(rs.status==='waiting_superior'?'<br>Waiting for the superior to approve':'')+'<br>The current ticket stays valid until every replacement is issued'+
-    (rs.status==='waiting_om'&&A.om&&A.book?'<div class="ac">'+B('Process','btdrsp',{sm:1,p:1,id:key})+'</div>':'')+'</div>'}
+   const RS={waiting_superior:'Waiting for superior',waiting_om:'To process',booking:'Booking new schedule',waiting_confirmation:'Waiting for requester',issuing:'To issue'};
+   const rows=Object.keys(nd).map(k=>{const a=fv(k,od[k]),b=fv(k,nd[k]),same=String(a)===String(b);
+    return '<span class="l">'+esc(RL[k]||k)+'</span><span class="o'+(same?'':' x')+'">'+esc(a)+'</span>'+(same?'<span class="s">no change</span>':'<span class="n">'+esc(b)+'</span>')}).join('');
+   o+=reqBox({k:'blue',ic:'cal',t:'Reschedule requested',chip:RS[rs.status]||rs.status,
+    body:rows?'<div class="cg"><span class="th"></span><span class="th">Current</span><span class="th">Requested</span>'+rows+'</div>':'',why:rs.reason,
+    kv:(+rs.biaya_reschedule||0)>0?[['Reschedule fee',btRp(rs.biaya_reschedule)]]:[],notes:['The current '+(h?'booking':'ticket')+' stays valid until every replacement is issued'],
+    ac:rs.status==='waiting_om'&&A.om&&A.book?B('Process','btdrsp',{sm:1,p:1,id:key}):''})}
   return o};
 
+ /* a request box under a row (change request, supplier cancellation, reschedule): header with icon + status, then the body */
+ const reqBox=(o)=>'<div class="btd-req'+(o.k?' k-'+o.k:'')+'"><div class="h"><span class="i">'+ic(o.ic,14)+'</span><b>'+esc(o.t)+'</b>'+(o.chip?'<span class="c">'+esc(o.chip)+'</span>':'')+'</div><div class="rb">'+
+  (o.body||'')+(btEmpty(o.why)?'':'<div class="why"><span>Reason</span>'+esc(o.why)+'</div>')+(o.kv||[]).map(([a,b])=>'<div class="kv"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+
+  (o.notes||[]).map(n=>'<div class="nt">'+ic('clock',13)+'<span>'+esc(n)+'</span></div>').join('')+(o.ac?'<div class="ac">'+o.ac+'</div>':'')+'</div></div>';
  /* the booking section */
  const bookingSec=(r,t,x,h,A,key)=>{const a=[];
   if(!h){a.push([isAir(x)?'Airline':'Provider',x.nama_operator||x.operator_text]);a.push(['Travel agent',x.nama_travel_agent||x.travel_agent_text]);a.push(['Flight no.',x.flight_number])}
@@ -315,9 +338,11 @@
   const F=x.booking_files||[];
   if(A.viewFile&&F.length){const G=[];F.forEach(f=>{const g=G.find(z=>z.u===(f.upload||f.group+'|'+f.uploaded_at));if(g)g.f.push(f);else G.push({u:f.upload||f.group+'|'+f.uploaded_at,g:f.group,at:f.uploaded_at,f:[f]})});
    o+=G.map((g,i)=>{const last=i===G.length-1,dd=btDate(g.at),when=dd?' · '+btD(g.at,0)+' '+String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0'):'';
-    const pill=!last?btPill('Earlier offer'+when,'grey'):g.g==='reschedule'?btPill('New schedule offer'+when,'amber'):g.g==='updated_offer'?btPill('New offer'+when,'blue'):btPill('Booking files'+when,'blue');
-    return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">'+pill+g.f.map(f=>'<button type="button" class="btd-file" data-act="btdfile" data-id="'+esc((h?'booked_hotel':'booked_transport')+'|'+x.id+'|'+f.file_path)+'">'+ic('clip',13)+esc(f.file_name||'file')+'</button>').join('')+'</div>'}).join('')}
-  else if(A.viewFile&&!btEmpty(x.booking_file_path))o+='<div style="margin-top:6px"><button type="button" class="btd-file" data-act="btdfile" data-id="'+esc((h?'booked_hotel':'booked_transport')+'|'+x.id+'|')+'">'+ic('clip',13)+'Booking file</button></div>';
+    /* one block per upload: a small title (kind + time), then the files as bordered chips */
+    const [lab,dot]=!last?['Earlier offer','#94A3B8']:g.g==='reschedule'?['New schedule offer','#D97706']:g.g==='updated_offer'?['New offer','#2563EB']:['Booking files','#2563EB'];
+    return '<div class="btd-fg'+(last?'':' old')+'" style="--d:'+dot+'"><div class="fh"><i aria-hidden="true"></i>'+esc(lab)+(when?'<em>'+esc(when)+'</em>':'')+'</div><div class="fl">'+
+     g.f.map(f=>'<button type="button" class="btd-file" title="'+esc(f.file_name||'file')+'" data-act="btdfile" data-id="'+esc((h?'booked_hotel':'booked_transport')+'|'+x.id+'|'+f.file_path)+'">'+ic('clip',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div></div>'}).join('')}
+  else if(A.viewFile&&!btEmpty(x.booking_file_path))o+='<div class="btd-fg"><div class="fh"><i aria-hidden="true"></i>Booking files</div><div class="fl"><button type="button" class="btd-file" data-act="btdfile" data-id="'+esc((h?'booked_hotel':'booked_transport')+'|'+x.id+'|')+'">'+ic('clip',13)+'<span>Booking file</span></button></div></div>';
   return a.some(z=>!btEmpty(z[1]))||F.length?o:'<p class="mut small" style="margin:0">Not booked yet</p>'};
  /* the rooms of a hotel */
  const roomsSec=(r,t,l,x,A,key)=>{const rm=x.rooms||[],open=!rowOff(x)&&!legOff(l)&&canBook(t);
@@ -379,7 +404,7 @@
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
  ACT.btddt=k=>{D(S.v).dtab=k;render()};
  /* Refresh of a trip detail only; on the Business Trip Dashboard and Purchase Report (99-hris-bt-dash.js) Refresh keeps its own action */
- {const _ref101=ACT.btdref;ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return _ref101?_ref101.apply(this,arguments):undefined;load(r);if(window.btReload)window.btReload(r,1)}}
+ /* Refresh detail trip saja; Dashboard/Purchase Report (99) punya aksi sendiri btdashref (fix 12-12-2026) */ ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return;load(r);if(window.btReload)window.btReload(r,1)};
  {const _m101=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btdet')return _m101();const r=S.v,s=D(r),t=s.data;if(!t)return _m101();const A=acc(r,t);
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto;background:#F8FAFC">'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0;flex:1">'+esc('Trip details · '+btTraveller(t))+'</h2><button type="button" class="bt-ib" data-act="btdetx" title="Close" aria-label="Close">'+ic('xx',16)+'</button></div>'+
@@ -391,7 +416,19 @@
  const form=o=>{const b=back();window.recForm(Object.assign({},o,{body:(v,x)=>{const out=Object.assign({},v);Object.keys(x).forEach(k=>{if(Array.isArray(x[k])||x[k] instanceof File)out[k]=x[k]});return out},
   after:j=>{if(o.after)o.after(j);if(b)S.modal=b;render()}}))};
 
+ /* ---------- the finished supplier cancellation: refund, payment and the proof files Office Management attached (12-12-2026) ---------- */
+ const doneCancel=(x,A)=>{const c=x.completed_booking_cancellation;if(!c)return '';
+  const fl=(c.files||[]).length?c.files:(btEmpty(c.cancellation_file_path)?[]:[{id:null,file_path:c.cancellation_file_path,file_name:'Cancellation file'}]);
+  const kv2=[['Refund as',c.refund_option==='money'?'Money':c.refund_option==='voucher'?'Voucher':'-'],['Payment method',c.nama_dinas_metode_pembayaran||c.kode_dinas_metode_pembayaran],
+   ['Completed',btDTm(c.decided_at)],['Note',c.decided_reason]].filter(z=>!btEmpty(z[1]));
+  return '<div class="btd-fg" style="margin-top:8px"><div class="fh"><i aria-hidden="true"></i>Supplier cancellation</div>'+kv(kv2)+
+   (A.viewFile&&fl.length?'<div class="fl">'+fl.map(f=>'<button type="button" class="btd-file" title="'+esc(f.file_name||'file')+'" data-act="btdfile" data-id="'+esc('booking_cancellation|'+c.id+'|'+(f.id!=null?f.file_path:''))+'">'+ic('clip',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div>':'')+'</div>'};
+
  /* ---------- view a file (GET dinas_file gives the bytes) ---------- */
+ /* Reschedule turned down (F-E / F-F, 12-12-2026): the superior's or OM's note next to the requester's own reason */
+ function rsNote(x){const r=x.reschedule_rejected,u=x.reschedule_unavailable,one=(t,c,n)=>'<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--'+c+'-soft,#fef3c7)"><b>'+esc(t)+'</b>'+
+  (n.reason?'<div class="small">Note: '+esc(n.reason)+'</div>':'')+(n.request_reason&&n.request_reason!==n.reason?'<div class="small mut">Requester\'s reason: '+esc(n.request_reason)+'</div>':'')+'</div>';
+  return (r?one('Reschedule rejected by the superior · this booking stays valid','red',r):'')+(u&&!x.after_issue_request?one('Reschedule not available (Office Management) · this booking stays valid','amber',u):'')}
  ACT.btdfile=async id=>{const [type,fid,...rest]=String(id).split('|'),fp=rest.join('|');D(S.v).menu=null;
   const w=window.open('','_blank');
   try{const r=await fetch('/hris-api/business-trip/dinas_file?type='+enc(type)+'&id='+enc(fid)+(fp?'&file_path='+enc(fp):''),{credentials:'same-origin',cache:'no-store'});

@@ -13,7 +13,7 @@
  const int=v=>Math.round(+v||0),rp=v=>v==null||v===''?'-':'Rp '+int(v).toLocaleString('id-ID'),yes=v=>+v===1||v===true;
  const tbl=(H,R,e)=>xTable(H.map(h=>Array.isArray(h)?h:[h]),R,e);
  const dmy=v=>{if(!v)return '-';const s=String(v).slice(0,10);return /^\d{4}-\d\d-\d\d$/.test(s)?s.slice(8,10)+'-'+s.slice(5,7)+'-'+s.slice(0,4):String(v)};
- const FIELDS=[['lokasi','Location'],['jenis_kelamin','Gender'],['status_pernikahan','Marital Status'],['grup_tingkat_jabatan','Golongan'],['tipe_karyawan','Employment Type']];
+ const FIELDS=[['lokasi','Location'],['jenis_kelamin','Gender'],['status_pernikahan','Marital Status'],['grup_tingkat_jabatan','Golongan'],['tipe_karyawan','Employment Type'],['kewarganegaraan','Nationality']];
  const KLAIM={laki_laki:'Male employees only',perempuan:'Female employees only',semua:'All employees'},PASANGAN={suami:'Husband',istri:'Wife',masing_masing:'Each spouse'};
  const LK={p:null};const lookup=()=>LK.p||(LK.p=medApi('GET','ess_medical_template_template').catch(e=>{LK.p=null;throw e}));
  const labelOf=(L,f,v)=>v==='*'?'All':(((L&&L.assignment&&L.assignment[f])||[]).find(o=>String(o.kode)===String(v))||{}).nama||v;
@@ -54,7 +54,7 @@
  /* the form (dialog_form_medical_template.dart + medical_template_line_card.dart) */
  const blank=(L,kode)=>Object.assign(JSON.parse(JSON.stringify((L.default||{}).detail||{})),{kode_medical:kode,expense:[]});
  ACT.mtadd=async()=>{try{const L=await lookup(),D=L.default||{};openModal({k:'mtf',L,edit:false,v:{kode:'',nama:'',tahun:+String(D.tanggal_efektif||TODAY).slice(0,4),masa:D.masa_berlaku_tahun||1,rpcn:D.regenerate_pcn||0,rkel:D.regenerate_keluarga||0},
-  asg:Object.fromEntries(FIELDS.map(f=>[f[0],[]])),lines:[],open:'',oq:'',prev:null,err:''})}catch(e){toast(e.message,'err')}};
+  asg:Object.fromEntries(FIELDS.map(f=>[f[0],f[0]==='kewarganegaraan'?['*']:[]])),lines:[],open:'',oq:'',prev:null,err:''})}catch(e){toast(e.message,'err')}};
  ACT.mtedit=async kode=>{try{const [j,L]=await Promise.all([medApi('GET','ess_medical_template?kode='+enc(kode)),lookup()]),x=j.data;
   openModal({k:'mtf',L,edit:true,v:{kode:x.kode,nama:x.nama,tahun:+String(x.tanggal_efektif).slice(0,4),masa:x.masa_berlaku_tahun,rpcn:+x.regenerate_pcn,rkel:+x.regenerate_keluarga},
    asg:Object.fromEntries(FIELDS.map(f=>[f[0],((x.assignment||{})[f[0]]||[]).map(String)])),lines:(x.detail||[]).map(d=>Object.assign({},d,{expense:(d.expense||[]).map(e=>({kode_expense:e.kode_expense,max_amount:e.max_amount,tipe_cap:e.tipe_cap||'per_claim'}))})),open:'',oq:'',prev:null,err:''})}catch(e){toast(e.message,'err')}};
@@ -138,7 +138,7 @@
     '<div class="lbl"><span>Effective from 1 January</span><div class="row" style="gap:6px;align-items:center">'+B('‹','mtyr',{sm:1,id:-1})+'<b style="min-width:48px;text-align:center">'+int(v.tahun)+'</b>'+B('›','mtyr',{sm:1,id:1})+'</div></div>'+
     '<label class="lbl"><span>Validity (Years) <span class="req" aria-hidden="true">*</span></span><input inputmode="numeric" data-recinp="mtv" data-k="masa" value="'+esc(v.masa)+'"></label>'+
     '<label class="lbl" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" data-chg="mtb" data-k="rpcn"'+(+v.rpcn?' checked':'')+'> Re-generate after PCN</label><label class="lbl" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" data-chg="mtb" data-k="rkel"'+(+v.rkel?' checked':'')+'> Re-generate after family change</label></div>'+
-    '<h3 style="font-size:14px;margin:14px 0 2px">Applies To</h3><div class="mut small" style="margin-bottom:6px">An employee matches when all 5 fields match. "All" also includes values added later.</div><div class="fg">'+asg+'</div>'+
+    '<h3 style="font-size:14px;margin:14px 0 2px">Applies To</h3><div class="mut small" style="margin-bottom:6px">An employee matches when all 6 fields match. "All" also includes values added later.</div><div class="fg">'+asg+'</div>'+
     '<div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="font-size:14px;margin:0">Medical Types</h3>'+B('Add Medical Type','mtaddline',{sm:1,i:'plus'})+'</div>'+
     (M.lines.length?M.lines.map((l,i)=>lineCard(M,l,i)).join(''):'<div class="mut small">No medical type yet. Each type can be added once.</div>')+prev;
    return box(M.edit?'Edit Medical Template':'Add Medical Template',M.edit?'Same effective year replaces that version (balances in force are re-generated from today), a later year creates a new version':'Create a new medical template',b0,
@@ -175,12 +175,12 @@
  /* ---------- Medical Template Assignment ---------- */
  LOADERS[MA]=()=>{const P=xp(MA);return listLoad(MA,'ess_medical_template_assignment?page='+(P.pg||1)+'&limit=10'+(P.q?'&text='+enc(P.q):''))};
  const asgView=()=>{const P=xp(MA);if(!P.res&&!P.busy)LOADERS[MA]();
-  const head=ph('Medical Template Assignment','Employees put on a medical template by NIK, ahead of the 5-field match');
+  const head=ph('Medical Template Assignment','Employees put on a medical template by NIK, ahead of the 6-field match');
   const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">'+search(MA,'Search NIK, name or template...')+'<span style="flex:1"></span>'+B('Refresh','mcfref',{i:'refresh',id:MA})+(xBtn(MA,'Add')?' '+B('Assign Medical Template','maadd',{p:1,i:'plus'}):'')+'</div>';
   if(!P.res)return head+bar+'<div class="card" style="padding:18px">Loading…</div>';
   return head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'">'+tbl(['NIK','Name','Template','Effective Date','Status','Created',''],(P.res.data||[]).map(x=>'<tr><td>'+esc(x.nik)+'</td><td>'+esc(x.nama||'-')+'</td><td><b>'+esc(x.kode)+'</b> '+esc(x.nama_template||'')+'</td><td>'+dmy(x.tanggal_efektif)+'</td><td>'+btChip(yes(x.aktif)?'Active':'Inactive',yes(x.aktif)?'c-ok':'c-ba')+'</td><td class="mut small">'+esc(btDT(x.created_at))+(x.created_by?'<br>'+esc(x.created_by):'')+'</td>'+
    '<td>'+(xBtn(MA,'Delete')?B('Remove','madel',{sm:1,d:1,id:x.kode+'|'+x.nik+'|'+(x.nama||'')}):'')+'</td></tr>'),P.q?'No assignment matches the search.':'No employee is assigned by NIK yet.')+'</section>'+pager(MA,P.res,'mcfpg')};
- ACT.madel=id=>{const [kode,nik,nama]=id.split('|');recAsk({t:'Remove',d:1,ok:'Remove',msg:'Remove '+esc(nik)+(nama?' ('+esc(nama)+')':'')+' from medical template '+esc(kode)+'? The employee falls back to the template that matches their 5 fields.',
+ ACT.madel=id=>{const [kode,nik,nama]=id.split('|');recAsk({t:'Remove',d:1,ok:'Remove',msg:'Remove '+esc(nik)+(nama?' ('+esc(nama)+')':'')+' from medical template '+esc(kode)+'? The employee falls back to the template that matches their 6 fields.',
   go:()=>srvWork('Removing…',async()=>{try{const j=await medApi('DELETE','ess_medical_template_assignment',{kode,nik:[nik]});toast(j.message||'Data deleted successfully');LOADERS[MA]()}catch(e){toast(e.message,'err')}})})};
  ACT.maadd=async()=>{try{openModal({k:'maf',L:await lookup(),emp:null,match:null,tpl:null,err:''})}catch(e){toast(e.message,'err')}};
  const empPick=(t,done)=>recPick({t,search:async q=>q.length<2?[]:((await medApi('GET','employees?search='+enc(q))).data||[]).map(x=>[x.nik,x.nama+' ('+x.nik+')']),done:(v,l)=>done({nik:v,nama:l.replace(/\s*\([^)]*\)$/,'')})});
