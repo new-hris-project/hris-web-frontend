@@ -5,3 +5,10 @@
  *   or BPJS NPP (those come from the mapping);
  * - a required column has " (*)" in its title; a file with " *" or no mark is read the same (upMk in 25-compile7.js). */
 {const c=CFG['/trn_pelanggaran'];if(c)(c.F||[]).forEach(f=>{if(f.k==='tanggal_akhir')f.noUp=true})}
+/* Numbering Manual (Personnel Policy › Numbering): the form asks "Number *", so the template has a last column Number (*).
+ * Individual Salary Changes has its own SK Number column (140-hris-findings-1211.js). The number of a row is sent with it. */
+Object.keys(TRXNUM).filter(r=>r!=='/trn_personal_salary'&&CFG[r]).forEach(r=>{const c=CFG[r],own=Object.getOwnPropertyDescriptor(c,'upF');
+ const base=()=>own?own.value:(c.F||[]).filter(f=>!f.noUp&&!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||['deskripsi','keterangan','alasan','ket','reason'].includes(f.k)));
+ if(own&&!('value' in own))return;
+ Object.defineProperty(c,'upF',{configurable:true,get(){const F=base();return trxManual(r)?F.concat([{k:'__number',l:'Number',type:'text',req:true}]):own?own.value:undefined}})});
+{const _av=applyVals;applyVals=function(c,r,vals){const x=_av.apply(this,arguments);if(vals&&vals.__number)SRVNUM=String(vals.__number).trim();return x}}
