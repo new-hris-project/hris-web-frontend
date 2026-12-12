@@ -31,7 +31,7 @@
    (run?chipFor(run.status):'<span class="mut small">Monthly Salary of '+esc(P.per)+' is not generated yet</span>')+'</div>'+
    '<div class="row" style="gap:6px"><input data-chg="xtrmq" value="'+esc(P.q||'')+'" placeholder="Employee ID or name, then Enter" aria-label="Search employee" style="max-width:240px">'+
    B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+(tab===''?B('Process','xtrmgo',{sm:1,p:1,i:'play',dis:!sel.length}):'')+
-   (tab==='res'?B('Cancel Process','xtrmcan',{sm:1,i:'undo',dis:!sel.length})+B('Monthly Salary Editor','xtrmed',{sm:1,i:'edit'}):'')+'</div></div>';
+   (tab==='res'?B('Process Again','xtrmgo',{sm:1,p:1,i:'play',dis:!sel.length})+B('Ungenerate','xtrmung',{sm:1,i:'undo',dis:!sel.length})+B('Cancel Process','xtrmcan',{sm:1,i:'x',dis:!sel.length})+B('Monthly Salary Editor','xtrmed',{sm:1,i:'edit'}):'')+'</div></div>';
   const tabs=tabsOf('xtrmtab',tab,[['','Monthly Process ('+all.filter(x=>!x.processed).length+')'],['res','Process Result ('+all.filter(x=>x.processed).length+')'],['err','Employee Not Processed ('+P.errs.length+')']]);
   let h;
   if(tab==='err')h=xTable([['Employee ID'],['Message']],P.errs.map(x=>'<tr><td>'+esc(x.employee_no)+'</td><td>'+esc(x.message)+'</td></tr>'),'Nothing was refused in the last Process.');
@@ -39,7 +39,8 @@
    L_.map(x=>'<tr><td><input type="checkbox" data-chg="xtrmck" data-id="'+esc(x.employee_no)+'" aria-label="Choose '+esc(x.full_name)+'"'+(P.sel[x.employee_no]?' checked':'')+'></td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td>'+
     '<td>'+esc(d10(x.join_date))+'</td><td>'+esc(d10(x.resign_date))+'</td><td>'+esc(x.job_title_code||'')+'</td><td>'+esc(nmOf('/department',x.department_code)||x.department_code||'')+'</td><td>'+(x.status?chipFor(x.status):'<span class="mut small">-</span>')+'</td></tr>'),
    tab==='res'?'Nobody is processed for '+P.per+'.':'Nobody left in '+P.per.slice(0,4)+' before '+P.per+' (End Date filter).');
-  return ph('Monthly Salary Terminated Employee',TRM_SUB)+head+tabs+'<section class="card" style="overflow:hidden">'+h+'</section>'};
+  const note=tab==='res'?'<p class="mut small" style="margin:0 0 10px">To add rights: Ungenerate (the employee stays processed) → enter them in Other Income &amp; Deduction or Monthly Salary Editor → Process Again. Cancel Process takes the employee out of the month.</p>':'';
+  return ph('Monthly Salary Terminated Employee',TRM_SUB)+head+tabs+note+'<section class="card" style="overflow:hidden">'+h+'</section>'};
  V.xtrm=r=>SRVX[XTRM](r);
  const tAgain=()=>{const P=tP();P.st='';P.sel={};render()};
  CHG.xtrmper=el=>{if(!el.value)return;tP().per=el.value;tAgain()};
@@ -50,8 +51,9 @@
  CHG.xtrmall=el=>{const P=tP(),q=(P.q||'').toLowerCase();(P.d.rows||[]).filter(x=>(P.tab==='res')===!!x.processed&&(!q||(x.employee_no+' '+x.full_name).toLowerCase().includes(q))).forEach(x=>{if(el.checked)P.sel[x.employee_no]=1;else delete P.sel[x.employee_no]});render()};
  ACT.xtrmtab=id=>{const P=tP();P.tab=id;P.sel={};render()};
  const tRun=(action,word)=>{const P=tP(),nos=Object.keys(P.sel);if(!nos.length)return srvInfo('Nobody chosen',['Choose the employees first.']);
-  srvWork(word+'…',()=>sapi('POST','payroll/terminated/'+action,{period:P.per,employees:nos})).then(d=>{P.errs=d.errors||[];P.st='';P.sel={};P.tab=P.errs.length?'err':(action==='process'?'res':'');render();
-   toast(d.employees+' employee(s) '+(action==='process'?'processed':'taken out of '+P.per)+(P.errs.length?', '+P.errs.length+' not processed':'')+'.')},e=>srvInfo(word+' failed',[e.message]))};
+  srvWork(word+'…',()=>sapi('POST','payroll/terminated/'+action,{period:P.per,employees:nos})).then(d=>{P.errs=d.errors||[];P.st='';P.sel={};P.tab=P.errs.length?'err':(action==='cancel'?'':'res');render();
+   toast(d.employees+' employee(s) '+({process:'processed',ungenerate:'ungenerated (still processed)',cancel:'taken out of '+P.per})[action]+(P.errs.length?', '+P.errs.length+' not processed':'')+'.')},e=>srvInfo(word+' failed',[e.message]))};
+ ACT.xtrmung=()=>tRun('ungenerate','Ungenerating');
  ACT.xtrmgo=()=>tRun('process','Processing');
  ACT.xtrmcan=()=>tRun('cancel','Canceling');
  ACT.xtrmed=()=>{const P=tP();xp(XED_R).per=P.per;xp(XED_R).st='';go(XEDM)};
