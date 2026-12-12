@@ -163,3 +163,51 @@ Pengguna: tampilan B-8 kurang bagus, dan jangan memakai pop-up dialog, tetapi pa
 - Dites di browser sebagai EKO: 2 kartu (hotel + transport, isi pengajuan asli id 6 dan 7 yang hanya dimunculkan di browser seperti B-8), Reject › Cancel kembali ke panel, klik di luar dan Escape menutup panel, panel kosong "No reschedule is waiting for you" dengan data asli.
 
 Perubahan field & kontrak data: tidak ada (endpoint dan respons tetap). Skema DB tidak berubah.
+
+### 6.3 Uji reschedule end-to-end (HRIS OM + mobile, 12-12-2026)
+
+Trip DNS/2026/12/00004 (TEGUH 9959542361, atasan EKO 9969863458, OM `om.uji`). Semua dari tampilan: HRIS di browser, mobile di simulator iPhone 17.
+
+| # | Langkah | Hasil |
+|---|---|---|
+| R1 | A&T, filter antrean "Reschedule" | trip 00004 muncul dengan kotak "Reschedule requested · To process" |
+| R2 | OM Process → Available, biaya kosong | diterima (biaya opsional) → status `booking` |
+| R3 | OM Book new schedule (16–18 Des, file voucher baru) | penawaran terkirim; mobile menampilkan "New dates 16–18 Des" dan file |
+| R4 | TEGUH menerima penawaran di mobile | status `issuing`; mobile "Accepted. Office Management is issuing the new ticket" |
+| R5 | OM Issue replacement (SBM-779901, Rp 1.750.000) | "Hotel booking issued successfully"; request 6 `issued`; mobile setelah tarik-ulang: Rescheduled, 16–18 Des, 2 malam, SBM-779901, Rp 1.750.000 |
+| R6 | TEGUH mengajukan reschedule baru (check-out 18 → 17 Des) | pemilih tanggal hanya membuka tanggal dalam trip; request 8 `waiting_superior`, approver EKO; kartu trip "Reschedule with your leader" |
+| R7 | EKO menyetujui di MSS mobile | dialog "Approve this reschedule?" dengan hotel dan tanggal; request 8 `waiting_om`; daftar persetujuan EKO kosong lagi |
+| R8 | OM Process → Not available, alasan kosong | ditolak: "Reason is required" |
+| R9 | OM Process → Not available dengan alasan | "Reschedule processed"; request 8 `unavailable`; hotel tetap Issued 16–18 Des; kotak request hilang |
+| R10 | Mobile TEGUH | hotel tetap 16–18 Des, tombol Reschedule tetap ada; notifikasi "Reschedule not available: Hotel penuh …, The booking keeps its dates" |
+
+Arti "Not available": supplier tidak bisa memberikan jadwal baru (penuh, kursi habis, tidak bisa diubah). Permintaan ditutup, booking lama tetap berlaku, pemohon mendapat notifikasi beserta alasan OM.
+
+Temuan (kode dibandingkan dengan app lama api-hris `DinasRescheduleService`: sama persis, jadi **bukan regresi full-api**; tidak diubah, menunggu keputusan pengguna):
+
+| # | Temuan | Dampak |
+|---|---|---|
+| F-A | `stage_issue` tidak mengosongkan `tanggal_realisasi` saat booking pengganti di-issue | booking pengganti (harga/tanggal baru) langsung terlihat "Realised" memakai tanggal realisasi lama, tidak masuk antrean "To realise" dan Purchase Report tidak mencatat realisasi baru |
+| F-B | chip trip di mobile menampilkan "Reschedule Rejected" (dari request transport 7) walau hotel sudah berhasil di-reschedule atau request terakhir "not available" | label menyesatkan |
+| F-C | biaya reschedule opsional saat Process; bila 0, dialog biaya tidak muncul | perlu dipastikan ini memang aturan bisnis |
+| F-D | kartu persetujuan MSS hanya berjudul "Business Trip" tanpa kata "Reschedule" (dialog konfirmasinya sudah benar) | kosmetik |
+| F-E | alasan OM (atasan saat menolak) menimpa kolom `reason` milik pemohon | alasan pemohon tetap ada di `trn_dinas_booking_event` (`reschedule_requested`), jadi tidak hilang |
+| F-F | kartu hotel di mobile tidak menampilkan bahwa request terakhir "not available" | info hanya lewat notifikasi |
+
+Perubahan field & kontrak data: tidak ada. Skema DB tidak berubah.
+
+### 6.4 Perbaikan tampilan Accommodation & Transport (keluhan pengguna 12-12-2026)
+
+Gambar sebelum/sesudah: `docs/BT-TAMPILAN-SEBELUM-SESUDAH-12-12-2026.html` (gambar di `docs/img/bt-tampilan-12-12-2026/`).
+
+| Keluhan | Sebelum | Sesudah |
+|---|---|---|
+| Kotak "Reschedule requested" | kotak kuning penuh, teks `Check-in: 15 Dec → 16 Dec` | kartu putih bergaris kiri biru (permintaan supplier batal: merah); judul + chip status ("To process", "Waiting for requester", …); tabel Current / Requested (nilai lama dicoret, "no change" bila sama); blok REASON; biaya reschedule; catatan "The current booking stays valid …"; tombol Process di kanan bawah |
+| Kotak sempit di samping tombol | kotak request ada di baris header bersama tombol Issue/menu, lebar ±270px, tanggal terpotong ke baris baru | kotak request dan catatan pindah ke bawah header, lebar penuh (`.btx-rq`) |
+| Kolom kiri kosong saat menggulir | daftar trip ikut tergulir habis, kiri kosong | daftar kiri menempel (`position:sticky`) dengan gulir sendiri; kotak cari tetap di atas (layar ≥1000px) |
+| Daftar file booking | label "Booking files" + tautan bergaris bawah berderet | grup berlabel kecil (titik warna; "New schedule offer" oranye, "Earlier offer" abu dan redup) dengan file sebagai chip berbingkai + ikon klip, nama panjang dipotong |
+
+- File: `prototype/server/101-hris-bt-detail.js` (`reqBox`, `requests()`, `rowCard`, render file booking, CSS `.btd-req`, `.btx-rq`, `.btd-file`, `.btd-fg`) dan `prototype/server/100-hris-bt-trip.js` (CSS sticky `.bt-left`).
+- Dites di browser sebagai `om.uji` pada trip 00004 (request transport dan hotel, berbagai status) dan ukuran layar sempit (<1100px: kotak tanpa indentasi).
+
+Perubahan field & kontrak data: tidak ada (hanya tampilan). Skema DB tidak berubah.

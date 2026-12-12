@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Business Trip: tampilan Sebelum → Sesudah (12-12-2026)</title>
+<style>body{font:14px/1.5 -apple-system,Segoe UI,sans-serif;color:#0F172A;background:#F1F5F9;margin:0;padding:24px}h1{font-size:20px;margin:0 0 4px}p.s{color:#64748B;margin:0 0 20px}
+section{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:16px;margin-bottom:18px}h2{font-size:15px;margin:0 0 10px}.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g figure{margin:0}.g figcaption{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}.b figcaption{color:#B91C1C}.a figcaption{color:#15803D}
+img{width:100%;border:1px solid #E2E8F0;border-radius:8px}ul{margin:10px 0 0;padding-left:18px;color:#334155}@media(max-width:900px){.g{grid-template-columns:1fr}}</style></head><body>
+<h1>Business Trip › Accommodation &amp; Transport: tampilan Sebelum → Sesudah</h1>
+<p class="s">Trip DNS/2026/12/00004 (TEGUH), baris hotel dengan reschedule yang menunggu Issue replacement. Data dan posisi scroll sama. Tidak ada perubahan API/field.</p>
+<section><h2>1. Kotak "Reschedule requested" dan file booking</h2><div class="g"><figure class="b"><figcaption>Sebelum</figcaption><img src="img/bt-tampilan-12-12-2026/1-sebelum.jpg" alt="Sebelum"></figure><figure class="a"><figcaption>Sesudah</figcaption><img src="img/bt-tampilan-12-12-2026/1-sesudah.jpg" alt="Sesudah"></figure></div>
+<ul><li>Kotak kuning teks bertumpuk → kartu putih dengan garis aksen, ikon, judul, chip status ("To issue", "Waiting for requester", "To process", …).</li>
+<li>Perubahan tanggal jadi tabel kecil <b>Current / Requested</b>: nilai lama dicoret, nilai baru tebal, tanggal yang tidak berubah ditulis "no change" (sebelumnya "18 Dec 2026 → 18 Dec 2026").</li>
+<li>Alasan dalam blok sendiri (REASON); catatan "current booking stays valid" jadi catatan kecil abu-abu (untuk hotel kini "booking", bukan "ticket").</li>
+<li>Kotak tidak lagi terjepit di samping tombol: tampil selebar baris, sejajar judul.</li>
+<li>File booking: chip "Booking files" + link garis bawah yang turun baris → judul kecil "BOOKING FILES · waktu" lalu file sebagai kartu kecil berbingkai (nama panjang dipotong, nama lengkap di tooltip). Unggahan lama berlabel "Earlier offer" dan tampil pudar.</li>
+<li>Gaya yang sama dipakai untuk "change request" (ikon edit) dan "Supplier cancellation requested" (merah).</li></ul></section>
+<section><h2>2. Kolom kiri kosong saat detail di-scroll</h2><div class="g"><figure class="b"><figcaption>Sebelum</figcaption><img src="img/bt-tampilan-12-12-2026/2-sebelum.jpg" alt="Sebelum"></figure><figure class="a"><figcaption>Sesudah</figcaption><img src="img/bt-tampilan-12-12-2026/2-sesudah.jpg" alt="Sesudah"></figure></div>
+<ul><li>Daftar trip kini menempel di bawah top bar (sticky) dan punya scroll sendiri; kotak cari + filter tetap di atas daftar. Berlaku untuk Business Trip Request dan Accommodation &amp; Transport (layar ≥ 1000 px; layar sempit tetap satu kolom).</li></ul></section>
+</body></html>

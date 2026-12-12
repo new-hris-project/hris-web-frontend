@@ -52,6 +52,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const s=document.createElement('style');s.textContent=
  '.bt-pill{display:inline-flex;align-items:center;gap:4px;border:1px solid;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.45}'+
  '.bt-split{display:flex;gap:12px;align-items:flex-start}.bt-left{width:340px;flex:none}.bt-right{flex:1;min-width:0}@media(max-width:1199px){.bt-left{width:320px}}'+
+ /* the list stays in view while the detail scrolls: it sticks under the top bar and scrolls on its own */
+ '@media(min-width:1000px){.bt-left{position:sticky;top:62px}.bt-left .bt-lp{max-height:calc(100vh - 74px);overflow-y:auto;overscroll-behavior:contain;padding-top:0}'+
+ '.bt-left .bt-tb{position:sticky;top:0;z-index:2;background:#fff;padding-top:12px;padding-bottom:8px;margin-bottom:2px}}'+
  '@media(max-width:999px){.bt-split{display:block}.bt-left{width:auto}.bt-split.sel .bt-left{display:none}.bt-split:not(.sel) .bt-right{display:none}}'+
  '.bt-lp{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:12px}.bt-tb{display:flex;gap:6px;align-items:center;margin-bottom:10px}.bt-tb input{flex:1;min-width:0}'+
  '.bt-ib{all:unset;cursor:pointer;position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid #E2E8F0;border-radius:10px;color:#475569;background:#fff}.bt-ib:hover{background:#F8FAFC}.bt-ib:disabled{opacity:.35;cursor:not-allowed;background:#fff}.bt-ib.on{border-color:#2563EB;color:#2563EB}.bt-ib:focus-visible{outline:2px solid #2563EB}'+
