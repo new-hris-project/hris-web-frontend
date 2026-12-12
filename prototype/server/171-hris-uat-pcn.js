@@ -47,3 +47,20 @@ const pcnDay171=v=>{if(v&&typeof v==='object'&&v.num!=null)v=v.num;if(typeof v==
    if(ci>=0&&X.hi>=0){const A=M.sh[s],head=A.slice(0,X.hi+1),rows=A.slice(X.hi+1);
     M.sh[s]=head.concat(rows.map((r,i)=>[r,i]).sort((a,b)=>pcnDay171(a[0][ci]).localeCompare(pcnDay171(b[0][ci]))||a[1]-b[1]).map(x=>x[0]))}}}catch(e){}
   return _imp171.apply(this,arguments)}}
+
+/* Scheduled PCN (the user, 12-12-2026): a PCN posted before its effective date changes the employee only on that date (the server
+ * applies it then: hris:pcn-apply-due, the first request of the day, Payroll Generate and the reports). Until then it shows
+ * "Scheduled (effective dd-mm-yyyy)" in the list and the detail. */
+const pcnToday171=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pcnSched171=r=>!!r&&r.status==='Posted'&&String(r.tanggal_efektif||'').slice(0,10)>pcnToday171();
+const pcnSchedChip171=r=>'<span class="chip c-wa" title="Posted. The employee changes on the effective date."><i></i>Scheduled (effective '+esc(dfmt(r.tanggal_efektif))+')</span>';
+{const _v171=V.trx;V.trx=route=>{let h=_v171(route);if(route!==XPCN||typeof h!=='string')return h;const pc=tChip('Posted',XPCN);
+  return h.replace(/(<tr class="clk" data-act="trxopen" data-r="\/employee_movement" data-id="(\d+)">)([\s\S]*?<\/tr>)/g,(m,a,id,rest)=>{const r=rowOf(XPCN,id);return pcnSched171(r)?a+rest.replace(pc,pcnSchedChip171(r)):m})}}
+{const _td171=trxDetail;trxDetail=function(route,r){let h=_td171.apply(this,arguments);if(route!==XPCN||typeof h!=='string'||!pcnSched171(r))return h;
+  return h.replace(tChip('Posted',XPCN),pcnSchedChip171(r)).replace('<div class="card pfh">','<div class="banner" style="margin-bottom:12px">'+ic('info',18)+'<span>This PCN is posted and scheduled: the employee data (company, job, location, level, KPP, BPJS) changes on '+esc(dfmt(r.tanggal_efektif))+'. Until then reports and payroll show the current data. Unpost removes the schedule.</span></div><div class="card pfh">')}}
+
+/* Scheduled PCN limit (the user, 12-12-2026): a PCN may be saved and posted at most N days before its effective date.
+ * Personnel Policy › PCN, default 30; the server refuses a later date (MovementModule::dateProblems). */
+(function(){const d=POLDEF.emp;if(d.pcn_ahead_days==null)d.pcn_ahead_days=30;if(DB.policy&&DB.policy.emp&&DB.policy.emp.pcn_ahead_days==null)DB.policy.emp.pcn_ahead_days=30;
+ const pg=POLPAGES.find(p=>p.k==='emp');if(!pg)return;const t=pg.tabs.find(t=>typeof t.f==='string'&&t.f.includes('#pcn_lim:'));
+ if(t&&!t.f.includes('#pcn_ahead_days'))t.f+='|Post a PCN at most this many days before its effective date (default 30)#pcn_ahead_days:num'})();
