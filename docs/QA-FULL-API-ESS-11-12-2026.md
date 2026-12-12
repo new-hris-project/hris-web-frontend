@@ -156,3 +156,33 @@ Keputusan pengguna (11-12-2026): **pilihan A**. api-ess menyimpan salinan data H
    - `HRIS_WEBHOOKS=on` dan `HRIS_WEBHOOK_HOSTS` berisi host api-ess
 4. api-ess: isi env di bagian 7, jalankan `php artisan hris:cache-sync --full` sekali, dan pastikan scheduler (`schedule:run`) berjalan.
 5. Lokal sudah diset: `.env.hrisapi` `HRIS_WEBHOOKS=on`, `HRIS_WEBHOOK_HOSTS=127.0.0.1`; user DB lokal `ess_full_api`.
+
+## 9. Face Card disusun api-ess (12-12-2026)
+
+Keputusan pengguna 12-12-2026: Face Card pindah ke api-ess. Sebelumnya api-ess meneruskan `face_card` ke HRIS `hris-ess/facecard`, dan HRIS yang menyusun kartu. Sekarang api-ess menyusunnya sendiri dari API v1. Aturan siapa boleh melihat siapa tetap milik HRIS dan diambil lewat API.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| `GET face_card?part=` / `face_card/{nik}` | api-ess → HRIS `hris-ess/facecard` (token karyawan), HRIS menyusun baris | api-ess `FaceCardService` menyusun baris dari v1 (key api-ess); bentuk dan isi jawaban sama |
+| Siapa terlihat | `EssFaceCard::people()` di HRIS | v1 `employees/{nik}/visible?menu=/rpt_facecard` (aturan yang sama di HRIS) |
+| Data karyawan, PTKP, riwayat jabatan, PA, pendidikan, pengalaman | dibaca HRIS langsung | v1 `employees/batch`, `employees/ptkp`, `employees/job-history`, `employees/appraisals`, `employees/details` (per 500 NIK) |
+| Jumlah tahun PA/PDR | Report Settings dibaca HRIS | v1 `report-settings` |
+| PDR | HRIS membaca `trn_pdr` | api-ess membaca `trn_pdr` sendiri (database `talent_development_api` milik ESS) |
+| HRIS tidak bisa dihubungi | 503 `face_card_not_available` | sama |
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- hris-backend v1 baru (kontrak `docs/KONTRAK-API-FULL-API.md` bagian 2.4, `PublicDataController`): `GET employees/{no}/visible?menu=/rpt_facecard` (`employees.visible`), `POST employees/job-history` (`employees.history`), `POST employees/appraisals` (`employees.appraisals`), `POST employees/details` body `type` (`employees.details`), `POST employees/ptkp` (`employees.ptkp`), `GET report-settings` (`settings.report`). Preset key api-ess ditambah 5 scope itu.
+- api-ess: `FaceCardService` ditulis ulang (konstruktor menerima NIK, bukan token); `FaceCardController` memvalidasi `part` sendiri (pesan sama: "Give part or nik.", "The selected part is invalid.", "This employee is not in your team."). Respons ke mobile tidak berubah.
+- `hris-ess/facecard` tidak dipakai api-ess lagi; dibiarkan (kelas `EssFaceCard` dipakai `visible`), boleh dihapus nanti.
+
+### Hasil uji
+
+| Uji | Hasil |
+|---|---|
+| `face_card?part=` 6 bagian + `face_card/{nik}` 5 NIK lewat api-ess :8211, 6 akun uji (ARIEF, DINDA, EKO, FITRI, RINA, TEGUH): kode lama vs baru | **sama persis** (66 respons; 8×200, 22×403 sama) |
+| HRIS `EssFaceCard` lama vs `FaceCardService` baru, 4 penonton termasuk uatadmin (data scope penuh, 192 orang, PTKP orang lain tampil), dengan riwayat jabatan dummy (5 baris, dihapus lagi) | semua bagian **sama persis** |
+| Lebih dari 500 orang | tidak bisa diuji dengan data lokal (194 karyawan); dipecah per 500 dengan `array_chunk` |
+| hris-backend `ApiPublicDataTest` 8 (baru: data Face Card + scope), `ApiVersionOneTest` 10, `EssFaceCardTest` 1; api-ess `CheckAccess`/`HrisOnBehalf` 16 | OK |
+
+Skema DB tidak berubah. Production: key api-ess diberi scope baru (`php artisan hris:api-client api-ess --scopes=...`, lihat CATATAN-SETTING-PRODUCTION no. 18).
