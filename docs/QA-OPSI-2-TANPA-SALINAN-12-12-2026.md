@@ -91,6 +91,8 @@ Semua `.env` full-api sekarang menunjuk port full-api. Mobile (simulator) memang
 | T5c | Realisasi 00018 di tab Realization: tiket (tanggal 12-12-2026, Rp 1.250.000, COA 750.10.10001 terisi otomatis) dan hotel (1 malam, Rp 850.000, laundry Personal Charge) → hilang dari "To realise" | HRIS | OK |
 | T5d | Purchase Report: baris tiket TKT-00018-UJI dan hotel HTL-00018-UJI (gol E1, PT. Bina Maritim Sejati, dept SHIPPING FINANCE & ACCOUNTING dari HRIS). Business Trip Dashboard bulan ini: trip, biaya per traveller, top route/hotel, "Issued, not realised yet" ikut berubah | HRIS | OK |
 | T5e | Dashboard kartu Travel Agent setelah perubahan: tiket Traveloka 7 (Rp 9,2 jt) + Not recorded 5; hotel Traveloka 8 malam, tiket.com 2, "Agen Uji Medan" (teks ketikan) 2, Not recorded 7; total 12 tiket Rp 14,8 jt / 19 malam Rp 13,87 jt sama dengan sebelum. `BusinessTripTest` 6 OK | HRIS | OK |
+| T20 | Email SMTP (satu App Password api-ess disalin ke semua aplikasi, keputusan pengguna): email uji dari api-ess, api-users-new, portal, recruitment-login, psikotes, HRIS ke 2 alamat pengguna (Gmail + kantor) | semua | OK, 12 email terkirim |
+| T21 | Approve lewat email: TEGUH ajukan cuti 7 Jan 2027 (trn_cuti 171) → email Approve/Reject ke atasan 1 (EKO, email kantor dummy sementara diarahkan ke alamat pengguna) dan atasan 2 (FITRI); email atasan dibaca langsung dari HRIS (opsi 2) → pengguna klik Setujui → cuti Approved oleh EKO, token Approve + Reject EKO terpakai, token FITRI tidak; link dibuka ulang → "This link has already been used." Email EKO dikembalikan | api-ess, email | OK |
 | T6 | MSS EKO: dashboard, team_activity, team_member_summary/attendance TEGUH, approver, inbox | api-ess | OK |
 | T7 | IDP / Talent Development (EKO mentor, TEGUH mentee), Face Card TEGUH dilihat EKO | api-ess | OK |
 | T8 | PTK: `vacant_positions` (5 slot) → buat PTK2026120006 (slot 396 Crewing, `CON`) → approver FITRI (slot 500) dihitung dari SO HRIS → FITRI setujui 1/1 → tampil di HRIS Recruitment `waiting_od` | api-ess, portal, HRIS | OK |
@@ -119,6 +121,7 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 - **PTK `perusahaan` kosong** di daftar HRIS untuk PTK yang belum diproses (juga PTK2026120003/0004 lama). Bukan karena OPSI 2.
 - **Cache yang tersisa bukan data HRIS:** hak akses dari api-users-new (`AccessKeyService`, 60 dtk), device pintu, bahasa user, id klien unggah IDP. Tidak termasuk OPSI 2.
 - **Dashboard BT "Where tickets/hotels were booked"** (T5d): dulu selalu "Not recorded" karena membaca media pemesanan yang tidak pernah diisi (sama dengan app lama). Diputuskan pengguna 12-12: kartu membaca Travel Agent (bagian 2.4, T5e). Baris yang dibook tanpa travel agent tetap "Not recorded".
+- **Link approve di email** mengarah ke `ESS_APPROVAL_LINK_BASE` (lokal `127.0.0.1:8211`, jadi hanya bisa diklik dari Mac ini). Production wajib URL publik api-ess (CATATAN-SETTING-PRODUCTION bagian Email).
 - **HRIS mati = layar ESS/portal error** (sebelumnya masih menjawab dari salinan). Ini konsekuensi opsi 2 yang sudah disetujui.
 
 ## 5. Perubahan field & kontrak data (untuk developer / AI)
