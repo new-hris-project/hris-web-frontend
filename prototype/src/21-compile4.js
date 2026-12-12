@@ -169,7 +169,9 @@ const _validate21b=validate;validate=function(route,vals,id){const E=_validate21
  if(route==='/new_employee'){if(!vals.salary_tpl&&vals.kode_perusahaan){const T=tplsForCompany(vals.kode_perusahaan);if(T.length===1)vals.salary_tpl=T[0].kode}
   if(!vals.salary_tpl)E.salary_tpl='Salary Template is required';
   else{const t=refFind('/template_gaji',vals.salary_tpl),items=t?tplItems(t):[],basic=items.find(k=>BASIC.includes(k))||items[0];let A={};try{A=JSON.parse(vals.allow||'{}')}catch(x){}
-   if(basic&&!(+A[basic]>0))E.allow=(nmOf('/komponen_gaji',basic)||'Basic Salary')+' is required';else vals.upah=+A[basic]||0}
+   /* 0 when the Employee Type allows it (Basic Salary May Be 0, e.g. Magang; the user, 12-12-2026) */
+   if(basic&&!(+A[basic]>0)&&(refFind('/tipe_karyawan',vals.kode_tipe_karyawan)||{}).zero_basic==='Yes'){A[basic]=0;vals.allow=JSON.stringify(A)}
+   if(basic&&!(+A[basic]>0)&&A[basic]!==0)E.allow=(nmOf('/komponen_gaji',basic)||'Basic Salary')+' is required';else vals.upah=+A[basic]||0}
   if(vals.bpjs_kes==='No'&&!vals.bpjs_kes_reason)E.bpjs_kes_reason='Choose why the employee is not registered';
   if(vals.tipe_rekrut!=='Rehire'&&vals.is_fresh_graduate!=='Yes'&&pol('emp').ne_exp!=='No'&&!jrows(vals.experience).some(r=>r.pers))E.experience='Add at least one work experience (not needed for a fresh graduate)';
   const ed=jrows(vals.education);if(ed.length&&!ed.some(r=>r.terakhir))E.education='Tick the highest education'}
