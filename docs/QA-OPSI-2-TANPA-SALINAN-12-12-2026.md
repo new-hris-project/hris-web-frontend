@@ -85,6 +85,9 @@ Semua `.env` full-api sekarang menunjuk port full-api. Mobile (simulator) memang
 | T3 | Login EKO di simulator, nama/jabatan dari HRIS | mobile, api-users-new | OK |
 | T4 | Koreksi absensi TEGUH → EKO approve, notifikasi "Kehadiran Disetujui" | api-ess | OK |
 | T5 | Trip DNS/2026/12/00018 (EKO): OM book tiket di HRIS → EKO konfirmasi di mobile (approver FITRI, perusahaan dari HRIS) → OM Submit Issue (TKT-00018-UJI, Rp 1.250.000, file tiket) → mobile tampil Issued | HRIS, mobile | OK |
+| T5b | Lanjutan trip 00018: OM (om.uji) Create rooms + Book hotel Swiss-Belinn Medan 12–13 Jan 2027 (GL 10/J05-OM/XII/2026) → EKO Confirm di mobile simulator ("Booking confirmed", 4 dtk) → OM Issue hotel (HTL-00018-UJI, Rp 850.000, Traveloka, CC CLP, file voucher) → kartu trip "Transport issued · Hotel issued" | HRIS, mobile | OK |
+| T5c | Realisasi 00018 di tab Realization: tiket (tanggal 12-12-2026, Rp 1.250.000, COA 750.10.10001 terisi otomatis) dan hotel (1 malam, Rp 850.000, laundry Personal Charge) → hilang dari "To realise" | HRIS | OK |
+| T5d | Purchase Report: baris tiket TKT-00018-UJI dan hotel HTL-00018-UJI (gol E1, PT. Bina Maritim Sejati, dept SHIPPING FINANCE & ACCOUNTING dari HRIS). Business Trip Dashboard bulan ini: trip, biaya per traveller, top route/hotel, "Issued, not realised yet" ikut berubah | HRIS | OK |
 | T6 | MSS EKO: dashboard, team_activity, team_member_summary/attendance TEGUH, approver, inbox | api-ess | OK |
 | T7 | IDP / Talent Development (EKO mentor, TEGUH mentee), Face Card TEGUH dilihat EKO | api-ess | OK |
 | T8 | PTK: `vacant_positions` (5 slot) → buat PTK2026120006 (slot 396 Crewing, `CON`) → approver FITRI (slot 500) dihitung dari SO HRIS → FITRI setujui 1/1 → tampil di HRIS Recruitment `waiting_od` | api-ess, portal, HRIS | OK |
@@ -112,6 +115,7 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 - **Mobile:** setelah OM issue tiket, detail trip yang sudah terbuka tidak berubah sampai dibuka ulang (tarik ke bawah tidak memicu muat ulang di tab Transport). Sama dengan versi lama; tidak diubah.
 - **PTK `perusahaan` kosong** di daftar HRIS untuk PTK yang belum diproses (juga PTK2026120003/0004 lama). Bukan karena OPSI 2.
 - **Cache yang tersisa bukan data HRIS:** hak akses dari api-users-new (`AccessKeyService`, 60 dtk), device pintu, bahasa user, id klien unggah IDP. Tidak termasuk OPSI 2.
+- **Dashboard BT "Where tickets/hotels were booked" selalu "Not recorded"** (T5d): kartu ini membaca `kode_dinas_media` per penumpang, tetapi form Issue (HRIS 101 dan app Flutter lama) tidak punya isian media; yang disimpan hanya Travel Agent (`kode_travel_agent`, mis. TRAVELOKA). Di DB `main` lokal juga 33/33 baris kosong. Perilaku lama, bukan karena OPSI 2; tidak diubah (perlu keputusan: tambah isian media di Issue, atau kartu membaca Travel Agent).
 - **HRIS mati = layar ESS/portal error** (sebelumnya masih menjawab dari salinan). Ini konsekuensi opsi 2 yang sudah disetujui.
 
 ## 5. Perubahan field & kontrak data (untuk developer / AI)
