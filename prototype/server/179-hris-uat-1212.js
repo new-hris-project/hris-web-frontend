@@ -10,7 +10,7 @@
  const list=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);
 
  /* ---- 2. Business Group: the BPC rules in the form ---- */
- {const c=CFG['/group_bisnis'];if(c&&!c.F.some(f=>f.k==='bpc_spouse'))c.F.push(...pform('BPC spouse counted#bpc_spouse:sel=Yes,No|BPC parents counted#bpc_parents:sel=No,Yes|BPC maximum children (empty = no limit)#bpc_child_max:num|BPC child counts up to this age in years (empty = no limit)#bpc_child_age:num|BPC children only unmarried and not working#bpc_child_single:sel=No,Yes|BPC female employee counted alone#bpc_female_alone:sel=No,Yes|BPC maximum persons incl. the employee (empty = no limit)#bpc_max_persons:num'))}
+ {const c=CFG['/group_bisnis'];if(c&&!c.F.some(f=>f.k==='bpc_spouse'))c.F.push(...pform('BPC spouse counted#bpc_spouse:sel=Yes,No|BPC parents counted#bpc_parents:sel=No,Yes|BPC maximum children (empty = no limit)#bpc_child_max:num|BPC child counts up to this age in years (empty = no limit)#bpc_child_age:num|BPC children only unmarried and not working#bpc_child_single:sel=No,Yes|BPC female employee counted alone#bpc_female_alone:sel=No,Yes|BPC maximum persons incl. the employee (empty = no limit)#bpc_max_persons:num|BPC provinces on another island for this group (e.g. BALI=JAWA)#bpc_island_map'))}
 
  /* ---- 1. Loan Type › Allowed Locations / Job Levels: members added one by one (the user, 12-12-2026: "konsep spt loan
     member"); no member = any ---- */
