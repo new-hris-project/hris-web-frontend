@@ -296,3 +296,73 @@ Permintaan pengguna: (1) semua folder file diatur di `.env`, tidak ditulis di ko
 - Skrip uji `recruitment-parity/tools/hris-user.py`: grup `UJI-BTADM` + user `btadm.uji` (login di file akun uji, 0600).
 
 Skema DB tidak berubah.
+
+## 8. Lanjutan 12-12-2026: kriteria Kewarganegaraan Medical, panel samping Medical, F-D/F-E/F-F, cek 3 bug
+
+Keputusan pengguna (12-12-2026):
+- Klaim keluarga Medical tergantung setting template.
+- Karyawan WNA: "tergantung settingan, kalau belum ada, dibuatkan". Pengguna memilih kriteria baru di Template Medical.
+- Penilaian bintang IDP/TD (O1): "tidak usah dulu".
+- Usul lain disetujui: F-C tidak diubah; F-D, F-E dan F-F diperbaiki.
+- "semua di medical juga jangan ada yang bentuk nya dialog. semua dibuat yang dari kanan itu."
+- Tiga bug dari tangkapan layar diminta dicek dan diperbaiki bila belum.
+
+### 8.1 Ringkasan
+
+| # | Hal | Hasil |
+|---|---|---|
+| M-1 | Kriteria Kewarganegaraan (WNI/WNA) di Template Medical | Selesai, dites langsung |
+| M-2 | Semua dialog Medical menjadi panel kanan | Selesai, dites |
+| F-D | Judul kartu persetujuan MSS untuk reschedule | Selesai, test unit |
+| F-E | Alasan penolakan atasan tidak menimpa alasan pemohon | Selesai, dites HRIS + API |
+| F-F | Reschedule "Not available" dari OM tampil di HRIS dan mobile | Selesai, dites HRIS + simulator |
+| Bug 1 | Refresh Dashboard/Purchase Report BT tertimpa aksi detail trip | Aksi dipisah, dites |
+| Bug 2 | `medical_claim_list` membuka klaim semua karyawan | Sudah tertutup sejak 10-12; dites ulang, tidak ada perubahan |
+| Bug 3 | SO Setup error 500 untuk NIK yang tidak ada | Sudah tertutup; dites ulang, tidak ada perubahan |
+
+### 8.2 Perbaikan (Sebelum → Sesudah)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| M-1 | Template Medical dicocokkan dengan 5 kriteria (lokasi, jenis kelamin, status nikah, grup tingkat jabatan, tipe karyawan). Template khusus WNA tidak bisa dibuat. | Kriteria ke-6, `kewarganegaraan`: WNI (kode kewarganegaraan kosong atau `INA`) atau WNA (kode lain). Kriteria ini opsional: template tanpa isian berlaku untuk semua kewarganegaraan, sehingga template lama tetap cocok seperti sebelumnya. Tanggungan keluarga tetap diatur per baris detail template (`allow_spouse`, `allow_child`, dst.). Layar Template Medical dan Assignment (`104`) menampilkan kolom Nationality. |
+| M-2 | Dialog Medical (form template, pilih jenis medical, tambah Medical Type, Assign, detail saldo, konfirmasi Generate) muncul di tengah layar. | Semua tampil sebagai panel dari kanan (`105` `BTSIDE` juga mencakup rute Medical). |
+| F-D | Kartu persetujuan reschedule di MSS mobile berjudul "Business Trip", sama dengan permintaan trip baru. | Judul "Business Trip · Reschedule" (`MssApprovalCompact.typeOf`). |
+| F-E | Saat atasan menolak reschedule (atau OM menjawab Not available), alasan keputusan menimpa `reason` milik pemohon, sehingga alasan pemohon hilang. | `reason` pemohon tidak diubah. Catatan keputusan disimpan sebagai event ronde booking (`reschedule_superior_rejected` / `reschedule_unavailable`) dan dibaca lewat `TrnDinasRescheduleRequestModel::decision_note()`. |
+| F-F | Reschedule yang dijawab OM "Not available" tidak terlihat di mana pun. Kartu tiket/hotel tampak normal, pemohon tidak tahu permintaannya ditolak. | Field baru `reschedule_unavailable`. HRIS (`101` `rsNote`) menampilkan "Reschedule not available (Office Management) · this booking stays valid" beserta catatan OM dan alasan pemohon; untuk penolakan atasan tampil "Reschedule rejected by the superior · …". Mobile (`screen_trip_form`) menampilkan catatan "Reschedule not available…" beserta alasannya. |
+| Bug 1 | Tombol Refresh Dashboard dan Purchase Report (`99`) memakai aksi `btdref`, yang juga dibungkus oleh detail trip (`101`). Saat diuji ulang, isinya sudah benar karena ada penjaga, tetapi rentan tertimpa. | `99` memakai aksi sendiri `btdashref`. `btdref` di `101` hanya memuat ulang detail trip dan tidak melakukan apa-apa bila tidak ada trip terbuka. |
+
+### 8.3 Uji
+
+| # | Uji | Hasil |
+|---|---|---|
+| U1 | Template lama tanpa isian Nationality | Tampil "All", tetap cocok untuk semua karyawan |
+| U2 | Simpan MED-D-WNA (golongan D, WNA) saat MED-D masih "All" | Ditolak karena overlap (benar). Setelah MED-D diset WNI dan lokasi MED-D-WNA dibatasi KP01: tersimpan, saldo 23 karyawan di-generate ulang |
+| U3 | ARIEF (dummy, kewarganegaraan diubah ke MAL) | Saldo MED-D ditutup 11-12; saldo MED-D-WNA MT001 Rp5.750.000 mulai 12-12; New claim hanya menawarkan "Diri Sendiri" (keluarga tidak ditanggung template ini); panel Assign menampilkan "Nationality WNA (foreign)" |
+| U4 | Dialog Medical | Form template, pemilih jenis medical, tambah Medical Type, Assign, detail saldo, konfirmasi Generate: semua panel kanan |
+| U5 | F-E: DINDA menolak reschedule tiket 00012 (request 10) dengan catatan | Alasan pemohon "Rapat Medan mundur sehari (uji F-E)" tetap utuh; HRIS menampilkan catatan atasan dan alasan pemohon |
+| U6 | F-F di HRIS: om.uji menjawab Not available untuk reschedule hotel 00012 (request 11) dan 00004 (request 12, TEGUH → disetujui EKO) | Kartu hotel menampilkan "Reschedule not available (Office Management)", catatan OM dan alasan pemohon |
+| U7 | F-F di mobile (simulator iPhone 17, TEGUH, build full-api) | Tab Hotel trip 00004: "Reschedule not available. Office Management could not get the new dates; this booking stays valid. Reason: Hotel penuh 16-18 Des…" |
+| U8 | F-D | `test/mss_reschedule_title_test.dart` 2 OK (reschedule = "Business Trip · Reschedule", trip baru tetap "Business Trip") |
+| U9 | Bug 1: Refresh Dashboard, Purchase Report, detail trip A&T | Dashboard memanggil `dashboard_dinas`, Purchase Report `report_dinas_ticket`, detail trip `trn_dinas_detail?id=DNS/2026/12/00004` |
+| U10 | Bug 2: `medical_claim_list` | Token ESS langsung ke `:3389/api/...` dan `:3390/hris-api/...` → 404. medreq.uji (Medical Request saja) lewat HRIS: 1 klaim miliknya dari 8 klaim di DB, juga dengan `mine=0` |
+| U11 | Bug 3: NIK `0000000000` di SO Setup | `create_people` → "Karyawan 0000000000 tidak aktif atau tidak ditemukan di HRIS"; `change_request` → "Biodata tidak ditemukan silahkan cek ulang NIK" (HTTP 400, bukan 500) |
+| U12 | Test otomatis | hris-backend `TemplateMedicalNationalityTest` 3 OK, `MedicalEssTest` 2 OK, `BusinessTripTest` 6 OK; api-ess `DinasRescheduleTest` 12 OK (2 baru); mobile `flutter analyze` bersih, test baru 2 OK. hris-backend `DinasRescheduleTest` sama dengan sebelum perubahan (masalah sqlite Compat yang sudah ada) |
+
+### 8.4 Observasi
+
+- Total plafon di Medical Balance ikut menjumlah baris MED-D yang sudah ditutup. Perilaku ini sudah ada sebelumnya dan tidak diubah.
+- ARIEF berstatus "Belum Nikah" padahal punya istri; ini data dummy.
+- Data dummy yang diubah: ARIEF kewarganegaraan MAL; FITRI `manager_employee_id` = DINDA; template MED-D = WNI; template baru MED-D-WNA. Trip uji 00012 (request 10 ditolak atasan, 11 not available) dan 00004 (request 12 not available).
+
+### 8.5 Perubahan field & kontrak data (untuk developer / AI)
+
+- **Skema DB (disetujui pengguna, lokal sudah dijalankan; rekan menjalankan di lokalnya dan production):** `ess_master_api.mst_template_medical_assignment.field` ENUM ditambah nilai `'kewarganegaraan'`. SQL: `hris-ess-recruitment/api-employee-self-service/database/sql/2026_12_12_template_medical_kewarganegaraan.sql`. Tidak ada tabel atau kolom baru.
+- `TemplateMedicalModel::$fields` = 6 field (tambah `kewarganegaraan`); `$fields_opsional = ['kewarganegaraan']`; nilai `WNI` / `WNA` (`$kewarganegaraan`, `kewarganegaraan($kode)`: kosong/`INA` = WNI). Kriteria opsional kosong disimpan tanpa baris dan dibaca sebagai `['*']`.
+- Simpan template (`ESSInputController`): `kewarganegaraan` boleh kosong (= semua), nilai lain ditolak bila bukan `WNI`/`WNA`.
+- Opsi template (`ESSController`): tambah daftar `kewarganegaraan`; versi template mengembalikan `kewarganegaraan: ['*']` bila kosong.
+- Detail trip (api-ess dan hris-backend `DinasTripFormatter`, transport + hotel):
+  - `reschedule_rejected` = `{id, reason, request_reason}`. `reason` sekarang catatan atasan (dulu menimpa alasan pemohon); `request_reason` = alasan pemohon (baru).
+  - Field baru `reschedule_unavailable` = `{id, reason, request_reason, requested, at}` atau null: reschedule terakhir ronde aktif yang dijawab OM Not available, selama tidak ada reschedule aktif lain.
+- Event ronde booking baru: `reschedule_superior_rejected`, `reschedule_unavailable` (kolom `alasan` = catatan keputusan).
+- Mobile: `model_dinas.dart` field `rescheduleUnavailableReason` (transport + hotel); 2 kunci terjemahan baru di `id.dart`; judul kartu MSS reschedule "Business Trip · Reschedule".
+- Frontend: `99` aksi `btdashref` (dulu `btdref`); `101` `btdref` hanya untuk detail trip; `104` field `kewarganegaraan`; `105` `BTSIDE` mencakup rute Medical.

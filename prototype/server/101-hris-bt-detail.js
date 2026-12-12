@@ -262,7 +262,7 @@
   if(needsOffer(x)){const lo=h?[x.nama_room_type,x.nama_travel_agent||x.travel_agent_text].filter(v=>!btEmpty(v)).join(' · '):[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ');
    o+='<div style="margin-top:8px">'+nt('red','undo',esc(x.confirmation_status==='needs_offer'?'A city changed: send a new offer.':'Rejected by the '+who+(note(x)?': "'+note(x)+'"':'.'))+(lo?'<br>Last offer: '+esc(lo):''))+'</div>'}
   if(!btEmpty(x.canceled_reason))o+='<p class="small" style="color:#B91C1C;margin:6px 0 0">Canceled: '+esc(x.canceled_reason)+'</p>';
-  o+=doneCancel(x,A);
+  o+=doneCancel(x,A);o+=rsNote(x);
   o+='</div><div class="btx-act">'+mainBtn(t,x,h,st,key)+rowMenu(r,t,l,x,h,A,key)+'</div></div>';
   /* requests and the waiting note go under the row header at full width (not squeezed next to the buttons) */
   const rq=requests(r,t,x,h,A)+(st&&(st.wait||st.k==='rooms')?'<div style="margin-top:8px">'+nt(st.wait?'grey':'amber',st.wait?'hour':'info',esc(st.msg))+'</div>':'');
@@ -404,7 +404,7 @@
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
  ACT.btddt=k=>{D(S.v).dtab=k;render()};
  /* Refresh of a trip detail only; on the Business Trip Dashboard and Purchase Report (99-hris-bt-dash.js) Refresh keeps its own action */
- {const _ref101=ACT.btdref;ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return _ref101?_ref101.apply(this,arguments):undefined;load(r);if(window.btReload)window.btReload(r,1)}}
+ /* Refresh detail trip saja; Dashboard/Purchase Report (99) punya aksi sendiri btdashref (fix 12-12-2026) */ ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return;load(r);if(window.btReload)window.btReload(r,1)};
  {const _m101=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btdet')return _m101();const r=S.v,s=D(r),t=s.data;if(!t)return _m101();const A=acc(r,t);
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto;background:#F8FAFC">'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0;flex:1">'+esc('Trip details · '+btTraveller(t))+'</h2><button type="button" class="bt-ib" data-act="btdetx" title="Close" aria-label="Close">'+ic('xx',16)+'</button></div>'+
@@ -425,6 +425,10 @@
    (A.viewFile&&fl.length?'<div class="fl">'+fl.map(f=>'<button type="button" class="btd-file" title="'+esc(f.file_name||'file')+'" data-act="btdfile" data-id="'+esc('booking_cancellation|'+c.id+'|'+(f.id!=null?f.file_path:''))+'">'+ic('clip',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div>':'')+'</div>'};
 
  /* ---------- view a file (GET dinas_file gives the bytes) ---------- */
+ /* Reschedule turned down (F-E / F-F, 12-12-2026): the superior's or OM's note next to the requester's own reason */
+ function rsNote(x){const r=x.reschedule_rejected,u=x.reschedule_unavailable,one=(t,c,n)=>'<div class="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--'+c+'-soft,#fef3c7)"><b>'+esc(t)+'</b>'+
+  (n.reason?'<div class="small">Note: '+esc(n.reason)+'</div>':'')+(n.request_reason&&n.request_reason!==n.reason?'<div class="small mut">Requester\'s reason: '+esc(n.request_reason)+'</div>':'')+'</div>';
+  return (r?one('Reschedule rejected by the superior · this booking stays valid','red',r):'')+(u&&!x.after_issue_request?one('Reschedule not available (Office Management) · this booking stays valid','amber',u):'')}
  ACT.btdfile=async id=>{const [type,fid,...rest]=String(id).split('|'),fp=rest.join('|');D(S.v).menu=null;
   const w=window.open('','_blank');
   try{const r=await fetch('/hris-api/business-trip/dinas_file?type='+enc(type)+'&id='+enc(fid)+(fp?'&file_path='+enc(fp):''),{credentials:'same-origin',cache:'no-store'});

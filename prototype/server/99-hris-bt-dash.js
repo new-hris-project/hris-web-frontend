@@ -56,8 +56,8 @@
   const cos=((d&&d.filter_options||{}).perusahaan)||[];
   const head=ph('Business Trip Dashboard','Trips, Office Management work and spend')+
    '<div class="rd-c rd-fb">'+rangeBar(DSH,'Period')+'<select data-chg="btdco" aria-label="Company"'+(P.co?' class="on"':'')+'><option value="">All companies</option>'+cos.map(o=>'<option value="'+esc(o.kode)+'"'+(o.kode===P.co?' selected':'')+'>'+esc(o.nama)+'</option>').join('')+'</select>'+
-   '<span style="flex:1"></span>'+B('Refresh','btdref',{sm:1,i:'refresh'})+'</div>';
-  if(!d)return '<div class="rd">'+head+(P.err?'<div class="rd-c rd-p" style="margin-top:16px;text-align:center"><p>Something went wrong while loading the dashboard.</p>'+B('Try again','btdref',{p:1})+'</div>':'<div class="card empty" role="status" style="margin-top:16px">Loading from the server…</div>')+'</div>';
+   '<span style="flex:1"></span>'+B('Refresh','btdashref',{sm:1,i:'refresh'})+'</div>';
+  if(!d)return '<div class="rd">'+head+(P.err?'<div class="rd-c rd-p" style="margin-top:16px;text-align:center"><p>Something went wrong while loading the dashboard.</p>'+B('Try again','btdashref',{p:1})+'</div>':'<div class="card empty" role="status" style="margin-top:16px">Loading from the server…</div>')+'</div>';
   const k=d.kpi||{},today=k.on_trip_today||{},sp=k.spend||{};
   const kpi=(l,v,n,dot,nc)=>'<div class="rd-c btd-kpi"><div class="l"><i style="background:'+dot+'"></i>'+esc(l)+'</div><div class="v" title="'+esc(v)+'">'+esc(v)+'</div><div class="d"'+(nc?' style="color:'+nc+'"':'')+'>'+esc(n)+'</div></div>';
   const kpis='<div class="rd-g btd-g5">'+kpi('On a trip today',num(today.people),'people on '+num(today.trips)+' trips','#2563EB')+kpi('Waiting for OM',num(k.waiting_om),'rows to book, issue or answer','#F59E0B')+
@@ -108,7 +108,7 @@
   return '<div class="rd">'+head+'<div class="rd-body'+(P.busy?' ld':'')+'" aria-busy="'+(P.busy?'true':'false')+'">'+kpis+'<div class="rd-g rd-g2">'+queues+pipe+'</div><div class="rd-g rd-g2">'+trend+byCo+'</div><div class="rd-g rd-g2">'+who+guests+'</div>'+
    '<div class="rd-g">'+deps+'</div><div class="rd-g rd-g2">'+rh+'</div><div class="rd-g rd-g2">'+chan('Where tickets were bought','tickets',ch.ticket||[])+chan('Where hotels were booked','nights',ch.hotel||[])+'</div>'+fin+'</div></div>'};
  CHG.btdco=el=>{dst().co=el.value;dload();render()};
- ACT.btdref=()=>{const P=xp(S.v);if(S.v===DSH){P.err='';dload();render()}else{prLoad(P.pg)}};
+ ACT.btdashref=()=>{const P=xp(S.v);if(S.v===DSH){P.err='';dload();render()}else{prLoad(P.pg)}};
  ACT.btdgo=r=>go(r);
  ACT.btdpre=id=>{const [r,i]=id.split('|'),x=PRESETS()[+i],P=xp(r);P.from=x[1];P.to=x[2];r===DSH?(dload(),render()):prLoad(1)};
  CHG.btdrng=el=>{const r=el.dataset.r,P=xp(r);if(!el.value)return;P[el.dataset.k]=el.value;if(P.from>P.to){toast('The start date must be before the end date.','err');return}r===DSH?(dload(),render()):prLoad(1)};
@@ -133,7 +133,7 @@
   const tabs='<div class="btd-tab" role="tablist">'+TABS.map(t=>'<button type="button" role="tab" aria-selected="'+(t[0]===P.tab)+'" class="'+(t[0]===P.tab?'on':'')+'" data-act="btprtab" data-id="'+t[0]+'">'+ic(t[4],14)+esc(t[1])+'</button>').join('')+'</div>';
   const pr=PRESETS(),cap=(pr.find(x=>x[1]===P.from&&x[2]===P.to)||[dmy(P.from)+' – '+dmy(P.to)])[0];
   const head=ph('Business Trip Purchase Report','Realised ticket and hotel purchases, by realisation date',tabs+(canX?' '+B(P.xing?'Exporting…':'Export Excel','btprx',{i:'dl',dis:P.xing})+'<span class="mut small" style="margin-left:6px">Tiket + Hotel · '+esc(cap)+'</span>':''));
-  const bar='<div class="rd-c rd-fb"><input type="search" placeholder="Search trip, NIK, name or ticket / booking no..." value="'+esc(P.text||'')+'" data-recinp="btprq" aria-label="Search" style="min-width:320px">'+rangeBar(PR,'Realisation date')+'<span style="flex:1"></span>'+B('Refresh','btdref',{sm:1,i:'refresh'})+'</div>';
+  const bar='<div class="rd-c rd-fb"><input type="search" placeholder="Search trip, NIK, name or ticket / booking no..." value="'+esc(P.text||'')+'" data-recinp="btprq" aria-label="Search" style="min-width:320px">'+rangeBar(PR,'Realisation date')+'<span style="flex:1"></span>'+B('Refresh','btdashref',{sm:1,i:'refresh'})+'</div>';
   const stat=(icn,l,v,tone)=>{const c=TONE[tone];return '<div class="btd-stat"><span class="ic" style="background:'+c[0]+';color:'+c[2]+'">'+ic(icn,18)+'</span><div><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div></div>'};
   const stats='<div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">'+stat('listb',P.tab==='ticket'?'Tickets':'Hotel guests',num(res.total),'blue')+stat('money','Total cost',money(res.total_biaya),'green')+'</div>';
   const H=[['No',1]].concat(T[3].map(c=>[c[1],c[2]==='money'||c[2]==='number']));
