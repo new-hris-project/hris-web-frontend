@@ -13,15 +13,16 @@ const xpEnd=p=>{const [y,m]=p.split('-').map(Number);return p+'-'+String(new Dat
 /* the filter of the screen as a query of the server (without the page) */
 function xpQuery(r){const P=pst(r),[tab,d1,d2]=xPKey(r).split('|'),st=(XPST[tab]||['']).filter(Boolean).join(',');let a=d1,b=d2;
  if(P.per&&/^\d{4}-\d\d$/.test(P.per)){const f=P.per+'-01',t=xpEnd(P.per);a=a&&a>f?a:f;b=b&&b<t?b:t}
- const q=(P.q||'').trim();return (st?'&status='+st:'')+(q?'&search='+encodeURIComponent(q):'')+(r===NEW?'':(a?'&date_from='+a:'')+(b?'&date_to='+b:''))}
+ const q=(P.q||'').trim();return (st?'&status='+st:'')+(q?'&search='+encodeURIComponent(q):'')+(a?'&date_from='+a:'')+(b?'&date_to='+b:'')}
 const xpKey2=r=>{const P=pst(r);return [xpQuery(r),P.pg||1,pgSize(r)].join('#')};
 const xpPath=(r,q)=>r===NEW?'new-employees?with_data=1'+q:'transactions?with_data=1&type='+encodeURIComponent(r)+q;
 const xpRow=(r,x)=>r===NEW?neRow(x):srvTrx(r,x);
-async function xpFetch(r){const P=pst(r),key=xpKey2(r),ps=pgSize(r);let pg=P.pg||1;
+/* the keys are those of the request: a filter restored while it ran (the period after a reload) reads again (13-12-2026) */
+async function xpFetch(r){const P=pst(r),key=xpKey2(r),k1=xPKey(r),ps=pgSize(r);let pg=P.pg||1;
  let d=await sapi('GET',xpPath(r,xpQuery(r)+'&counts=1&page='+pg+'&limit='+ps));
  /* a page after the last one (the list became shorter): the last page */
  const last=Math.max(1,Math.ceil((+d.total||0)/ps));if(pg>last){P.pg=pg=last;d=await sapi('GET',xpPath(r,xpQuery(r)+'&counts=1&page='+pg+'&limit='+ps))}
- DB[r]=(d.rows||[]).map(x=>xpRow(r,x));srvKeep(r);XP2[r]={key:xpKey2(r),total:+d.total||0,counts:d.counts||{}};XPKEY[r]=xPKey(r);if(r===SKR||r===NEW)XSAL.d={};return key}
+ DB[r]=(d.rows||[]).map(x=>xpRow(r,x));srvKeep(r);XP2[r]={key,total:+d.total||0,counts:d.counts||{}};XPKEY[r]=k1;if(r===SKR||r===NEW)XSAL.d={};return key}
 const _srvLoad75=srvLoad;srvLoad=async function(route){if(!xpOn(route))return _srvLoad75.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
  return SRV.wait[route]=(async()=>{try{await xpFetch(route);delete SRV.err[route];delete XPE[route]}catch(e){SRV.err[route]=e.message;XPE[route]=xpKey2(route)}
   finally{SRV.loaded[route]=1;SRV.lastLoad[route]=Date.now();delete SRV.wait[route]}})()};

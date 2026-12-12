@@ -3,12 +3,14 @@
  * period filter (From - To, by transaction date) is read by the server too. So the finished history of many years does
  * not have to come to the browser for the daily work. */
 const XPST={Todo:['Open','Approved'],All:[''],Open:['Open'],Approved:['Approved'],Posted:['Posted'],Closed:['Canceled']},XPKEY={};
-const xPKey=route=>{const P=pst(route),t=P.ttab||'Todo',no=route===NEW||t==='Todo';return [t,no?'':P.d1||'',no?'':P.d2||''].join('|')};
+/* the period applies on every status tab, New Employee too (by join date; the user, 13-12-2026: a November hire showed in a
+   December period); a To-do row of Home clears the period itself (ACT.gotodo) */
+const xPKey=route=>{const P=pst(route),t=P.ttab||'Todo';return [t,P.d1||'',P.d2||''].join('|')};
 const _srvLoad48=srvLoad;srvLoad=async function(route){if(!SRV.types[route])return _srvLoad48.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
  const key=xPKey(route),[tab,d1,d2]=key.split('|'),S_=XPST[tab]||[''];
  return SRV.wait[route]=(async()=>{try{let rows=[];
    for(const st of S_){const q=st?'&status='+st:'';
-    if(route===NEW)rows=rows.concat((await srvAll('new-employees?with_data=1'+q)).map(neRow));
+    if(route===NEW)rows=rows.concat((await srvAll('new-employees?with_data=1'+q+(d1?'&date_from='+d1:'')+(d2?'&date_to='+d2:''))).map(neRow));
     else rows=rows.concat((await srvAll('transactions?with_data=1&type='+encodeURIComponent(route)+q+(d1?'&date_from='+d1:'')+(d2?'&date_to='+d2:''))).map(x=>srvTrx(route,x)))}
    DB[route]=rows;srvKeep(route);XPKEY[route]=key;delete SRV.err[route];if(route===SKR||route===NEW)XSAL.d={}}
   catch(e){SRV.err[route]=e.message}finally{SRV.loaded[route]=1;SRV.lastLoad[route]=Date.now();delete SRV.wait[route]}})()};
