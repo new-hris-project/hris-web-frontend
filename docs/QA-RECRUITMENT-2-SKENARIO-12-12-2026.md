@@ -12,7 +12,7 @@ User uji: `hrrec.uji` (recruiter), `payroll.uji` (C&B/payroll, Pass Onboarding),
 
 Perbaikan: 6 (portal 3, frontend 3). Skema DB: **tidak berubah**.
 
-## File yang diunduh dan diperiksa (`docs/hasil-uji/`)
+## File yang diunduh dan diperiksa (`hasil-uji-recruitment-12-12-2026/` (root hris remake, tidak di-commit))
 
 Semua tombol Download / View CV / View file di tahap Profile, Documents (11 dokumen), MCU, Offering, Psychotest dan Onboarding dicoba. Semuanya berhasil, dan isi file sesuai data.
 
