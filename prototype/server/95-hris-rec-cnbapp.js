@@ -46,7 +46,9 @@
   const d=p-c;return '<small style="color:'+(d>=0?'#16A34A':'#DC2626')+'">'+sign(d)+M(Math.abs(d))+(c!==0?' ('+K.pct(d/c*100)+'%)':'')+' dari sekarang</small>'};
  const when=x=>x.status==='submitted'||!x.status?'dikirim '+K.date(x.submitted_at,1)+' oleh '+(x.submitted_by_nama||x.submitted_by||'-'):
   ((STL[x.status]||[x.status])[0]).toLowerCase()+' '+K.date(x.decided_at,1)+' oleh '+(x.decided_by_nama||x.decided_by||'-');
- const listPage=P=>{if(!P.ok&&!P.busy)load();
+ /* the menu opened again (another screen meanwhile, or a decision made elsewhere): the list and tab counts reload quietly, like BT-3 */
+ let stale=0;window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#'+R))stale=1});
+ const listPage=P=>{if(stale){stale=0;if(P.ok&&!P.busy)load()}if(!P.ok&&!P.busy)load();
   const head='<div style="margin-bottom:12px"><h1 style="font-size:20px;font-weight:700;margin:0;color:#0F172A">C&amp;B Approval</h1><p style="font-size:12px;color:#64748B;margin:4px 0 0">C&amp;B proposal yang dikirim payroll: VP HR menyetujui atau meminta revisi</p></div>';
   const tabs=recTabs(P.tab,Object.keys(STL).map(k=>[k,STL[k][0],+(P.jml||{})[k]||0]),'catab');
   const search='<form data-sub="caq" style="display:flex;gap:6px;max-width:520px;margin:12px 0"><input name="q" type="search" maxlength="100" placeholder="Cari nama atau kode kandidat..." value="'+esc(P.q||'')+'" aria-label="Cari" style="flex:1"><button type="submit" class="btn sm" aria-label="Cari">'+ic('srch',14)+'</button>'+(P.q?B('×','caq',{sm:1,id:''}):'')+'</form>';
