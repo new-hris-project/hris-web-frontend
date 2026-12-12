@@ -286,15 +286,16 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  ACT.tmlconfok=()=>{const M=S.modal;srvWork('Saving…',()=>mlSave(M))};
 
  /* ---------- Annual Leave Posting: the leave periods of ESS ---------- */
- SRVX[GL]=r=>{const P=xp(r);P.y=P.y||xToday().slice(0,4);if(!xLoad(r,async p=>{p.rows=await sapi('GET','leave/balances?year='+p.y)}))return xWait(r,'Annual Leave Posting');
-  const q=(P.q||'').toLowerCase(),R=P.rows.filter(x=>!q||(x.employee_no+' '+x.full_name).toLowerCase().includes(q)),n=v=>'<span class="num">'+(+v||0)+'</span>';
+ /* per page from the server (the user, 12-12-2026: loading every balance was too slow); search on the server too */
+ SRVX[GL]=r=>{const P=xp(r);P.y=P.y||xToday().slice(0,4);init(P);if(!xLoad(r,async p=>{p.res=await sapi('GET','leave/balances?year='+p.y+'&page='+p.pg+'&per_page='+p.per+(p.q?'&search='+encodeURIComponent(p.q):''));p.rows=p.res.rows||[]}))return xWait(r,'Annual Leave Posting');
+  const R=P.rows,n=v=>'<span class="num">'+(+v||0)+'</span>';
   return ph('Annual Leave Posting','The leave periods of ESS: the balances the employees see in the mobile app. Generating never gives the same year twice.')+
    note('Days come from the '+(canMenu(LR)?'<a href="#" data-act="go" data-id="'+LR+'">Leave Regulation</a>':'Leave Regulation')+' of each company (version in force on 1 January). Used = approved leave; Pending = still waiting for approval; Borrowed = days taken in advance, paid from the next period.')+
-   '<section class="card" style="overflow:hidden"><div class="tbar"><div class="row" style="gap:8px"><input data-chg="xyear" data-r="'+r+'" value="'+esc(P.y)+'" inputmode="numeric" maxlength="4" aria-label="Year" style="width:90px"><input id="xmq" data-chg="xmq" data-r="'+r+'" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search"></div>'+
+   '<section class="card" style="overflow:hidden"><div class="tbar"><div class="row" style="gap:8px"><input data-chg="xyear" data-r="'+r+'" value="'+esc(P.y)+'" inputmode="numeric" maxlength="4" aria-label="Year" style="width:90px">'+search(r,P,'Search employee ID or name')+'</div>'+
    '<div class="row" style="gap:6px">'+B('Generate '+esc(P.y),'xlvgen',{sm:1,p:1,i:'play',dis:!xBtn(r,'Add')})+B('Reload','xagain',{sm:1,id:r})+'</div></div>'+
-   xTable([['Employee ID'],['Name'],['Period'],['Entitled',1],['Used',1],['Pending',1],['Borrowed',1],['Balance',1]],R.slice(0,500).map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td class="small">'+esc(dmy(x.period_from)+' – '+dmy(x.expires_on))+(x.expired?' <span class="mut">(expired)</span>':'')+'</td>'+
+   xTable([['Employee ID'],['Name'],['Period'],['Entitled',1],['Used',1],['Pending',1],['Borrowed',1],['Balance',1]],R.map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td class="small">'+esc(dmy(x.period_from)+' – '+dmy(x.expires_on))+(x.expired?' <span class="mut">(expired)</span>':'')+'</td>'+
     '<td class="r">'+n(x.entitled)+'</td><td class="r">'+n(x.used)+'</td><td class="r">'+n(x.pending)+'</td><td class="r">'+n(x.borrowed)+'</td><td class="r"><b>'+n(x.balance)+'</b></td></tr>'),'No leave period for this year yet.')+
-   (R.length>500?'<div class="tbar mut small">The first 500 of '+R.length+'. Use the search.</div>':'')+'</section>'};
+   '<div style="padding:0 12px 10px">'+pager(r,P,P.res)+'<div class="mut small" style="margin-top:4px">'+(+P.res.total||0)+' employees with a leave period in '+esc(P.y)+'</div></div></section>'};
  ACT.xlvgen=()=>{const y=xp(GL).y;openModal({k:'tlg',y,emp:'',empn:'',err:''})};
  const lgModal=M=>dlg(560,'Generate leave '+M.y,'Active employees get the leave period of '+M.y+' from the Leave Regulation of their company. Employees who already have it are skipped.',
   '<div class="lbl"><span>Employee (optional)</span><div class="row" style="gap:6px"><button type="button" class="btn" style="flex:1;justify-content:flex-start" data-act="tlgemp">'+(M.emp?esc(M.empn+' ('+M.emp+')'):'<span class="mut">All active employees</span>')+'</button>'+(M.emp?B('Clear','tlgclr',{sm:1}):'')+'</div></div>'+err(M),
