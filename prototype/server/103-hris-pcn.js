@@ -8,11 +8,10 @@
  * 8. Edit in the PCN list for Open rows */
 
 /* ---------- policies (5) and labels (1) ---------- */
-(function(){const d=POLDEF.emp;if(d.jt_org==='No'||d.jt_org==null)d.jt_org='Yes';if(d.pcn_kpp_months==null)d.pcn_kpp_months=2;
- if(DB.policy&&DB.policy.emp&&DB.policy.emp.pcn_kpp_months==null)DB.policy.emp.pcn_kpp_months=2;
+(function(){const d=POLDEF.emp;if(d.jt_org==='No'||d.jt_org==null)d.jt_org='Yes';
+ /* no "KPP change starts … months after the PCN month" (H+2) any more: the 11-12-2026 rule (pcn_kpp_close) replaced it (the user, 12-12-2026) */
  const pg=POLPAGES.find(p=>p.k==='emp');if(!pg)return;pg.tabs.forEach(t=>{if(typeof t.f!=='string')return;
-  t.f=t.f.replace('Job Title follows Organization (only the job titles of Job Title by Organization)#jt_org','Choices of PCN and New Employee follow the masters (Company → Work Location by Company Detail, Organization → Job Title)#jt_org');
-  if(t.f.includes('#pcn_kpp:')&&!t.f.includes('#pcn_kpp_months'))t.f=t.f.replace(/(#pcn_kpp:sel=[^|]*)/,'$1|KPP change starts … months after the PCN month (the PPh 21 of the old KPP is finalized first; 0 = the setting above)#pcn_kpp_months:num')})})();
+  t.f=t.f.replace('Job Title follows Organization (only the job titles of Job Title by Organization)#jt_org','Choices of PCN and New Employee follow the masters (Company → Work Location by Company Detail, Organization → Job Title)#jt_org');})})();
 const pcnFollow103=()=>pol('emp').jt_org!=='No';
 const cn103=(c,k)=>{k=k==null?'':String(k);if(!k)return '';const n=nmOf(c,k);return n&&n!==k?k+' - '+n:k};
 
