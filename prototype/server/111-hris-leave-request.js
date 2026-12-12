@@ -153,8 +153,10 @@
  const appr=()=>(FM&&FM.data||{}).approver||null;
  const plabel=p=>(p.nama||p.nik||'-')+(p.jabatan?' ('+p.jabatan+')':'');
  const leader=()=>{const s=(appr()||{}).superiors||[];return s.length?s.map(plabel).join(' or '):"the employee's leader"};
- const unpaidAppr=()=>{const a=appr(),u=a&&a.unpaid_leave_approver;if(!u||(a.superiors||[]).some(s=>s.nik===u.nik))return null;return u};
- const flow=unpaid=>{const u=unpaid?unpaidAppr():null;return ['Approved by '+leader()].concat(u?['then '+plabel(u)+' for the unpaid days']:[]).join(', ')+'.'};
+ /* the unpaid-leave approvers (User Group right + data scope; one of them is enough); none when a superior is one of them */
+ const unpaidAppr=()=>{const a=appr();if(!a)return null;const U=(a.unpaid_leave_approvers||(a.unpaid_leave_approver?[a.unpaid_leave_approver]:[]));
+  if(!U.length||(a.superiors||[]).some(s=>U.some(u=>u.nik===s.nik)))return null;return U};
+ const flow=unpaid=>{const u=unpaid?unpaidAppr():null;return ['Approved by '+leader()].concat(u?['then '+u.map(plabel).join(' or ')+' for the unpaid days']:[]).join(', ')+'.'};
  const fresh=()=>{const t=day0();return {nik:'',data:null,busy:0,err:'',type:'',dates:[],month:t.getFullYear()+'-'+pad(t.getMonth()+1),start:'',end:'',reason:'',images:[],E:{}}};
  const dirty=()=>!!FM&&!!(FM.nik||FM.type||FM.dates.length||FM.reason.trim()||FM.images.length);
  const openForm=()=>{FM=fresh();S.drawer={r:LS,id:null,lr:true};S.dd=null;render()};
