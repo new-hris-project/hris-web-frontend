@@ -272,6 +272,17 @@
    (showPass?B('Pass','obpass',{p:1,dis:!passable}).replace('<button','<button title="'+esc(passable?'Send to HRIS as a New Employee draft':(hint||''))+'"'):'')+'</div>'};
  ACT.obpass=()=>{const ctx=X.ctx(),o=ctx&&ctx.ob;if(!o)return;
   if(ctx.hf&&hfDirty(ctx.hf))return toast('Unsaved changes: Save before Pass.','err');
+  // Pass only when the Confirmation Data is complete (the user, 12-12-2026): the HRIS check ran and passed, nothing required is
+  // missing and nothing blocks Pass; otherwise the panel opens on what is wrong instead of the Pass dialog
+  srvWork('Checking the Confirmation Data…',async()=>{let d;try{d=(await rpApi('GET','onboardings/'+o.id+'/hris-preview')).data||{}}catch(e){return toast(esc(e.message||'Confirmation data cannot be loaded.'),'err')}
+   const hc=d.hris_check||{},rj=rejected(d),bl=cdBlk(d),why=[];
+   if(!hc.ran)why.push('the HRIS check did not run'+(hc.message?' ('+hc.message+')':''));else if(rj.length||!hc.ok)why.push('HRIS rejects '+(rj.length?rj.map(x=>x.title||secLab(x.key)).join(', '):'the data'));
+   if((d.missing||[]).length)why.push('required data missing: '+(d.missing||[]).map(m=>MISS[m]||m).join(', '));
+   if(d.problem)why.push(d.problem);if(bl.length)why.push(blkText(bl));
+   if(why.length){CD={id:o.id,name:nm(ctx),kode:ctx.kode,sel:null,d,st:'ok'};if(rj.length)CD.sel=rj[0].key;else CD.sel='_notes';S.modal={k:'obcd'};render();
+    return toast('Pass is not possible: the Confirmation Data is not complete ('+esc(why.join('; '))+').','err')}
+   passAsk(ctx,o)})};
+ const passAsk=(ctx,o)=>{
   recAsk({t:'Pass Onboarding',ok:'Yes',msg:'Pass '+esc(nm(ctx))+'? The candidate is sent to HRIS as a New Employee draft with the saved data (HR approves it in HRIS) and the PTK is completed (its other candidates in process fail). If HRIS refuses the data, nothing changes and the reasons are shown.',
    go:()=>hrisCall('Sending to HRIS…','onboardings/'+o.id+'/post',ctx)})};
  ACT.obfail=()=>{const ctx=X.ctx(),o=ctx&&ctx.ob;if(!o)return;
