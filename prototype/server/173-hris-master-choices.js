@@ -36,7 +36,8 @@
  const _secSpec173c=secSpec;
  secSpec=function(sid,v){let s=_secSpec173c.apply(this,arguments);
   if(!s&&['language','skill'].includes(sid))s=(secById(sid)||{}).f||null;if(typeof s!=='string')return s;
-  if(sid==='family')s=swap(s,'kerja','/family_work_status',v);
+  // the migrated rows have Yes for working (the server takes it as Working; the user, 12-12-2026)
+  if(sid==='family')s=swap(s,'kerja','/family_work_status',v&&/^(yes|1)$/i.test(String(v.kerja||''))?Object.assign({},v,{kerja:'Working'}):v);
   if(sid==='education')s=swap(s,'hasil','/education_result',v);
   if(sid==='language'){s=swap(s,'bahasa','/language',v);['baca','tulis','bicara'].forEach(k=>{s=swap(s,k,'/language_level',v)})}
   if(sid==='skill'){s=swap(s,'grup','/skill_group',v);s=swap(s,'grade','/skill_grade',v)}
