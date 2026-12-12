@@ -71,6 +71,7 @@ Data uji: grup UJI-VPHR (NADIA 9914084045) Company Trustee = J05, grup UJI-PAYRO
 | P9 | Tidak ada pemegang hak untuk J05 (UJI-VPHR sementara ke J27): RINA ajukan melebihi saldo → "Persetujuan cuti tidak dibayar belum diatur…" (`unpaid_leave_approval_not_set`) | OK |
 | P10 | HRIS User Manager › Menus: "Unpaid Leave Approval (right)" bisa dicentang Open + Approve; tidak tampil di sidebar | OK |
 | P11 | HRIS `GET leave-request/{nik}` membawa `unpaid_leave_approvers` | OK |
+| P12 | Mobile simulator iPhone 17 (build full-api, ARIEF O01; UJI-OM diberi hak sementara → penyetuju FAJAR + WINDA): kartu riwayat #228 setelah FITRI setuju "Waiting FAJAR GUNAWAN DUMMY (…) or WINDA RAMADHAN DUMMY (Driver)"; New leave 1 hari dengan saldo 0 → peringatan "1 day will be deducted from salary" → dialog "Approved by FITRI … or DINDA …, then FAJAR … or WINDA … for the unpaid days." (tidak dikirim) | OK |
 | T1 | Backend `RolesNotStructureTest` (baru: hak + data scope, tanpa karyawan = kosong), `ApiVersionOneTest`, `EssFaceCardTest`, `LeaveRequestTest` | OK |
 | T2 | Mobile `flutter analyze` (modul approver/leave) bersih, `approver_test` 8 OK (baru: beberapa penyetuju) | OK |
 | T3 | api-ess suite penuh | 730 lolos, 3 skip, 0 gagal |
