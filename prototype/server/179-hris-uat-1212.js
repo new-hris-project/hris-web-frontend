@@ -17,7 +17,7 @@
  const LT='/tipe_pinjaman',ltKey=t=>t.kode;
  const mem179=(t,k,R,on,ed)=>{const nm=c=>(R.find(x=>x[0]===c)||[c,c])[1],free=R.filter(x=>!on.includes(x[0]));
   return '<div><div class="row jb" style="margin-bottom:6px"><b>'+t+'</b><span class="mut small">'+(on.length?on.length+' member(s)':'no member = any')+'</span></div>'+
-   '<div class="tw"><table><thead><tr><th>Code · Name</th>'+(ed?'<th style="width:90px"></th>':'')+'</tr></thead><tbody>'+
+   '<div class="tw" style="max-height:320px;overflow:auto"><table><thead><tr><th>Code · Name</th>'+(ed?'<th style="width:90px"></th>':'')+'</tr></thead><tbody>'+
    (on.length?on.map((c,i)=>'<tr><td>'+esc(nm(c))+'</td>'+(ed?'<td>'+B('Remove','lt179del',{sm:1,i:'trash',id:k+':'+i})+'</td>':'')+'</tr>').join(''):'<tr><td class="mut"'+(ed?' colspan="2"':'')+'>Any '+t.toLowerCase()+'</td></tr>')+'</tbody></table></div>'+
    (ed&&free.length?'<div class="row" style="gap:8px;margin-top:8px"><select id="lt179s_'+k+'" aria-label="'+t+' to add" style="max-width:360px">'+free.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('')+'</select>'+B('Add','lt179add',{sm:1,i:'plus',id:k})+'</div>':'')+'</div>'};
  const lt179=route=>{const P=pst(route),T=(DB[LT]||[]).filter(t=>(t.aktif||t.status||'Active')!=='Inactive');if(!T.length)return '';
