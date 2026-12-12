@@ -65,7 +65,9 @@ const _validate37oi=validate;validate=function(route,vals,id){let bad='';if(rout
 const _vtrx37oi=V.trx;V.trx=route=>{const h=_vtrx37oi(route);if(route!==OID)return h;const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return h.replace(/>01 (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})</g,(m,a,y)=>'>'+String(M.indexOf(a)+1).padStart(2,'0')+'-'+y+'<')};
 
 /* ---------- UAT6-05: New Employee › Salary & Payroll — only the Individual items of the template are filled ---------- */
-const neInd37=k=>{const m=refFind('/komponen_gaji',k);/* an individual deduction (e.g. D99) too, as in a salary change (the user, 03-12-2026) */return BASIC.includes(k)||!!m&&!m.sistem&&!SYS37.includes(k)&&m.metode==='Individual'};
+/* the items of a new employee's salary, as the server takes them (NewEmployeeService: Individual, Editable, Tunjangan Prestasi and
+   Insentif Kinerja; the old HRIS did the same, upload of 12-12-2026); an individual deduction (e.g. D99) too (the user, 03-12-2026) */
+const neInd37=k=>{const m=refFind('/komponen_gaji',k);return BASIC.includes(k)||!!m&&!m.sistem&&!SYS37.includes(k)&&(m.metode==='Individual'||m.metode==='Editable')};
 salaryWidget=function(cur){const t=refFind('/template_gaji',cur.salary_tpl),items=t?tplItems(t):[];let A={};try{A=JSON.parse(cur.allow||'{}')||{}}catch(x){}
  if(!cur.kode_perusahaan)return '<div class="lbl full"><span>Salary Items</span><input type="hidden" id="f_allow" name="allow" value="'+esc(cur.allow||'{}')+'"><div class="mut small">Choose the Company first.</div></div>';
  if(!t)return '<div class="lbl full"><span>Salary Items</span><input type="hidden" id="f_allow" name="allow" value="{}"><div class="mut small">Choose a Salary Template first.</div></div>';
