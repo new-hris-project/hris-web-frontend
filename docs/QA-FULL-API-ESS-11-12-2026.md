@@ -1,5 +1,7 @@
 # QA full-api: api-employee-self-service tanpa database lama (11-12-2026)
 
+> **Diganti 12-12-2026 (opsi 2):** salinan `ess_hris_cache_api` + `hris:cache-sync` di dokumen ini sudah tidak dipakai; api-ess bertanya ke API HRIS v1 tiap permintaan. Lihat `QA-OPSI-2-TANPA-SALINAN-12-12-2026.md`.
+
 Branch `full-api` (worktree `full-api/hris-ess-recruitment` dan `full-api/hris-backend`). Belum di-commit.
 
 Keputusan pengguna (11-12-2026): **pilihan A**. api-ess menyimpan salinan data HRIS sendiri (cache) yang diisi **hanya** dari HRIS API v1, lewat `updated_since` dan webhook. api-ess **tidak boleh punya koneksi apa pun** ke database lama (`hr_master_2026`, `hr_transaksi_2026`, `payroll_2026`). Pekerjaan ini milik tim Evan.

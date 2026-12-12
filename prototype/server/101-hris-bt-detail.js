@@ -94,7 +94,7 @@
    if(rs.status==='waiting_confirmation')return W('Waiting for the requester to accept the new schedule');
    if(rs.status==='issuing'){const done=(rs.replaced_passengers||[]).map(String),pend=actPax(x).filter(p=>!done.includes(String(p.id)));if(!pend.length)return null;
     if(!A.issue)return W(C.denial_reason||'Waiting for Office Management to issue the replacement');
-    return {k:'issue',p:pend[0],repl:1,msg:'Issue the replacement for '+pend[0].nama+(pend.length>1?' ('+(pend.length-1)+' passengers left)':'')}}
+    return {k:'issue',p:pend[0],repl:1,msg:'Issue the replacement for '+pend[0].nama+(pend.length>1?' (then '+(pend.length-1)+' more passenger'+(pend.length>2?'s':'')+')':'')}}
    return null}
   if(!booked(x)||needsOffer(x)){const bd=bookDenied(x);
    if(!A.book)return W(C.denial_reason||'Waiting for Office Management to book this '+w);if(bd)return W(bd);
@@ -104,7 +104,7 @@
   const pend=actPax(x).filter(p=>!issued(p));if(!pend.length)return null;
   const den=issueDenied(x);if(den)return W(den);
   if(!A.issue)return W('Waiting for Office Management to issue this '+w);
-  return {k:'issue',p:pend[0],msg:'Issue the '+(h?'booking':'ticket')+' for '+pend[0].nama+(pend.length>1?' ('+(pend.length-1)+' passengers left)':'')}};
+  return {k:'issue',p:pend[0],msg:'Issue the '+(h?'booking':'ticket')+' for '+pend[0].nama+(pend.length>1?' (then '+(pend.length-1)+' more passenger'+(pend.length>2?'s':'')+')':'')}};
  const rowState=(t,x)=>{const who='requester';
   if(!btEmpty(x.canceled_at)||String(x.status).toLowerCase()==='canceled')return ['Canceled','grey'];if(String(x.status).toLowerCase()==='refund')return ['Refunded','grey'];
   if(x.booking_cancellation)return ['Cancellation pending','red'];if(x.pending_change)return ['Change requested','amber'];if(x.after_issue_request)return ['Reschedule','amber'];
@@ -191,7 +191,8 @@
   if(!om&&A.cancelReq&&!btClosed(t))acts.push(B('Cancel Trip','btdrcx',{sm:1,d:1}));
   if(!om&&A.finish&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om&&A.cancelTrip&&!btClosed(t)&&btIsCand(t)&&!btYes(t.is_finished))acts.push(B('Cancel Trip','btdccx',{sm:1,d:1}));
-  if(om&&A.closeTrip&&btIsCand(t)&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
+  /* Close Trip: Office Management closes every trip in HRIS (employee, guest, candidate); the mobile app has no Finish trip (user, 12-12-2026) */
+  if(om&&A.closeTrip&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om)acts.push(B('Trip details','btddet',{sm:1,i:'info'}));
   acts.push('<button type="button" class="bt-ib" data-act="btdref" title="Refresh" aria-label="Refresh">'+ic('refresh',16)+'</button>');
   const name=btIsCand(t)?(t.candidate||{}).nama:t.nama_employee;

@@ -163,12 +163,14 @@
  const frame=(w,body,foot)=>'<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+w+'px,100%);max-height:92vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+body+'</div><div class="mf">'+foot+'</div></div></div>';
  const hd=(t,s)=>'<h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">'+esc(t)+'</h2>'+(s?'<p class="mut small" style="margin:2px 0 12px">'+esc(s)+'</p>':'');
  const field=f=>{const v=FM.v[f.k],e=FM.e[f.k],dis=FM.busy?' disabled':'',lab=esc(f.l)+(f.req?' *':(FM.opt&&f.t!=='tog'?' <span class="mut">(Optional)</span>':''));
+  /* File picker: the browser's own "No file chosen" text never sees the files kept in FM.files, so it is hidden behind our own button + count. */
+  const pfPick=(f,dis,multi,n,name)=>'<label class="pf-pick'+(dis?' off':'')+'"><input type="file"'+(multi?' multiple':'')+' data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+'><span class="pf-pbtn">'+(multi?'Choose files':'Choose file')+'</span><span class="pf-pst'+(n?' on':'')+'">'+esc(name||(n?n+(n>1?' files':' file')+' selected':'No file selected'))+'</span></label>';
   let c;
   if(f.t==='tog')return '<label class="cd-ck'+(f.w?' w':'')+'" style="display:flex;gap:8px;align-items:center;align-self:end;font-size:13px;padding:6px 0"><input type="checkbox" data-act="pfftg" data-id="'+esc(f.k)+'"'+(v?' checked':'')+dis+'> '+esc(f.l)+'</label>';
   if(f.t==='file'&&f.multi){const fl=(FM.files||{})[f.k]||[];
-   c='<input type="file" multiple data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc((f.hint||'')+((f.multi||10)>1?' · up to '+(f.multi||10)+' files, '+(f.maxMb||5)+'MB each':' · one file, max '+(f.maxMb||5)+'MB')+(fl.length?' ('+fl.length+' added)':''))+'</span>'+
+   c=pfPick(f,dis,(f.multi||10)>1,fl.length)+'<span class="mut" style="display:block;font-size:11px">'+esc((f.hint||'')+((f.multi||10)>1?' · up to '+(f.multi||10)+' files, '+(f.maxMb||5)+'MB each':' · one file, max '+(f.maxMb||5)+'MB'))+'</span>'+
     fl.map((x,i)=>'<span class="rec-chip" style="margin:4px 4px 0 0">'+esc(x.name)+'<button type="button" data-act="pffrm" data-id="'+esc(f.k+'|'+i)+'" aria-label="Remove '+esc(x.name)+'">×</button></span>').join('')}
-  else if(f.t==='file'){const fl=(FM.files||{})[f.k];c='<input type="file" data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+' style="width:100%"><span class="mut" style="display:block;font-size:11px">'+esc(fl?fl.name:(f.hint||''))+'</span>'}
+  else if(f.t==='file'){const fl=(FM.files||{})[f.k];c=pfPick(f,dis,false,fl?1:0,fl?fl.name:'')+'<span class="mut" style="display:block;font-size:11px">'+esc(f.hint||'')+'</span>'}
   else if(f.t==='sel'||f.t==='yn'){const o=f.t==='yn'?[['1','Yes'],['0','No']]:(f.opts(FM&&FM.v||{})||[]);
    c='<select data-chg="pffs" data-k="'+esc(f.k)+'" style="width:100%"'+dis+'><option value="">'+(f.req?'Choose':'-')+'</option>'+o.map(([a,b])=>'<option value="'+esc(a)+'"'+(String(v)===String(a)?' selected':'')+'>'+esc(b)+'</option>').join('')+
     (v&&!o.some(x=>String(x[0])===String(v))?'<option value="'+esc(v)+'" selected>'+esc(v)+'</option>':'')+'</select>'}
