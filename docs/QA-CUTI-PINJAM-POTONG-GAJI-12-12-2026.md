@@ -35,6 +35,7 @@ Skema DB: **tidak berubah.** Tabel `ess_master_api.mst_approval_cuti_potong_gaji
 | 6 | Penyetuju final = satu NIK per perusahaan (+lokasi) di `mst_approval_cuti_potong_gaji` | Daftar dari HRIS `org/role-holders?key=ess.leave.unpaid_approve&employee_no=<NIK>`: pemegang hak Approve `/unpaid_leave_approval` yang data scope-nya mencakup karyawan; salah satu cukup; semua dapat email/push/kotak masuk |
 | 7 | Penyetuju kedua setelah final → "Hanya atasan karyawan yang dapat memutuskan pengajuan ini" | "Cuti sudah diproses" |
 | 6 (HRIS/mobile) | Teks alur: "then A for the unpaid days" | "then A or B for the unpaid days" (form New Leave HRIS 111, form + riwayat mobile) |
+| 8 (HRIS/mobile) | Teks alur kecil di bawah form hanya menyebut atasan untuk Cuti tahunan; penyetuju potong gaji baru muncul di dialog Submit | Teks di form langsung menyebut "…, then FAJAR … or WINDA … for the unpaid days" begitu tanggal yang dipilih melebihi saldo + batas pinjam (atau jenis Cuti Potong Gaji), dan kembali hanya atasan bila tanggal dikurangi (mobile `LeaveController.hasUnpaidDays`, HRIS 111 `hasUnpaid()`) |
 
 ## Matriks test
 
@@ -72,6 +73,8 @@ Data uji: grup UJI-VPHR (NADIA 9914084045) Company Trustee = J05, grup UJI-PAYRO
 | P10 | HRIS User Manager › Menus: "Unpaid Leave Approval (right)" bisa dicentang Open + Approve; tidak tampil di sidebar | OK |
 | P11 | HRIS `GET leave-request/{nik}` membawa `unpaid_leave_approvers` | OK |
 | P12 | Mobile simulator iPhone 17 (build full-api, ARIEF O01; UJI-OM diberi hak sementara → penyetuju FAJAR + WINDA): kartu riwayat #228 setelah FITRI setuju "Waiting FAJAR GUNAWAN DUMMY (…) or WINDA RAMADHAN DUMMY (Driver)"; New leave 1 hari dengan saldo 0 → peringatan "1 day will be deducted from salary" → dialog "Approved by FITRI … or DINDA …, then FAJAR … or WINDA … for the unpaid days." (tidak dikirim) | OK |
+| P13 | Form HRIS New Leave (ARIEF, saldo 0, Cuti): 0 hari → hanya FITRI/DINDA; pilih 29 Des → "1 day over the balance" + teks menyebut FAJAR or WINDA. Mobile iPhone 17 (ARIEF): sama, teks di bawah form langsung berubah setelah tanggal dipilih (tidak dikirim) | OK |
+| P14 | Approval final di **MSS mobile**: TEGUH (J05) mengajukan Cuti Potong Gaji 22–23 Mar 2027 (#229) → EKO setuju (atasan) → ARIEF (UJI-ORG diberi hak sementara) melihat kartu "Unpaid leave" di MSS › Pending approvals → Approve → `approved_final_by` = ARIEF, kartu hilang dari MSS | OK |
 | T1 | Backend `RolesNotStructureTest` (baru: hak + data scope, tanpa karyawan = kosong), `ApiVersionOneTest`, `EssFaceCardTest`, `LeaveRequestTest` | OK |
 | T2 | Mobile `flutter analyze` (modul approver/leave) bersih, `approver_test` 8 OK (baru: beberapa penyetuju) | OK |
 | T3 | api-ess suite penuh | 730 lolos, 3 skip, 0 gagal |

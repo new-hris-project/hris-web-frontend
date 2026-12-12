@@ -233,7 +233,7 @@
   const stats=s?'<div class="lr-stats">'+[['Available',s.available],['Used',s.raw.used],['Pending',s.raw.pending],['Total',s.raw.amount],['Debt',s.raw.borrowed],['Can borrow',s.raw.borrow_left]]
    .map(([l,v])=>'<div class="lr-stat"><span class="mut small">'+l+'</span><b>'+esc(v??0)+'</b></div>').join('')+'</div>':'';
   const right='<div class="lr-card"><div class="mut small">LEAVE REQUEST · '+esc(e.nama)+'</div><div class="lr-hl" style="margin:6px 0 4px">'+esc(headline)+'</div><div class="mut small">'+esc(sub||'Pick a leave type and the days the employee will be away.')+'</div>'+
-   '<div class="lr-note">'+esc(flow(!!(t&&t.isUnpaid))+' They are notified as soon as you submit.')+'</div></div>'+
+   '<div class="lr-note">'+esc(flow(hasUnpaid())+' They are notified as soon as you submit.')+'</div></div>'+
    '<div class="lr-card"><b>Annual leave</b>'+(s?stats:'<p class="mut small" style="margin:6px 0 0">No leave balance yet. The balance appears here once HR issues it.</p>')+'</div>';
   return '<div class="lr-g"><div>'+left+'</div><div>'+right+'</div></div>'};
  const _drawer111=drawerHtml;drawerHtml=function(){const D=S.drawer;if(!D||!D.lr||!FM)return _drawer111.apply(this,arguments);
@@ -258,9 +258,11 @@
   if(short<=maxB)return recAsk({t:'Borrow leave from next year?',ok:'Continue',cancel:'Change dates',msg:esc('This request is '+nd(req)+' but '+e+' has '+nd(left)+' left. '+nd(short)+" will be borrowed from next year's leave."),go});
   const ded=short-maxB;if(!t.canUnpaid)return unpaidNotSet();
   recAsk({t:nd(ded)+' will be deducted from salary',ok:'Continue',cancel:'Change dates',d:1,msg:esc('The leave exceeds the available balance, including what can be borrowed. '+(ded===1?'1 day is unpaid.':ded+' days are unpaid.')),go})};
+ /* unpaid (potong gaji) days: Cuti Potong Gaji, or annual leave beyond balance + borrowing; the approval note of the form follows the dates */
+ const hasUnpaid=()=>{const t=curType();return !!t&&(t.isUnpaid||(t.usesBalance&&FM.dates.length>(t.maxDay||0)+t.maxBorrow))};
  const summary=()=>{const t=curType();return [((FM.data||{}).employee||{}).nama,t&&t.name,FM.dates.length?range(FM.dates):'',t&&t.needTime&&FM.start&&FM.end?FM.start+' – '+FM.end:nd(FM.dates.length)].filter(Boolean).join(' · ')};
  ACT.lrsub=()=>{if(!FM)return;if(!validate()){render();toast('Check the highlighted fields','err');return}
-  checkBalance(()=>{const t=curType(),unpaid=t.isUnpaid||(t.usesBalance&&FM.dates.length>(t.maxDay||0)+t.maxBorrow),nik=FM.nik;
+  checkBalance(()=>{const t=curType(),unpaid=hasUnpaid(),nik=FM.nik;
    recAsk({t:'Submit this leave request?',ok:'Yes, submit',cancel:'Check again',msg:esc(summary()+'. '+flow(unpaid)),go:()=>srvWork('Submitting leave...',async()=>{
     try{const d=await sapi('POST','leave-request/'+enc(nik),{kode_activity:t.id,date:FM.dates.slice(),start_time:t.needTime?FM.start:null,end_time:t.needTime?FM.end:null,reason:FM.reason.trim(),image:FM.images.map(x=>x.content)});
      S.drawer=null;FM=null;const R=L();R.tab='req';R.filter=0;toast(esc(d.message||'Leave request sent'));load()}
