@@ -122,8 +122,25 @@ Observasi (tidak diubah):
 
 | # | Observasi | Status |
 |---|---|---|
-| O-13 | Dialog Reschedule Approvals menulis "requested by 9959542361" (NIK, dari `created_by`), bukan nama | sama dengan `main` (FE 100 baris 209); usul tampilkan nama, perubahan UI menunggu persetujuan pengguna |
+| O-13 | Dialog Reschedule Approvals menulis "requested by 9959542361" (NIK, dari `created_by`), bukan nama | **DIPERBAIKI 12-12** (persetujuan pengguna), lihat B-8 |
 | O-14 | Menu profil user tanpa karyawan (om.uji) menulis "· undefined" di bawah nama (`profDD`: `me.posisi` dan `me.nik` tidak ada di `auth/me`) | sama dengan `main`; file `06-app.js`/`39-hris-server.js` milik System (rekan) |
 | O-15 | Menu titik tiga rute (Edit/Cancel Route) hanya muncul bila User Group punya tombol Edit di `/ess_dinas_reservation` (kunci `editRoute`) | sesuai desain. Data uji lokal: grup "Office Management (uji)" diberi Edit, grup "Recruiter (uji)" diberi menu `/ess_dinas_reservation` (Edit) untuk Reschedule Approvals |
 
 Kode tidak berubah di bagian ini. Skema DB tidak berubah.
+
+### 6.1 Perbaikan B-8: dialog Reschedule Approvals lebih informatif (persetujuan pengguna 12-12-2026)
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Judul kartu | `Trip DNS/2026/12/00004 · Hotel · requested by 9959542361` | `Trip DNS/2026/12/00004 · Hotel` |
+| Pemohon | NIK saja | `Requested by TEGUH CONTOH DUMMY (9959542361)` |
+| Traveller | tidak ada | `Traveller: <nama> (<NIK / kode kandidat>)`, hanya bila yang berangkat bukan pemohon |
+| Trip | tidak ada | `Trip: <tujuan> · <Domestic/International> <round trip/one way> · <tanggal mulai> – <tanggal selesai>` |
+| Item | tidak ada | Hotel: nama hotel · kota · jumlah kamar. Transport: jenis · maskapai/operator + nomor penerbangan · lokasi asal → tujuan |
+| Perubahan | tanggal lama → baru, alasan | sama, dipisah dalam blok "Change" |
+
+- File: `prototype/server/100-hris-bt-trip.js` (`rsaTrips`, `rsaWho`, `rsaItem`, `rsaCard`).
+- Data: dialog memanggil `GET business-trip/trn_dinas_detail?id=` (endpoint yang sudah dipakai panel detail) satu kali per trip. Bila gagal, kartu tetap menampilkan NIK seperti sebelumnya.
+- Dites di browser sebagai EKO (recruiter.uji) untuk hotel dan transport trip 00004. Pengajuan yang menunggu atasan sudah habis diputuskan di B-5/B-6, dan item yang sudah ditolak tidak boleh diajukan lagi (aturan api-ess). Karena itu daftar persetujuan diisi di browser dengan isi pengajuan asli id 6 dan 7, tanpa mengubah DB dan tanpa menekan Approve/Reject. Detail trip diambil dari API sungguhan.
+
+Perubahan field & kontrak data: tidak ada. Endpoint, field, dan respons tidak berubah; hanya tampilan yang memakai field `trn_dinas_detail` yang sudah ada (`nama_requester`, `nama_employee`, `purpose`, `nama_trip_type`, `nama_route_type`, `start_date`, `end_date`, `destinations[].hotels[]`/`transports[]`). Skema DB tidak berubah.

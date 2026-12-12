@@ -200,14 +200,29 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  /* ---------- Reschedule Approvals (dialog_dinas_reschedule_approvals) ---------- */
  let RSA=null;
  const RSL={departure_at:'Departure',return_at:'Return',check_in:'Check-in',check_out:'Check-out'};
- const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err=''},e=>{if(RSA===me){me.rows=[];btOops(e)}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
- ACT.btrsa=()=>{RSA={rows:[],busy:1,doing:null};openModal({k:'btrsa'});rsaLoad()};
+ /* the approvals list only carries ids and NIKs: the trip detail adds names, the trip and the item (UAT 12-12-2026) */
+ const rsaTrips=me=>{[...new Set(me.rows.map(x=>x.id_dinas).filter(id=>id&&!(id in me.trip)))].forEach(id=>{me.trip[id]=null;
+   btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(RSA!==me)return;me.trip[id]=j.data||j;render()},()=>{})})};
+ const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err='';rsaTrips(me)},e=>{if(RSA===me){me.rows=[];btOops(e)}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
+ ACT.btrsa=()=>{RSA={rows:[],busy:1,doing:null,trip:{}};openModal({k:'btrsa'});rsaLoad()};
+ const rsaWho=(n,k)=>btEmpty(n)?esc(k||'-'):esc(n)+(btEmpty(k)?'':' <span class="mut">('+esc(k)+')</span>');
+ const rsaItem=(t,x)=>{for(const d of (t&&t.destinations)||[])for(const i of (x.item_type==='hotel'?d.hotels:d.transports)||[])if(String(i.id)===String(x.item_id))return {d,i};return null};
+ const rsaCard=x=>{const t=RSA.trip[x.id_dinas],f=rsaItem(t,x),out=[];
+   if(!t)return 'Requested by '+esc(x.created_by||'-');
+   out.push('Requested by '+rsaWho(t.nama_requester,t.created_by));
+   const trav=t.nama_employee||(t.candidate&&(t.candidate.nama||t.candidate.nama_lengkap))||'';
+   if(trav&&(t.nik!==t.created_by||t.nama_employee!==t.nama_requester))out.push('Traveller: '+rsaWho(trav,t.nik||t.kode_candidate));
+   out.push('Trip: '+esc([t.purpose,(t.nama_trip_type||'')+(t.nama_route_type?' '+t.nama_route_type.toLowerCase():''),btD(t.start_date)+' – '+btD(t.end_date)].filter(v=>!btEmpty(v)&&String(v).trim()).join(' · ')));
+   if(f){const i=f.i,rt=(f.d.nama_origin_city||f.d.origin_city||'')+' → '+(f.d.nama_destination_city||f.d.destination_city||'');
+    out.push(x.item_type==='hotel'?'Hotel: '+esc([i.nama_hotel||i.hotel_lainnya,f.d.nama_destination_city,i.jumlah_kamar?i.jumlah_kamar+' room'+(+i.jumlah_kamar===1?'':'s'):''].filter(v=>!btEmpty(v)).join(' · ')):
+     'Transport: '+esc([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' '),i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:rt].filter(v=>!btEmpty(v)).join(' · ')))}
+   return out.join('<br>')};
  {const _m100=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btrsa'||!RSA)return _m100();
    const val=(k,v)=>btEmpty(v)?'-':/_at$/.test(k)?btDTm(v):btD(v);
    const body=RSA.busy&&!RSA.rows.length?'<div class="card empty" role="status">Loading…</div>':!RSA.rows.length?'<div class="bt-emp">No reschedule is waiting for you</div>':
     RSA.rows.map(x=>{const rq=x.requested_values||{},og=x.original_values||{},dis=RSA.doing===x.id;
-     return '<div class="bt-rs"><div><b>Trip '+esc(x.id_dinas||'-')+' · '+(x.item_type==='hotel'?'Hotel':'Transport')+' · requested by '+esc(x.created_by||'-')+'</b><br>'+
-      Object.keys(rq).map(k=>esc((RSL[k]||k)+': '+val(k,og[k])+' → '+val(k,rq[k]))).join('<br>')+(btEmpty(x.reason)?'':'<br>Reason: '+esc(x.reason))+'</div>'+
+     return '<div class="bt-rs"><div><b>Trip '+esc(x.id_dinas||'-')+' · '+(x.item_type==='hotel'?'Hotel':'Transport')+'</b><br>'+rsaCard(x)+
+      '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #E2E8F0"><b>Change</b><br>'+Object.keys(rq).map(k=>esc((RSL[k]||k)+': '+val(k,og[k])+' → '+val(k,rq[k]))).join('<br>')+(btEmpty(x.reason)?'':'<br>Reason: '+esc(x.reason))+'</div></div>'+
       '<div class="row" style="gap:6px;flex:none">'+B('Reject','btrsno',{sm:1,i:'xx',id:x.id,dis})+B('Approve','btrsok',{sm:1,ok:1,i:'check',id:x.id,dis})+'</div></div>'}).join('');
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+
     '<h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">Reschedule Approvals</h2><p class="mut small" style="margin:2px 0 14px">Reschedules from your team waiting for your decision</p>'+body+'</div>'+
