@@ -147,3 +147,20 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 - Database `ess_hris_cache_api` tidak perlu dibuat di production. Di lokal sudah dihapus.
 - API HRIS harus bisa diakses dari server api-ess/portal/api-users-new setiap saat (bukan hanya saat sync).
 - Setelah mengubah `.env` aplikasi apa pun: jalankan ulang servernya (`php artisan serve` / `php -S` membaca `.env` sekali saat mulai).
+
+## Lanjutan 12-12-2026 (sore): test api-ess disesuaikan dengan opsi 2
+
+Hanya file test yang berubah; kode aplikasi dan skema DB tidak berubah. Suite api-ess: **125 gagal → 9 gagal** (721 lolos, 3 dilewati).
+
+| No | Penyebab gagal | Perbaikan (test) | Test yang pulih |
+|---|---|---|---|
+| U1 | Data HRIS (mst_biodata, dll.) dibaca lewat koneksi `hrisv1` (HrisLive, memanggil API HRIS), sehingga data karyawan yang ditulis test di database memori tidak terbaca | `tests/Support/TestHrisLive.php` baru: di test, `hrisv1` membaca database memori test dan API HRIS tidak dipanggil (dipasang di `DinasDatabaseTestCase`) | 79 test di 13 kelas (CityOnly, DinasNotification, DinasReschedule, DinasDomesticArea, DinasBusinessTripFixes, StaffEmailService, dll.) |
+| U2 | Test absensi masih membuat tabel gaji lama `trn_gaji_final`; status posting gaji sekarang ditanya ke API HRIS `payroll/periods` | API HRIS dipalsukan (`Http::fake`), periode posted diisi per test | AttendanceCancellationDecision 6, CancelAttendance 8 |
+| U3 | Opsi 2 menghapus cache: akses login dan kunci gaji ditanya ke HRIS setiap permintaan, tetapi test masih mengharapkan cache | Harapan test disesuaikan (ditanya setiap kali; HRIS mati = ditolak, bukan "ya" lama) | HrisAccess 2, PayrollPostedLock 1 |
+| U4 | Koneksi default dan `ess_transaction` membuka database yang sama dengan PDO persisten, sehingga transaksi kedua bentrok | Satu transaksi saja jika keduanya database yang sama | ApprovalEmail 11, (MedicalGoldenTicket: sebagian) |
+| U5 | ApprovalEmail: pemohon acak tanpa atasan; halaman approval memakai bahasa approver token | Pilih pemohon yang punya atasan; approver lain diberi bahasa en | ApprovalEmail 2 |
+| U6 | Test lama yang juga gagal di `main`: tabel hotel tidak dibuat (DinasDestinationAdjustment), teks pesan berubah (DinasTransaction), `DinasRuleService::check` sekarang mengembalikan objek penolakan (DomainApiMessages) | Tabel dibuat, teks harapan diperbarui, fixture membaca `getMessage()` | DinasDestinationAdjustment 1, DinasTransaction 1, DomainApiMessages 4 |
+| U7 | DinasConfigurationSql membaca `docs/sql/2026-11-04-dinas-*.sql` yang disimpan di api-hris, bukan di repo ini | Dilewati (skip) bila file tidak ada | 2 dilewati |
+| U8 | DinasFileAvailability: folder file sekarang dari `FILE_STORAGE_PATH` | Test memakai folder storage aplikasi sebagai root | 1 |
+
+**Masih gagal (9, butuh keputusan):** `DinasBookingRoundTest` (6) dan `MedicalGoldenTicketTest` (3) memakai database sungguhan dan karyawan tertentu (9900000002, 9900000006) yang ada di database dev rekan tetapi tidak ada di data lokal; sebagian test juga mengubah data atasan karyawan, yang sejak opsi 2 hanya bisa diubah di HRIS. Perbaikannya = menulis ulang test ini ke database memori (seperti U1).
