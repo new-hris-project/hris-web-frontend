@@ -94,7 +94,7 @@
    if(rs.status==='waiting_confirmation')return W('Waiting for the requester to accept the new schedule');
    if(rs.status==='issuing'){const done=(rs.replaced_passengers||[]).map(String),pend=actPax(x).filter(p=>!done.includes(String(p.id)));if(!pend.length)return null;
     if(!A.issue)return W(C.denial_reason||'Waiting for Office Management to issue the replacement');
-    return {k:'issue',p:pend[0],repl:1,msg:'Issue the replacement for '+pend[0].nama+(pend.length>1?' ('+(pend.length-1)+' passengers left)':'')}}
+    return {k:'issue',p:pend[0],repl:1,msg:'Issue the replacement for '+pend[0].nama+(pend.length>1?' (then '+(pend.length-1)+' more passenger'+(pend.length>2?'s':'')+')':'')}}
    return null}
   if(!booked(x)||needsOffer(x)){const bd=bookDenied(x);
    if(!A.book)return W(C.denial_reason||'Waiting for Office Management to book this '+w);if(bd)return W(bd);
@@ -104,7 +104,7 @@
   const pend=actPax(x).filter(p=>!issued(p));if(!pend.length)return null;
   const den=issueDenied(x);if(den)return W(den);
   if(!A.issue)return W('Waiting for Office Management to issue this '+w);
-  return {k:'issue',p:pend[0],msg:'Issue the '+(h?'booking':'ticket')+' for '+pend[0].nama+(pend.length>1?' ('+(pend.length-1)+' passengers left)':'')}};
+  return {k:'issue',p:pend[0],msg:'Issue the '+(h?'booking':'ticket')+' for '+pend[0].nama+(pend.length>1?' (then '+(pend.length-1)+' more passenger'+(pend.length>2?'s':'')+')':'')}};
  const rowState=(t,x)=>{const who='requester';
   if(!btEmpty(x.canceled_at)||String(x.status).toLowerCase()==='canceled')return ['Canceled','grey'];if(String(x.status).toLowerCase()==='refund')return ['Refunded','grey'];
   if(x.booking_cancellation)return ['Cancellation pending','red'];if(x.pending_change)return ['Change requested','amber'];if(x.after_issue_request)return ['Reschedule','amber'];

@@ -424,3 +424,76 @@ Keputusan pengguna (12-12-2026): "jangan ada finish trip di mobile ess. yang ada
 - Kunci bahasa baru api-ess: `domain.dinas_trip_closed_in_hris` (en/id).
 - Mobile: `DinasDetail.canFinish`, `DinasService.finish()`, `ControllerTripDinasDetail.finish()` dihapus.
 - HRIS FE `101-hris-bt-detail.js`: kondisi tombol OM Close Trip = `om && A.closeTrip && canFinish(t)` (tanpa `btIsCand`). Jalur Close Trip pemohon di HRIS (`PATCH dinas_request/finish` lewat proxy hris-backend) tidak diubah.
+
+## 11. Lanjutan 12-12-2026 (malam): trip International dari mobile, trip kandidat + keluarga, pemilih file, id keluarga Medical lama, kartu "Candidates per step"
+
+### Ringkasan
+
+| No | Hal | Hasil |
+|---|---|---|
+| 11.1 | Trip International dari mobile ESS sampai issue (DNS/2026/12/00023, ARIEF) | lolos |
+| 11.2 | Trip kandidat + 2 keluarga sampai issue (DNS/2026/12/00010, dibuat FAJAR di HRIS) | lolos |
+| 11.3 | Form upload HRIS menampilkan "No file chosen" padahal file sudah dipilih | **diperbaiki** (FE `84`, `78`) |
+| 11.4 | Teks to-do "(1 passengers left)" | **diperbaiki** (FE `101`) |
+| 11.5 | Skrip pemetaan id keluarga klaim/saldo Medical lama (CATATAN no. 23) | **baru**, diuji dengan data simulasi |
+| 11.6 | Kartu "Candidates per step" Recruitment Process: ujung panah terpotong, tinggi tidak rata, garis biru kartu terpilih terpotong | **diperbaiki** (FE `86`) |
+
+### Sebelum → Sesudah
+
+- **11.3 Pemilih file (form bersama `recForm`, dipakai Business Trip dan Recruitment).** Sebelum: form menyimpan file di daftarnya sendiri (chip "nama.pdf ×", "(1 added)"), lalu mengosongkan input bawaan browser, sehingga di sebelah tombol tetap tertulis "No file chosen". Kesannya file belum dipilih, walaupun tersimpan (pengguna sempat mengira Issue tersimpan tanpa tiket). Sesudah: input bawaan disembunyikan; tampil tombol "Choose file(s)" dan status "No file selected" / "1 file selected" / "2 files selected" yang mengikuti daftar file (hapus chip → jumlah ikut turun). Validasi wajib tidak berubah: Book tanpa file → "Select the booking file first"; Issue tanpa file → "Upload the ticket file first" (juga ditolak server: "File is required!").
+- **11.4** Sebelum: "Issue the ticket for Rina Istri Dummy (1 passengers left)". Sesudah: "… (then 1 more passenger)" / "(then 2 more passengers)".
+- **11.6** Sebelum: kartu dipotong `clip-path` berbentuk panah → border di sisi miring hilang, `inset` biru kartu terpilih terpotong, tinggi tetap 100px. Sesudah: kartu bersudut bulat, tinggi sama (diukur: semua 107px), penghubung panah kecil di antara kartu, kartu terpilih border biru utuh, label panjang terpotong dengan "…" + tooltip, lebar minimal 120px ("Psychotest" utuh).
+
+### Matriks test
+
+| No | Test | Hasil |
+|---|---|---|
+| U1 | Mobile ARIEF buat trip INT Medan→Singapore saat masih punya trip 00001 belum selesai | ditolak "trip DNS/2026/12/00001 is not finished yet" |
+| U2 | Trip 00001 dibatalkan ARIEF → FITRI setuju (cancellation 162) → om.uji Complete Supplier Cancellation tiket (biaya refund 150.000) dan hotel | hotel tanpa biaya refund ditolak "Refund fee is required for every issued passenger"; setelah diisi: `canceled_at` terisi, KPI Cancellation 1 |
+| U3 | Mobile ARIEF buat trip INT 00023 (paspor, KNO→SIN 08:00, hotel Marina Bay Sands) | dibuat; bentrok cuti ditolak "has leave on …" |
+| U4 | FITRI approve → om.uji Book tiket (GA 830) + buat kamar + Book hotel → ARIEF "Confirm all" di mobile → om.uji Issue hotel + tiket | semua Issued; mobile tab Transport: Issued, Ticket no., Rp 4.250.000, "Issued Ticket: Open" |
+| U5 | Trip kandidat 00010: Book tiket MH 861 **tanpa file** | ditolak di form "Select the booking file first" |
+| U6 | Book dengan file | "Waiting for requester"; Booked by FAJAR |
+| U7 | FAJAR (om.uji) membuka Business Trip Request trip 00010 | Accept/Reject baru muncul setelah grup UJI-OM diberi tombol Approve di menu Business Trip Request (hak `ess_dinas_reservation.confirm`; data uji, bukan bug) |
+| U8 | Accept | "Ready to issue" |
+| U9 | Issue tiket kandidat **tanpa isian** | 4 pesan: file, Ticket No., price, Payment Method |
+| U10 | Issue kandidat dengan **2 file**, lalu istri dan anak 1 file | 3 tiket Issued; `trn_dinas_file` kandidat 2 baris, istri 1, anak 1 |
+| U11 | Book trip 00009 pilih 2 file → hapus 1 chip → Cancel | "2 files selected" → "1 file selected"; tidak tersimpan |
+| U12 | Skrip pemetaan, mode laporan (data simulasi, lihat 11.5) | 6 status sesuai rancangan; tidak ada data berubah |
+| U13 | Skrip `--apply`, lalu dijalankan lagi | 3 baris diubah; jalan kedua 0 baris (aman diulang) |
+| U14 | API ESS `get_trn_medical` (EKO) setelah `--apply` | klaim terpetakan: pasien "RINA KUSUMA UAT", "ANAK1 EKO DUMMY" |
+| U15 | Recruitment Process (hrrec.uji), kartu step + klik Interview | tinggi sama, border biru utuh, panah penghubung |
+
+### 11.5 Skrip pemetaan id keluarga Medical lama
+
+File: `hris-ess-recruitment/api-employee-self-service/database/migrate/map-medical-family-ids.php` (alat migrasi sekali pakai, **bukan kode aplikasi**; aplikasi tetap tidak membaca database lama).
+
+```
+cd api-employee-self-service
+LEGACY_DB_DATABASE=hr_transaksi_2026 [LEGACY_DB_HOST= LEGACY_DB_PORT= LEGACY_DB_USERNAME= LEGACY_DB_PASSWORD=] \
+  php database/migrate/map-medical-family-ids.php --report=laporan.csv          # laporan saja
+  php database/migrate/map-medical-family-ids.php --report=laporan.csv --apply  # ubah baris "mapped" saja
+```
+
+- Sumber: `trn_medical` / `trn_saldo_medical` (`id_keluarga` terisi), `trn_keluarga` lama (hanya dibaca, akun terpisah lewat `LEGACY_DB_*`), keluarga HRIS lewat API v1 `employees/{nik}/family` (baris aktif).
+- Cocok bila NIK sama + nama sama (tanpa beda huruf besar/kecil, spasi ganda, titik) + tanggal lahir sama, dan **tepat satu** anggota keluarga HRIS cocok. id baru = NIK × 100 + nomor urut.
+- Status laporan: `already_new`, `mapped`, `not_found_in_hris`, `ambiguous`, `nik_mismatch` (keluarga lama milik karyawan lain), `legacy_missing` (id lama tidak ada di arsip), `conflict_existing_balance` (saldo periode yang sama sudah memakai id baru), `new_id_other_employee`. Hanya `mapped` yang diubah, dalam satu transaksi. Tidak ada yang dihapus.
+- Simulasi lokal: database sementara `legacy_family_sim` (5 baris `trn_keluarga`), 6 klaim + 2 saldo berformat lama di `ess_transaction_api`. Hasil: 3 `mapped` (persis; beda huruf/spasi/titik), 2 `not_found_in_hris` (nama tidak ada; tanggal lahir beda 1 hari), 1 `nik_mismatch`, 1 `legacy_missing`, 1 `conflict_existing_balance`, 22 `already_new`. Data simulasi dihapus sesudahnya (klaim kembali 25, saldo 1.362).
+- **Temuan penting:** klaim dengan id lama yang tidak terpetakan ditampilkan aplikasi dengan pasien = karyawan sendiri (bukan kosong). Semua baris selain `mapped`/`already_new` di laporan wajib diselesaikan HR sebelum go-live (CATATAN no. 23 diperbarui).
+- Bug yang ditemukan saat uji skrip dan diperbaiki: NIK numerik menjadi key array integer sehingga baris yang sudah memakai id baru terbaca `new_id_other_employee`.
+
+### Data uji
+
+- Grup UJI-OM (HRIS 3390): menu Business Trip Request kini Add + Edit + Approve. Skrip `recruitment-parity/tools/hris-user.py` kini memakai `HRIS_PORT` (bawaan 3200) dan opsi `--sync-only` (sinkron grup tanpa reset password).
+
+### Observasi (belum diubah)
+
+- Tabel kandidat Recruitment Process: teks kolom STEP ("Onboarding in step 3 days") rapat dengan kolom kandidat di lebar 1280px.
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- Tidak ada perubahan API, field, atau skema.
+- FE `84-hris-rec-prof.js` (`recForm`): field `t:'file'` (tunggal dan `multi`) kini dirender lewat helper `pfPick` = `<label class="pf-pick">` berisi input file tersembunyi (`data-chg="pffile"`, `data-k` sama seperti sebelumnya) + `.pf-pbtn` + `.pf-pst`. Event dan isi `FM.files` tidak berubah. CSS `.pf-pick*` di `78-hris-rec-kit.js`.
+- FE `86-hris-rec-proc.js`: label kartu step dibungkus `<span class="t">`, tombol kartu punya `title`.
+
+Skema DB tidak berubah.
