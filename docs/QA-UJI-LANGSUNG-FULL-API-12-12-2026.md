@@ -243,3 +243,56 @@ Perubahan field & kontrak data (untuk developer / AI):
 Skema DB tidak berubah.
 
 Temuan F-C, F-D, F-E, F-F tetap menunggu keputusan pengguna.
+
+## 7. Lanjutan 12-12-2026: folder file lewat .env, dialog Business Trip jadi panel samping, uji batal trip sampai refund
+
+Permintaan pengguna: (1) semua folder file diatur di `.env`, tidak ditulis di kode, agar di production cukup mengganti env; uji pemindahan path dan pastikan semua lampiran bisa dibuka; (2) uji batal trip yang sudah issued sampai refund; (3) dialog Business Trip tidak boleh pop-up di tengah (cara lama), semuanya panel dari samping; (4) sebelum pindah modul, pastikan Business Trip tidak ada masalah.
+
+### 7.1 Perbaikan (Sebelum → Sesudah)
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| P-1 | Folder file ditulis di kode: hris-backend dan api-ess menyimpan ke `storage_path()` sendiri; portal dan api-psikotes menebak folder `../api-hris/storage` (atau `HRIS_STORAGE_PATH`) untuk CV, proses kandidat, hasil technical test, foto psikotes. Path absolut mesin lama tersimpan di sebagian baris DB. | Kelas `App\Support\FileStorage` (hris-backend + api-ess, isi sama) dan `config/file_storage.php`: folder sendiri = `FILE_STORAGE_PATH`, folder aplikasi pasangan (hanya dibaca) = `ESS_STORAGE_PATH` (di HRIS) / `HRIS_STORAGE_PATH` (di api-ess). Portal `config/filesystems.php` dan api-psikotes `config/psikotes.php` memakai `FILE_STORAGE_PATH` (+ `HRIS_STORAGE_PATH` hanya untuk tata letak lama). Upload baru disimpan relatif. Path absolut lama dibaca ulang lewat bagian setelah `/storage/` terakhir. Kosong = `storage/` aplikasi (cara lama). Lokal: `full-api/file-storage/{hris-backend,api-ess,portal,psikotes}`, isi lama disalin, folder lama dipindah ke `storage/_sebelum-pindah` (tidak di-commit). |
+| P-2 | Dialog Business Trip (Book/Issue/Edit/Cancel/Realise/Refund, master, konfirmasi, pemilih karyawan) muncul di tengah layar. | Saat menu Business Trip terbuka, semua dialog `.ov.c > .md` tampil sebagai panel dari kanan setinggi layar, isi bisa di-scroll, tombol aksi tetap di bawah (`105-hris-bt-create.js`, class `bt-side` di `#ov`). Daftar pemilih (recPick) mengisi tinggi panel. Wizard create trip, Reschedule Approvals dan drawer trip sudah panel samping sebelumnya. |
+| P-3 | File bukti pembatalan supplier (refund) yang diunggah OM tidak bisa dibuka lagi di HRIS; `dinas_file` tidak mengenal tipenya. Hanya mobile yang menampilkannya. Aplikasi lama juga tidak menampilkannya. | `DinasOMController::dinas_file` tipe baru `booking_cancellation` (pemilik file `OWNER_CANCELLATION`, path harus tercatat untuk pembatalan itu). Kartu transport/hotel di A&T menampilkan blok "Supplier cancellation": refund (Money/Voucher), metode bayar, waktu selesai, catatan, chip file. |
+| P-4 | Daftar Realisasi tidak membedakan tiket/hotel yang dibatalkan (aplikasi lama membaca `item_canceled` tetapi tidak menampilkannya). | Kolom Trip memberi label merah "Canceled" bila `item_canceled` (tooltip: realisasikan baris refund). |
+| P-5 | **Regresi full-api:** notifikasi Business Trip dari HRIS gagal semua. Email (`HRISEmailService`, `ApprovalEmailService`) membaca `mst_biodata` dan token email approval di `hr_master_2026`; push membaca token perangkat di `hr_master_2026`. Diblok `NoLegacyDatabases` (log: "Email not sent", "Dinas push notification failed", "Approval email not sent"). | Email: nama + email karyawan dari `hris_api` (`Compat\BiodataModel`). Token email approval di `ess_transaction_api` (koneksi `ess_transaction`), tempat api-ess membaca link `/approval/{token}`. Push: HRIS memanggil api-ess `POST hris/push` (X-Service-Key, `HrisPushController` → `PushNotificationService`), karena perangkat dan Firebase milik sisi ESS. |
+| P-6 | `ESS_APPROVAL_LINK_BASE` tidak diisi (juga di `main`), sehingga email approval atasan untuk trip yang dibuat di HRIS tidak pernah terkirim. | Lokal diisi `http://127.0.0.1:8211` (api-ess). Catatan production no. 20. |
+
+### 7.2 Uji
+
+| # | Uji | Hasil |
+|---|---|---|
+| U1 | Semua file BT lewat HRIS `dinas_file` setelah pindah folder | 59/59 terbuka |
+| U2 | File Medical/izin/IDP/TD/pembatalan lewat HRIS `medical-ess/ess_file` (termasuk 9 path absolut lama) | 16/16 |
+| U3 | Semua file lewat api-ess `hris/getFile` (jalur mobile) | 75/75 |
+| U4 | Upload baru OM (booking, tiket, voucher, bukti pembatalan) | tersimpan relatif di `file-storage/hris-backend` (mis. `issued_dinas_transport_file/DNS/2026/12/00014_1.pdf`, `dinas_cancellation_file/DNS/2026/12/00014_1.pdf`), bukan di `storage/` |
+| U5 | Trip uji **DNS/2026/12/00014** (TEGUH, PAD→MEDAN 12–13 Des, GA + Swiss-Belinn): dibuat + disetujui EKO via API ESS → `om.uji` Book flight + Rooms + Book hotel di HRIS → TEGUH Confirm all di mobile → OM Issue ticket (Rp1.250.000) + Issue booking (Rp900.000) → TEGUH Cancel trip di mobile ("Rapat di Medan dibatalkan") → EKO setujui pembatalan → OM Complete Supplier Cancellation tiket (Money, fee Rp150.000, file) dan hotel (Voucher, fee 0, file) | Semua langkah OK; trip "Canceled by Employee"; dua `trn_dinas_booking_cancellation` `completed` |
+| U6 | Mobile TEGUH setelah refund | status "Canceled" + alasan; tab Transport: Refund Money, fee Rp150.000, jumlah refund Rp1.100.000, "Refund proof → Open" membuka PDF |
+| U7 | HRIS History filter Canceled → 00014 | blok "Supplier cancellation" + 2 chip file; unduh 200 PDF; file milik pembatalan lain ditolak 400 |
+| U8 | Realisasi tiket batal 00014 | label "Canceled"; Realise (panel samping) tersimpan `tanggal_realisasi`, `biaya_refund` 150.000; masuk Purchase Report (`refund` 150.000) |
+| U9 | Panel samping, `om.uji`: Book flight, Edit Transport, konfirmasi Cancel Transport, Issue Ticket, Issue booking, Complete Supplier Cancellation, Realise | semua panel kanan setinggi layar (lebar 480–760), tombol di bawah |
+| U10 | Panel samping, `btadm.uji` (grup baru UJI-BTADM): Add/Edit 14 master BT + Dinas Special Access + Golden Ticket + Select Employee | semua panel kanan; pemilih bertumpuk benar |
+| U11 | Panel samping halaman Request: Create (wizard) + pemilih "Who travels", Reschedule Approvals, konfirmasi | panel kanan; daftar pemilih kini mengisi panel |
+| U12 | Notifikasi setelah P-5 (tinker, akun dummy) | email `true` (MAIL log); `hris/push` 200 `no_device` (Firebase lokal belum diset); email approval: 2 token baru di `ess_transaction_api.approval_email_token`, link Reject dibuka api-ess 200 |
+| U13 | Test | hris-backend `BusinessTripTest` 6 OK (baru: file pembatalan), `DinasEmployeeApprovalEmailTest` 3 OK (disesuaikan); api-ess `HrisOnBehalfTest` + `CheckAccessTest` 16 OK |
+| U14 | Log HRIS hari ini, setelah perbaikan | tidak ada error baru dari modul BT/Medical; error `TemplateMedicalModel:277` (00:06) dan `DinasRuleService:808` (02:46) sudah diperbaiki sebelumnya |
+
+### 7.3 Observasi
+
+- Menu profil HRIS menampilkan "· undefined" di bawah nama user tertentu (bagian umum aplikasi, bukan modul BT).
+- Mobile daftar trip: susunan badge "Trip Approved / Check your booking / Ongoing" agak padat.
+- Tabel penumpang trip batal masih berstatus "Issued" dengan kolom "Refund Rp …" (sama dengan aplikasi lama); kartu baris sudah "Canceled".
+- Push sungguhan belum bisa diuji: menunggu Firebase (`TODO/SETTING-FIREBASE.md`).
+
+### 7.4 Perubahan field & kontrak data (untuk developer / AI)
+
+- `.env` baru: hris-backend `FILE_STORAGE_PATH`, `ESS_STORAGE_PATH` (sudah ada, kini lewat `config('file_storage.other_root')`), `ESS_APPROVAL_LINK_BASE` (lokal); api-ess `FILE_STORAGE_PATH`, `HRIS_STORAGE_PATH`; portal dan api-psikotes `FILE_STORAGE_PATH` (+ `HRIS_STORAGE_PATH` cadangan). Config baru `config/file_storage.php` (`root`, `other_root`) di hris-backend + api-ess; portal `filesystems.file_root`; psikotes `psikotes.file_root`.
+- Path yang disimpan di DB untuk upload baru = relatif terhadap `FILE_STORAGE_PATH` aplikasi penyimpan.
+- hris-backend `GET business-trip/dinas_file`: `type` baru `booking_cancellation` (`id` = `trn_dinas_booking_cancellation.id`, `file_path` opsional harus tercatat di `trn_dinas_file` pemilik `cancellation`).
+- api-ess rute baru `POST /api/hris/push` (middleware `hrisOnBehalf:service`): body `{niks[] (≤200), title, body, data{context, context_id}}` → `{success, data: {nik: sent|failed|no_device}}`.
+- hris-backend `TrnApprovalEmailTokenModel`: koneksi `ess_transaction`, tabel `approval_email_token` (dulu `hr_master_2026.approval_email_token`). `HRISEmailService` dan `ApprovalEmailService` membaca `App\Models\Compat\BiodataModel`. `DinasNotificationService::push` memanggil `EssOnBehalf::call('POST','push')`.
+- Frontend: `101` fungsi `doneCancel` (blok Supplier cancellation dari `completed_booking_cancellation`), `100` kolom Trip realisasi berisi HTML label Canceled, `105` CSS `#ov.bt-side`.
+- Skrip uji `recruitment-parity/tools/hris-user.py`: grup `UJI-BTADM` + user `btadm.uji` (login di file akun uji, 0600).
+
+Skema DB tidak berubah.

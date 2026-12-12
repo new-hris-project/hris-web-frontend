@@ -262,6 +262,7 @@
   if(needsOffer(x)){const lo=h?[x.nama_room_type,x.nama_travel_agent||x.travel_agent_text].filter(v=>!btEmpty(v)).join(' · '):[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ');
    o+='<div style="margin-top:8px">'+nt('red','undo',esc(x.confirmation_status==='needs_offer'?'A city changed: send a new offer.':'Rejected by the '+who+(note(x)?': "'+note(x)+'"':'.'))+(lo?'<br>Last offer: '+esc(lo):''))+'</div>'}
   if(!btEmpty(x.canceled_reason))o+='<p class="small" style="color:#B91C1C;margin:6px 0 0">Canceled: '+esc(x.canceled_reason)+'</p>';
+  o+=doneCancel(x,A);
   o+='</div><div class="btx-act">'+mainBtn(t,x,h,st,key)+rowMenu(r,t,l,x,h,A,key)+'</div></div>';
   /* requests and the waiting note go under the row header at full width (not squeezed next to the buttons) */
   const rq=requests(r,t,x,h,A)+(st&&(st.wait||st.k==='rooms')?'<div style="margin-top:8px">'+nt(st.wait?'grey':'amber',st.wait?'hour':'info',esc(st.msg))+'</div>':'');
@@ -414,6 +415,14 @@
  /* the form gives go() the typed values (strings, toggles as true/false) plus the chosen files */
  const form=o=>{const b=back();window.recForm(Object.assign({},o,{body:(v,x)=>{const out=Object.assign({},v);Object.keys(x).forEach(k=>{if(Array.isArray(x[k])||x[k] instanceof File)out[k]=x[k]});return out},
   after:j=>{if(o.after)o.after(j);if(b)S.modal=b;render()}}))};
+
+ /* ---------- the finished supplier cancellation: refund, payment and the proof files Office Management attached (12-12-2026) ---------- */
+ const doneCancel=(x,A)=>{const c=x.completed_booking_cancellation;if(!c)return '';
+  const fl=(c.files||[]).length?c.files:(btEmpty(c.cancellation_file_path)?[]:[{id:null,file_path:c.cancellation_file_path,file_name:'Cancellation file'}]);
+  const kv2=[['Refund as',c.refund_option==='money'?'Money':c.refund_option==='voucher'?'Voucher':'-'],['Payment method',c.nama_dinas_metode_pembayaran||c.kode_dinas_metode_pembayaran],
+   ['Completed',btDTm(c.decided_at)],['Note',c.decided_reason]].filter(z=>!btEmpty(z[1]));
+  return '<div class="btd-fg" style="margin-top:8px"><div class="fh"><i aria-hidden="true"></i>Supplier cancellation</div>'+kv(kv2)+
+   (A.viewFile&&fl.length?'<div class="fl">'+fl.map(f=>'<button type="button" class="btd-file" title="'+esc(f.file_name||'file')+'" data-act="btdfile" data-id="'+esc('booking_cancellation|'+c.id+'|'+(f.id!=null?f.file_path:''))+'">'+ic('clip',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div>':'')+'</div>'};
 
  /* ---------- view a file (GET dinas_file gives the bytes) ---------- */
  ACT.btdfile=async id=>{const [type,fid,...rest]=String(id).split('|'),fp=rest.join('|');D(S.v).menu=null;

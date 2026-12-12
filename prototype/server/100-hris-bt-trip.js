@@ -271,10 +271,10 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const pax=x=>(x.nama_passenger||'-')+(x.nik_passenger?' ('+x.nik_passenger+')':' (guest)');
  const nights=x=>{const n=+x.nights||0;return n+' night'+(n===1?'':'s')};
  const realPill=x=>btEmpty(x.tanggal_realisasi)?btPill('Not yet','amber'):btPill(btD(x.tanggal_realisasi),'green');
- const TC=[['Trip',x=>x.id_dinas],['Passenger',pax],['Company',x=>x.nama_perusahaan],['Route',x=>(x.origin||'-')+' → '+(x.destination||'-')],['Departure',x=>btDTm(x.departure_at)],
+ const TC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Passenger',pax],['Company',x=>x.nama_perusahaan],['Route',x=>(x.origin||'-')+' → '+(x.destination||'-')],['Departure',x=>btDTm(x.departure_at)],
   ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btRp(x.harga),1],
   ['Refund',x=>btEmpty(x.biaya_refund)?'-':btRp(x.biaya_refund),1],['COA',x=>x.coa],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
- const HC=[['Trip',x=>x.id_dinas],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
+ const HC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
   ['Room Price',x=>btRp(x.harga),1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
   ['Laundry Charge',x=>(+x.nights||0)>=3?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const realView=()=>{const P=RS();if(!P.res&&!P.busy&&!P.err)rload();const iss=btCan('om.issue'),rows=(P.res&&P.res.data)||[],C=P.type==='hotel'?HC:TC;
