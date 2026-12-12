@@ -144,3 +144,22 @@ Kode tidak berubah di bagian ini. Skema DB tidak berubah.
 - Dites di browser sebagai EKO (recruiter.uji) untuk hotel dan transport trip 00004. Pengajuan yang menunggu atasan sudah habis diputuskan di B-5/B-6, dan item yang sudah ditolak tidak boleh diajukan lagi (aturan api-ess). Karena itu daftar persetujuan diisi di browser dengan isi pengajuan asli id 6 dan 7, tanpa mengubah DB dan tanpa menekan Approve/Reject. Detail trip diambil dari API sungguhan.
 
 Perubahan field & kontrak data: tidak ada. Endpoint, field, dan respons tidak berubah; hanya tampilan yang memakai field `trn_dinas_detail` yang sudah ada (`nama_requester`, `nama_employee`, `purpose`, `nama_trip_type`, `nama_route_type`, `start_date`, `end_date`, `destinations[].hotels[]`/`transports[]`). Skema DB tidak berubah.
+
+### 6.2 Perbaikan B-9: Reschedule Approvals menjadi panel kanan, kartu dirancang ulang (permintaan pengguna 12-12-2026)
+
+Pengguna: tampilan B-8 kurang bagus, dan jangan memakai pop-up dialog, tetapi panel yang muncul dari kanan.
+
+| | Sebelum (B-8) | Sesudah |
+|---|---|---|
+| Wadah | pop-up dialog di tengah | panel kanan selebar maks. 540px yang meluncur dari kanan (`.ov.bt-sd` + komponen `drw` HRIS). Header: "Business Trip", judul, jumlah yang menunggu. Tutup dengan ×, Close, klik di luar panel, atau Escape. Di layar sempit lebar penuh; animasi mati bila `prefers-reduced-motion` |
+| Kepala kartu | baris teks | avatar inisial, nama pemohon (tebal), `NIK … · DNS/…`, chip Hotel (kuning) / Transport (biru) dengan ikon |
+| Info | baris "Trip: …", "Hotel: …" | dua kolom berlabel: TRIP (tujuan; jenis · rute · tanggal) dan HOTEL/TRANSPORT (nama hotel atau maskapai + nomor penerbangan; kota/kamar atau bandara asal → tujuan). TRAVELLER hanya bila yang berangkat bukan pemohon |
+| Perubahan | `Check-in: 15 Dec → 16 Dec` | tabel Schedule / Current / Requested: nilai yang berubah dicoret di Current dan ditebalkan oranye di Requested, nilai yang sama diberi "no change" |
+| Alasan | `Reason: …` | kotak kutipan berlabel REASON |
+| Tombol | di samping teks | kaki kartu, kanan: Reject, Approve |
+| Reject › Cancel | menutup semua | kembali ke panel |
+
+- File: `prototype/server/100-hris-bt-trip.js` (CSS `.ov.bt-sd`, `.bt-rq`; `rsaCard`, modal `btrsa`; `btReason` meneruskan `back`) dan `prototype/server/84-hris-rec-prof.js` (`ACT.pffx`: Cancel kembali ke `FM.back` bila ada; form lain tanpa `back` tetap menutup).
+- Dites di browser sebagai EKO: 2 kartu (hotel + transport, isi pengajuan asli id 6 dan 7 yang hanya dimunculkan di browser seperti B-8), Reject › Cancel kembali ke panel, klik di luar dan Escape menutup panel, panel kosong "No reschedule is waiting for you" dengan data asli.
+
+Perubahan field & kontrak data: tidak ada (endpoint dan respons tetap). Skema DB tidak berubah.

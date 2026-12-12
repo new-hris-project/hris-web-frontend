@@ -199,7 +199,7 @@
  ACT.pffclr=k=>{if(!FM)return;const f=FM.F.find(x=>x.k===k);FM.v[k]='';delete FM.lab[k];if(f)clr(f);render()};
  ACT.pffpk=k=>{const me=FM,f=me&&me.F.find(x=>x.k===k);if(!f)return;const need=f.pick.need&&f.pick.need(me.v);if(need){me.e[k]=need;render();return}
   recPick({t:f.l,search:q=>f.pick.search(q,me.v),done:(v,l)=>{if(FM!==me)return;if(String(me.v[k])!==String(v))clr(f);me.v[k]=v;me.lab[k]=l;if(f.list)LB[f.list+':'+v]=l;me.e[k]='';render()}})};
- ACT.pffx=()=>{if(FM&&FM.busy)return;FM=null;S.modal=null;render()};
+ ACT.pffx=()=>{if(FM&&FM.busy)return;const b=FM&&FM.back;FM=null;S.modal=b||null;render()};
  ACT.pffgo=()=>{const m=FM;if(!m||m.busy||m.load)return;const [b,E]=fromForm();m.e=E;m.err='';if(Object.keys(E).length){render();return}
   m.busy=true;render();(async()=>{try{const j=await m.go(m.body?m.body(m.v,b):b);if(FM!==m)return;FM=null;S.modal=null;if(!(j&&j.silent))toast(j&&j.message||'Data saved successfully');
     if(m.after)m.after(j);else render()}catch(e){if(FM!==m)return;m.busy=false;m.err=e.message;render()}})()};
