@@ -128,7 +128,7 @@ const _secRows=secRows;secRows=function(s,nik){const R=_secRows(s,nik);if(s.id!=
 /* ---------- Salary Analysis (manual: Payroll Analysis) ---------- */
 const SAM=[['g','Gross',x=>x.calc.gross],['t','Take home pay',x=>x.calc.thp],['p','PPh 21',x=>x.calc.pph],['c','BPJS (company)',x=>x.calc.kesC+x.calc.tkC],['n','Headcount',()=>1]];
 const SAD=[['nama_department','Organization'],['nama_perusahaan','Company'],['tingkat_jabatan','Job Level'],['nama_lokasi_fisik','Location'],['tipe_karyawan','Employment Type']];
-V.salan=route=>{const P=pst(route);P.yr=P.yr||'2026';P.m=P.m||'g';P.d=P.d||'nama_department';const runs=(DB.payruns||[]).filter(r=>r.period.startsWith(P.yr)&&r.rows.every(x=>x.is_posted==='Yes')).sort((a,b)=>a.period.localeCompare(b.period)),mf=SAM.find(x=>x[0]===P.m),M={};
+V.salan=route=>{const P=pst(route);P.yr=P.yr||'2026';P.m=P.m||'g';P.d=P.d||'nama_department';const runs=(DB.payruns||[]).filter(r=>r.period.startsWith(P.yr)&&r.rows.length).sort((a,b)=>a.period.localeCompare(b.period)),mf=SAM.find(x=>x[0]===P.m),M={};
  runs.forEach(r=>r.rows.forEach(x=>{const k=x[P.d]||'-';(M[k]=M[k]||{})[r.period]=((M[k]||{})[r.period]||0)+mf[2](x)}));
  const keys=Object.keys(M).sort(),cols=runs.map(r=>r.period),tot=c=>keys.reduce((a,k)=>a+(M[k][c]||0),0),mx=Math.max(1,...keys.flatMap(k=>cols.map(c=>M[k][c]||0))),fmt=v=>P.m==='n'?String(Math.round(v/ (P.avg?1:1))):rp(v).replace('Rp ','');P._an={keys,cols,M};
  const years=[...new Set((DB.payruns||[]).map(r=>r.period.slice(0,4)))].sort();

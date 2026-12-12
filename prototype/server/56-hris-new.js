@@ -246,7 +246,8 @@ if(!SAD.some(x=>x[0]==='co_loc'))SAD.push(['co_loc','Company + Location']);
   const put=h=>{h=h.replace(/<div class="seg" style="margin-bottom:14px">[\s\S]*?<\/div>/,'');const i=h.search(/<section|<div class="card|<div class="grid/);return i>0?h.slice(0,i)+tabs+h.slice(i):tabs+h};
   if(tab==='sum')return put(_v(route));
   if(tab==='thr')return put(V.thran('/thr_analysis').replace('THR Analysis','Salary Analysis'));
-  const runs=postedRuns();if(!runs.length)return ph('Salary Analysis','')+tabs+'<div class="card empty">No posted payroll yet.</div>';if(!runs.some(r=>r.period===P.per))P.per=runs[0].period;
+  // a generated month that is not posted yet is shown too, to check it before Post (the user, 12-12-2026)
+  const runs=(DB.payruns||[]).filter(r=>r.rows.length).sort((a,b)=>b.period.localeCompare(a.period));if(!runs.length)return ph('Salary Analysis','')+tabs+'<div class="card empty">No payroll yet.</div>';if(!runs.some(r=>r.period===P.per))P.per=runs[0].period;
   const run=runs.find(r=>r.period===P.per),{R,LL,incCols,dedCols,nonCols}=saBuild(run,P.co),pg=pager(route,R.length);
   const th=(t,n)=>'<th colspan="'+n+'" class="c sa-g">'+t+'</th>',num=v=>'<td class="r num">'+rpN(v)+'</td>',rs=t=>'<th rowspan="2">'+t+'</th>';
   return ph('Salary Analysis','Employee detail per salary item for one posted payroll period, in the Salary Analysis Excel format.',B('Download Excel','saxl',{p:1,i:'dl',dis:!R.length}))+tabs+
