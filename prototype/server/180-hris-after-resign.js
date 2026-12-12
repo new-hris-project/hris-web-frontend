@@ -99,3 +99,58 @@
   if(a==='cancel'||a==='unpost'){openModal({k:'confirm',t:a==='cancel'?'Cancel this Bukti Potong?':'Unpost this Bukti Potong?',b:'Give the reason.',input:'Reason',ok:a==='cancel'?'Cancel it':'Unpost',act:'xmpdoit',d:1,i:'undo'});S.modal.go=go_;render();return}go_()};
  ACT.xmpdoit=()=>{const M=S.modal,el=document.getElementById('cfin'),why=el?el.value.trim():'';if(!why){el&&el.focus();return}M.go(why)};
 }
+
+/* ===== Reports of payments after the resign month (the user, 12-12-2026) =====
+ *  - e-Bupot BP 21 Mantan Pegawai: the posted Mantan Pegawai entries and the posted THR / Bonus paid as a Mantan Pegawai of a tax
+ *    period, per withholder (KPP), with Download Excel.
+ *  - e-Bupot A1 Resign: a payment of Monthly Salary Terminated Employee (or a THR taxed again, Re-final) after the resign month is
+ *    income of the 1721-A1 (masa awal - resign month); the case says that the A1 must be corrected (Pembetulan).
+ *  - e-Bupot 21 Monthly (BPMP): such a payment is not a TER month, so it is left out. */
+{
+ const XBP='/bupot_bp21';
+ L(XBP,{t:'xbp21',ti:'e-Bupot BP 21 Mantan Pegawai',c:'',f:''});LIVE.add(XBP);
+ navAdd30('tax-r',N('e-Bupot BP 21 Mantan Pegawai',XBP));
+ const money=v=>(+v||0).toLocaleString('id-ID'),dmy=d=>String(d||'').slice(0,10).split('-').reverse().join('/');
+ const bpRows=P=>(P.d.rows||[]).filter(x=>!P.kpp||x.kpp===P.kpp).map(x=>Object.assign({},x,{object_code:x.object_code||P.kop||''}));
+ const BP_SUB='The BP 21 of payments to former employees in a tax period: Mantan Pegawai entries and THR / Bonus paid as a Mantan Pegawai, posted. PPh 21 = Pasal 17 x the bruto of the tax period. Compare the columns with the BP 21 import template of Coretax before the first upload.';
+ SRVX[XBP]=r=>{const P=xp(r);if(!P.per)P.per=TODAY.slice(0,7);
+  if(!xLoad(r,async p=>{p.d=await sapi('GET','payroll/former/report?period='+p.per)}))return xWait(r,'e-Bupot BP 21 Mantan Pegawai',BP_SUB);
+  const all=P.d.rows||[];if(P.kop===undefined)P.kop=(all.find(x=>x.object_code)||{}).object_code||'';
+  const R=bpRows(P),kpps=[...new Set(all.map(x=>x.kpp).filter(Boolean))].sort(),bad=R.filter(x=>String(x.tin||'').length!==16),noCode=R.filter(x=>!x.object_code);
+  const head='<div class="card tbar" style="margin-bottom:12px;flex-wrap:wrap;gap:10px"><div class="row" style="gap:10px;flex-wrap:wrap">'+
+   '<label class="row small" style="gap:6px">Tax period<input type="month" data-chg="xbpper" value="'+esc(P.per)+'" style="width:170px"></label>'+
+   '<label class="row small" style="gap:6px">KPP<select data-chg="xbpkpp"><option value="">All</option>'+kpps.map(k=>'<option'+(k===P.kpp?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label>'+
+   '<label class="row small" style="gap:6px">Tax Object Code of THR rows<input data-chg="xbpkop" value="'+esc(P.kop||'')+'" placeholder="as in Coretax" style="width:120px"></label><span class="mut small">'+R.length+' row(s)</span></div>'+
+   '<div class="row" style="gap:6px">'+B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+B('Download Excel','xbpxl',{sm:1,p:1,i:'dl',dis:!R.length})+'</div></div>'+
+   (bad.length?'<div class="banner warn" style="margin-bottom:12px">'+ic('alert',16)+'<span>'+bad.length+' row(s) have no valid 16-digit NPWP/NIK: Coretax will refuse them.</span></div>':'')+
+   (noCode.length?'<div class="banner warn" style="margin-bottom:12px">'+ic('alert',16)+'<span>'+noCode.length+' row(s) have no Tax Object Code: fill the code of the THR rows.</span></div>':'');
+  const h=xTable([['Masa'],['Tahun'],['NPWP / NIK'],['Name'],['Kode Objek Pajak'],['Penghasilan Bruto',1],['DPP (%)',1],['Tarif (%)',1],['PPh 21',1],['Dokumen'],['Tanggal'],['KPP'],['ID TKU Pemotong'],['Source']],
+   R.map(x=>'<tr'+(String(x.tin||'').length!==16?' class="bad"':'')+'><td>'+(+P.per.slice(5,7))+'</td><td>'+P.per.slice(0,4)+'</td><td class="num">'+esc(x.tin||'—')+'</td><td>'+esc(x.full_name)+'<div class="mut small">'+esc(x.employee_no)+'</div></td><td>'+esc(x.object_code||'—')+'</td>'+
+    '<td class="r num">'+money(x.bruto)+'</td><td class="r">100</td><td class="r">'+esc(x.rate)+'</td><td class="r num">'+money(x.pph)+'</td><td>'+esc(x.document||'')+'</td><td>'+esc(dmy(x.date))+'</td><td>'+esc(x.kpp||'')+'</td><td class="num small">'+esc(x.id_tku||'')+'</td><td>'+esc(x.source)+'</td></tr>'),
+   'No BP 21 in '+P.per+'.');
+  return ph('e-Bupot BP 21 Mantan Pegawai',BP_SUB)+head+'<section class="card" style="overflow:hidden">'+h+'</section>'};
+ V.xbp21=r=>SRVX[XBP](r);
+ CHG.xbpper=el=>{if(!el.value)return;const P=xp(XBP);P.per=el.value;P.kop=undefined;P.st='';render()};
+ CHG.xbpkpp=el=>{xp(XBP).kpp=el.value;render()};
+ CHG.xbpkop=el=>{xp(XBP).kop=el.value.trim();render()};
+ ACT.xbpxl=()=>{const P=xp(XBP),R=bpRows(P),y=+P.per.slice(0,4),m=+P.per.slice(5,7);
+  const rows=[['','Masa Pajak','Tahun Pajak','NPWP/NIK Penerima','Nama Penerima','Kode Objek Pajak','Penghasilan Bruto','DPP (%)','Tarif (%)','PPh 21','Nomor Dokumen','Tanggal Dokumen','ID TKU Pemotong','KPP']]
+   .concat(R.map(x=>['',m,y,xT(x.tin||''),xT(x.full_name),xT(x.object_code||''),{v:Math.round(+x.bruto||0),s:0},{v:100,s:0},{v:+x.rate||0,s:0},{v:Math.round(+x.pph||0),s:0},xT(x.document||''),xT(dmy(x.date)),xT(x.id_tku||''),xT(x.kpp||'')]));
+  saveXlsx('Bupot BP21 Mantan Pegawai '+P.per+(P.kpp?' '+P.kpp:''),xlsxBook([{name:'DATA',rows,opt:{widths:[4,10,10,20,30,16,18,8,9,16,22,14,24,12]}}]))};
+
+ /* A1: the payment after the resign month is income of the 1721-A1 (Monthly Salary Terminated Employee, THR Re-final) */
+ if(typeof a1Cases==='function'){const _a1=a1Cases;a1Cases=function(P){const R=_a1.apply(this,arguments),y=P.yr||'2026';
+  const it=code=>String((refFind('/komponen_gaji',code)||{}).kode_komponen_pph||'');
+  R.forEach(c=>{if(c.kind!=='Resign')return;const more=[];
+   for(let m=c.m2+1;m<=12;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.calc&&z.calc.final&&z.calc.final.refinal);
+    /* the items as calculated (no BPJS after leaving: payLines would estimate JKK and JHT) */
+    if(x){more.push(p);const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)c.iuran+=amt;return}if(ded&&!k)return;const v=ded?-amt:amt;
+      if(k==='01')c.gaji+=v;else if(k==='02')c.tpph+=v;else if(k==='04')c.hon+=v;else if(k==='05')c.asur+=v;else if(k==='06')c.nat+=v;else if(k==='07')c.thr+=v;else c.tunj+=v};
+     if(+x.calc.basic)put('I01',+x.calc.basic,false);(x.calc.comp||[]).forEach(([n,a,code])=>{const v=+a||0;if(v)put(code||compCode(n),Math.abs(v),v<0)})}
+    (DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.refinal).forEach(z=>{c.thr+=+z.upah||0;if(!more.includes(p))more.push(p)}))}
+   if(more.length)c.note=(c.note?c.note+' ':'')+'Paid after the resign month ('+more.join(', ')+'): taxed again in this A1, so the A1 and the SPT Masa of the resign month are corrected (Pembetulan).'});
+  return R}}
+
+ /* BPMP: a payment after the resign month is not a TER month */
+ if(typeof bpmpRows==='function'){const _bp=bpmpRows;bpmpRows=function(){return _bp.apply(this,arguments).filter(z=>!(z.x.calc&&z.x.calc.final&&z.x.calc.final.refinal))}}
+}
