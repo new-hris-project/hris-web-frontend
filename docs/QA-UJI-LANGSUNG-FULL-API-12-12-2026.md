@@ -366,3 +366,19 @@ Keputusan pengguna (12-12-2026):
 - Event ronde booking baru: `reschedule_superior_rejected`, `reschedule_unavailable` (kolom `alasan` = catatan keputusan).
 - Mobile: `model_dinas.dart` field `rescheduleUnavailableReason` (transport + hotel); 2 kunci terjemahan baru di `id.dart`; judul kartu MSS reschedule "Business Trip · Reschedule".
 - Frontend: `99` aksi `btdashref` (dulu `btdref`); `101` `btdref` hanya untuk detail trip; `104` field `kewarganegaraan`; `105` `BTSIDE` mencakup rute Medical.
+
+## 9. Lanjutan 12-12-2026 (sore): Close Trip (Finish trip) Business Trip
+
+Trip lama 00004 (mulai 15-12) dan 00012 (mulai 22-12) belum bisa ditutup, karena Close Trip hanya boleh setelah tanggal mulai. Untuk uji dibuat 2 trip baru yang mulai hari ini lewat API ESS, lalu disetujui atasan.
+
+| # | Skenario | Langkah | Hasil |
+|---|---|---|---|
+| C1 | Trip belum mulai | TEGUH `PATCH dinas_request/finish` untuk DNS/2026/12/00004 | Ditolak "Perjalanan dinas belum dimulai" (`trip_not_started`). OK |
+| C2 | Bentrok cuti saat buat trip | TEGUH buat trip 12–14 Des, ada cuti 14 Des | Ditolak "Karyawan memiliki cuti pada 2026-12-14." OK |
+| C3 | Bukan pemohon | EKO menutup trip TEGUH 00019 | Ditolak "Perjalanan dinas tidak ditemukan" (trip orang lain tidak terlihat). OK |
+| C4 | Close lewat API | TEGUH: 00019 (12–13 Des, disetujui EKO), tanggal pulang 12 Des | `Finished`, `finished_by` TEGUH, `actual_return_date` 2026-12-12; kegiatan Business Trip hanya 12 Des. OK |
+| C5 | Close lewat app (simulator iPhone 17, EKO) | 00020 (12–13 Des, disetujui FITRI): detail menampilkan tombol "Finish trip" → pilih tanggal pulang (hanya tanggal mulai s/d hari ini) → dialog konfirmasi → Finish trip | Status "Closed", keterangan "This business trip was closed on 12 Dec 2026 by EKO PURNOMO DUMMY", baris "Back on Sat 12 Dec", tombol Edit/Cancel hilang. Kegiatan ACT002 13 Des dihapus dari kalender EKO. OK |
+| C6 | Close kedua kali | EKO menutup 00020 lagi | Ditolak "Perjalanan dinas telah diselesaikan" (`trip_finished`). OK |
+| C7 | Tampil di HRIS | `business-trip/trn_dinas_detail` 00019 dan 00020 | `status` Finished, `finished_at`, `finished_by`, `actual_return_date` terisi. OK |
+
+Perbaikan: tidak ada. Skema DB tidak berubah. Trip uji baru: DNS/2026/12/00019 (TEGUH) dan DNS/2026/12/00020 (EKO), keduanya Finished.
