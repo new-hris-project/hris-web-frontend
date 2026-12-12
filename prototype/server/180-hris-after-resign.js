@@ -147,8 +147,10 @@
     if(x){more.push(p);const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)c.iuran+=amt;return}if(ded&&!k)return;const v=ded?-amt:amt;
       if(k==='01')c.gaji+=v;else if(k==='02')c.tpph+=v;else if(k==='04')c.hon+=v;else if(k==='05')c.asur+=v;else if(k==='06')c.nat+=v;else if(k==='07')c.thr+=v;else c.tunj+=v};
      if(+x.calc.basic)put('I01',+x.calc.basic,false);(x.calc.comp||[]).forEach(([n,a,code])=>{const v=+a||0;if(v)put(code||compCode(n),Math.abs(v),v<0)})}
-    (DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.refinal).forEach(z=>{c.thr+=+z.upah||0;if(!more.includes(p))more.push(p)}))}
-   if(more.length)c.note=(c.note?c.note+' ':'')+'Paid after the resign month ('+more.join(', ')+'): taxed again in this A1, so the A1 and the SPT Masa of the resign month are corrected (Pembetulan).'});
+    (DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.refinal).forEach(z=>{c.thr+=+z.upah||0;if(!more.includes(p))more.push(p);
+     /* the tax period was extended (PPh 21 Template ending later): Masa Akhir is that month */
+     if(typeof z.refinal==='string'&&+z.refinal.slice(5,7)>c.m2){c.m2=+z.refinal.slice(5,7);c.extended=1}}))}
+   if(more.length)c.note=(c.note?c.note+' ':'')+(c.extended?'Tax period extended to month '+c.m2+' by the PPh 21 Template: final with the THR of '+more.join(', ')+'.':'Paid after the resign month ('+more.join(', ')+'): taxed again in this A1, so the A1 and the SPT Masa of the resign month are corrected (Pembetulan).')});
   return R}}
 
  /* BPMP: a payment after the resign month is not a TER month */
