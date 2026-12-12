@@ -18,7 +18,7 @@ Dalam dokumen yang sama juga tercatat tiga permintaan pengguna lain dari sesi ya
 | 6 | Dialog approve/reject di Business Trip = pop-up tengah | frontend `105` | dicek di panel HRIS |
 | 7 | Screening: full-api tidak memanggil server `main` | `.env` lokal (bukan git) | 1 proses dengan env lama ditemukan dan dijalankan ulang |
 
-**Skema database: TIDAK berubah.** Tidak ada tabel, kolom atau SQL baru. Tabel `hrisv1.*` yang dibaca api-ess hanyalah tabel di memori (SQLite `:memory:`) selama satu permintaan; tidak tersimpan di mana pun. Database `ess_hris_cache_api` sudah tidak dipakai kode, **belum dihapus** (menunggu persetujuan pengguna).
+**Skema database: TIDAK berubah.** Tidak ada tabel, kolom atau SQL baru. Tabel `hrisv1.*` yang dibaca api-ess hanyalah tabel di memori (SQLite `:memory:`) selama satu permintaan; tidak tersimpan di mana pun. Database `ess_hris_cache_api` sudah tidak dipakai kode dan **sudah dihapus di lokal** (12-12-2026, izin pengguna).
 
 ## 2. Sebelum → Sesudah
 
@@ -131,6 +131,6 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 ## 6. Production
 
 - Hapus jadwal `hris:cache-sync` dari crontab/scheduler api-ess bila pernah dipasang; cron `schedule:run` tetap.
-- Database `ess_hris_cache_api` tidak perlu dibuat di production. Di lokal masih ada, menunggu keputusan pengguna untuk dihapus.
+- Database `ess_hris_cache_api` tidak perlu dibuat di production. Di lokal sudah dihapus.
 - API HRIS harus bisa diakses dari server api-ess/portal/api-users-new setiap saat (bukan hanya saat sync).
 - Setelah mengubah `.env` aplikasi apa pun: jalankan ulang servernya (`php artisan serve` / `php -S` membaca `.env` sekali saat mulai).
