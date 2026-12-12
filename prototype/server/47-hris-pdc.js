@@ -128,7 +128,8 @@ const _go47h=go;go=function(r){if(r===SRVPDC)XHIST.clear();return _go47h.apply(t
 function xJobPcn(X,e,L){const P=(L||[]).filter(r=>String(r.nik)===String(e.nik)).sort((a,b)=>String(a.tanggal_efektif).localeCompare(String(b.tanggal_efektif)));if(!P.length)return;
  const H=X.jobh=(X.jobh||[]).slice().sort((a,b)=>String(a.efektif).localeCompare(String(b.efektif))),keep=new Set(H.map(h=>h.pcn).filter(Boolean));
  P.forEach(r=>{const no=r.no_pcn||r.number||'';if(no&&keep.has(no))return;const prev=H[H.length-1]||{};if(prev.lokp===undefined)prev.lokp='';
-  H.push({pcn:no,tgl:String(r.created_at||r.tanggal_efektif||'').slice(0,10),efektif:r.tanggal_efektif,tipe:nmOf('/pcn_type',r.tipe_pcn)||r.tipe_pcn||'',jab:r.after?nmOf('/posisi',r.after)||r.after:prev.jab,
+  // PCN Date: a migrated PCN has the approval date of the old HRIS, not the day of the migration (the user, 12-12-2026)
+  H.push({pcn:no,tgl:String((r.__hist?r.approved_at||r.posted_at:'')||r.created_at||r.tanggal_efektif||'').slice(0,10),efektif:r.tanggal_efektif,tipe:nmOf('/pcn_type',r.tipe_pcn)||r.tipe_pcn||'',jab:r.after?nmOf('/posisi',r.after)||r.after:prev.jab,
    lvl:r.after_level?nmOf('/tingkat_jabatan',r.after_level)||r.after_level:prev.lvl,org:r.after_department?nmOf('/department',r.after_department)||r.after_department:prev.org,
    lok:r.after_location?nmOf('/lokasi',r.after_location)||r.after_location:prev.lok,etype:r.after_type?nmOf('/tipe_karyawan',r.after_type)||r.after_type:prev.etype,lokp:r.after_payroll_location?nmOf('/lokasi',r.after_payroll_location)||r.after_payroll_location:prev.lokp,ket:r.deskripsi||''})});xLokp(X,e)}
 const xPcnPosted=async q=>(await srvAll('transactions?with_data=1&status=Posted&type=%2Femployee_movement'+(q||''))).map(x=>srvTrx('/employee_movement',x));
