@@ -197,7 +197,7 @@ ACT.impgo=function(){const M=S.modal;if(!M||SRV.busy)return;const route=M.r;if(!
    /* the same row keeps its request number, so a second try never adds it twice */
    const id=M.rid[rn]&&M.rid[rn].sig===sig?M.rid[rn]:(M.rid[rn]={sig,id:srvId()});
    try{await srvSend(route,r,null,id.id);done.add(rn)}
-   catch(e){const k=Object.keys(e.errors||{})[0],j=F.findIndex(f=>f.k===(k==='employee_no'?'nik':k)),head=j<0?'':upHead(F[j]).replace(' *','');M.srvBad[rn]={sig,msg:e.message,col:head||'Whole row',ci:j<0?-1:X.H.indexOf(upHead(F[j]))};if(!e.status||e.status===403){stop=e.message;break}}}
+   catch(e){const k=Object.keys(e.errors||{})[0],j=F.findIndex(f=>f.k===(k==='employee_no'?'nik':k)),head=j<0?'':upHead(F[j]).replace(UPMK,'');M.srvBad[rn]={sig,msg:e.message,col:head||'Whole row',ci:j<0?-1:X.H.map(upMk).indexOf(upMk(upHead(F[j])))};if(!e.status||e.status===403){stop=e.message;break}}}
   M.sh[s]=M.sh[s].filter(r=>!done.has(r.rn));await srvLoad(route);
   return ()=>{rvCheck(M);const left=Object.keys(M.srvBad).length;if(SRV.types[route])pst(route).ttab='Todo';if(!M.res.fatal&&M.rev.total)M.tab=s;else S.modal=null;render();
    toast(done.size+' row(s) saved on the server.'+(left?' '+left+' row(s) were refused; the reason is shown in the row.':'')+(stop?' '+stop:''),left?'err':undefined)}}).then(f=>f&&f())};

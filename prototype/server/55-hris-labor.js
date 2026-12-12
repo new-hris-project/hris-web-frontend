@@ -68,7 +68,7 @@ ACT.xlalc=id=>openModal({k:'confirm',t:'Cancel this split?',b:'From that date th
 ACT.xlalcok=id=>{const [i,v]=String(id).split('|');xDo(XLS,'Saving…',()=>sapi('POST','labor/allocations/'+i+'/cancel',{version:+v}),()=>'The split is canceled.')};
 /* a plain template as the others: titles only (no example row), dates dd-mm-yyyy; the columns stay in the same order, so a file of the
  * earlier template (dates YYYY-MM-DD) is still read (xlUpload reads both) */
-ACT.xlaltpl=()=>saveXlsx('Cost Center Split Template',xlsxBuild([{name:'Upload',rows:[['Employee ID *','Effective From (dd-mm-yyyy) *','Cost Center (Code) *','Percent (number) *']],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[18,28,22,18]}},
+ACT.xlaltpl=()=>saveXlsx('Cost Center Split Template',xlsxBuild([{name:'Upload',rows:[['Employee ID (*)','Effective From (dd-mm-yyyy) (*)','Cost Center (Code) (*)','Percent (number) (*)']],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[18,28,22,18]}},
  {name:'Code list',rows:[['One row per cost center of an employee; the rows of one employee and date make one split and together 100 %. A split on the same date replaces the old one.',''],['',''],['Cost Center (Code)','Name']].concat(xlCC().filter(c=>c.status==='Active').map(c=>[c.code,c.name])),opt:{bold:[2],widths:[34,44]}}]));
 /* the upload: the first sheet, a header row, then Employee ID, Effective From, Cost Center, Percent; all rows are checked by the server */
 function xlUpload(rows){const day=v=>{if(v&&typeof v==='object'&&v.num!=null){const d=new Date(Date.UTC(1899,11,30)+Math.round(v.num)*86400000);return d.toISOString().slice(0,10)}const s=String(v||'').trim(),m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):s.slice(0,10)};

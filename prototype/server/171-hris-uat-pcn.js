@@ -43,7 +43,7 @@ const _optsFor171=optsFor;optsFor=function(f,v){if(!f||!isPCN()||!pcnFollow103()
 const pcnDay171=v=>{if(v&&typeof v==='object'&&v.num!=null)v=v.num;if(typeof v==='number')return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);
  const t=String(v==null?'':v).trim();let m=t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=t.match(/^(\d{4})-(\d\d)-(\d\d)/);return m?m[0]:'9999'};
 {const _imp171=ACT.impgo;ACT.impgo=function(){const M=S.modal;
-  try{if(M&&M.r===XPCN&&M.sh&&!M.att){const s=Object.keys(M.sh)[0],X=rvMeta(M,s),F=upCols(CFG[XPCN]),f=F.find(x=>x.k==='tanggal_efektif'),ci=f?X.H.indexOf(upHead(f)):-1;
+  try{if(M&&M.r===XPCN&&M.sh&&!M.att){const s=Object.keys(M.sh)[0],X=rvMeta(M,s),F=upCols(CFG[XPCN]),f=F.find(x=>x.k==='tanggal_efektif'),ci=f?X.H.map(upMk).indexOf(upMk(upHead(f))):-1;
    if(ci>=0&&X.hi>=0){const A=M.sh[s],head=A.slice(0,X.hi+1),rows=A.slice(X.hi+1);
     M.sh[s]=head.concat(rows.map((r,i)=>[r,i]).sort((a,b)=>pcnDay171(a[0][ci]).localeCompare(pcnDay171(b[0][ci]))||a[1]-b[1]).map(x=>x[0]))}}}catch(e){}
   return _imp171.apply(this,arguments)}}

@@ -64,7 +64,9 @@ async function saveXlsx(name,bytes){const fn=String(name).replace(/[\\\/:*?"<>|]
 const UPSKIP=['family','education','experience','allow','nik_rehire','salary_widget'];
 /* f.noUp: a field the form fills itself and locks (e.g. Loan Amount per month = Loan Amount / Tenor), so it is no column of the upload */
 const upCols=c=>c.upF||(c.F||[]).filter(f=>!f.noUp&&!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||['deskripsi','keterangan','alasan','ket','reason'].includes(f.k)));
-function upHead(f){let s=en(f.l).replace(/\*$/,'');if(f.type==='ref')s+=' (Code)';else if(f.type==='emp')s+=' (Employee ID)';else if(f.type==='date')s+=' (dd-mm-yyyy)';else if(f.type==='bool')s+=' (Yes/No)';else if(['num','money','pct'].includes(f.type))s+=' (number)';else if(f.type==='sel'&&f.opts&&f.opts.join('/').length<40)s+=' ('+f.opts.join('/')+')';return s+(f.req?' *':'')}
+/* the mark of a required column: " (*)"; a header with " *", " (*)" or no mark is read the same (the user, 12-12-2026) */
+const UPMK=/\s*(?:\(\*\)|\*)\s*$/,upMk=s=>String(s==null?'':s).replace(UPMK,'').trim();
+function upHead(f){let s=en(f.l).replace(UPMK,'');if(f.type==='ref')s+=' (Code)';else if(f.type==='emp')s+=' (Employee ID)';else if(f.type==='date')s+=' (dd-mm-yyyy)';else if(f.type==='bool')s+=' (Yes/No)';else if(['num','money','pct'].includes(f.type))s+=' (number)';else if(f.type==='sel'&&f.opts&&f.opts.join('/').length<40)s+=' ('+f.opts.join('/')+')';return s+(f.req?' (*)':'')}
 const upActive=r=>refRows(r).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive');
 /* The choices of a "sel" column are always the choices of the form. f.upm = the master they come from: its code can be used too.
  * v = the value that is saved, c = code in the master, n = name */
@@ -75,16 +77,16 @@ const upU=x=>String(x==null?'':x).trim().toUpperCase().replace(/\s+/g,' ');
 function upPick(L,v,code,name){const s=upU(v),one=A=>A.length===1?A[0]:null;return L.find(x=>String(code(x))===v)||one(L.filter(x=>upU(code(x))===s))||one(L.filter(x=>upU(name(x))===s))}
 function upTemplate(route){const c=CFG[route],F=upCols(c),head=F.map(upHead),tc=F.map((f,i)=>f.type==='date'||f.type==='ref'||f.type==='emp'?i:-1).filter(i=>i>=0);
  const codes=[['Code lists for '+en(c.ti),'',''],['Use the Code in the upload sheet, not the name. Dates as dd-mm-yyyy (e.g. 24-11-2026).','',''],['','','']],bold=[0];
- F.forEach(f=>{if(f.type==='ref'&&CFG[f.arg]){bold.push(codes.length);codes.push([upHead(f).replace(' *',''),'Code','Name']);upActive(f.arg).slice(0,2000).forEach(x=>codes.push(['',x.kode!=null?x.kode:x.id,x[rn(f.arg)]||x.nama||'']));codes.push(['','',''])}
-  else if(f.type==='emp'){bold.push(codes.length);codes.push([upHead(f).replace(' *',''),'Employee ID','Name']);activeEmps().forEach(e=>codes.push(['',e.nik,e.nama]));codes.push(['','',''])}
-  else if(f.type==='sel'||f.type==='bool'){bold.push(codes.length);codes.push([upHead(f).replace(' *',''),'Value','']);if(f.upm){codes[codes.length-1]=[upHead(f).replace(' *',''),'Code','Name'];upSel(f).forEach(x=>codes.push(['',x.c||x.v,x.n]))}else (f.type==='bool'?['Yes','No']:upSel(f).map(x=>x.v)).forEach(o=>codes.push(['',o,'']));codes.push(['','',''])}});
+ F.forEach(f=>{if(f.type==='ref'&&CFG[f.arg]){bold.push(codes.length);codes.push([upHead(f).replace(UPMK,''),'Code','Name']);upActive(f.arg).slice(0,2000).forEach(x=>codes.push(['',x.kode!=null?x.kode:x.id,x[rn(f.arg)]||x.nama||'']));codes.push(['','',''])}
+  else if(f.type==='emp'){bold.push(codes.length);codes.push([upHead(f).replace(UPMK,''),'Employee ID','Name']);activeEmps().forEach(e=>codes.push(['',e.nik,e.nama]));codes.push(['','',''])}
+  else if(f.type==='sel'||f.type==='bool'){bold.push(codes.length);codes.push([upHead(f).replace(UPMK,''),'Value','']);if(f.upm){codes[codes.length-1]=[upHead(f).replace(UPMK,''),'Code','Name'];upSel(f).forEach(x=>codes.push(['',x.c||x.v,x.n]))}else (f.type==='bool'?['Yes','No']:upSel(f).map(x=>x.v)).forEach(o=>codes.push(['',o,'']));codes.push(['','',''])}});
  return xlsxBuild([{name:'Upload',rows:[head],opt:{head:1,freeze:1,textCols:tc,widths:head.map(h=>Math.min(40,Math.max(14,h.length+2)))}},{name:'Code list',rows:codes,opt:{bold,widths:[34,18,44]}}])}
 function upDate(v){if(v&&typeof v==='object'&&v.num!=null){const d=new Date(Math.round((v.num-25569)*86400000));return isNaN(d)?null:d.toISOString().slice(0,10)}const s=String(v||'').trim();const m=s.match(/^(\d{2})-(\d{2})-(\d{4})$/);if(!m)return null;const iso=m[3]+'-'+m[2]+'-'+m[1];return dtOk(+m[3],+m[2],+m[1])===iso?iso:null}
 const cellS=v=>v&&typeof v==='object'?String(v.num):String(v==null?'':v).trim();
 function upCheck(route,rows){const c=CFG[route],F=upCols(c),head=F.map(upHead),errs=[],ok=[];
- const h=(rows[0]||[]).map(cellS);const miss=head.filter((x,i)=>h[i]!==x);if(miss.length)return {fatal:'The columns do not match the template. Download the Template again and keep its first row as it is. Expected column '+(head.findIndex((x,i)=>h[i]!==x)+1)+': “'+miss[0]+'”.'};
+ const h=(rows[0]||[]).map(cellS);const miss=head.filter((x,i)=>upMk(h[i])!==upMk(x));if(miss.length)return {fatal:'The columns do not match the template. Download the Template again and keep its first row as it is. Expected column '+(head.findIndex((x,i)=>upMk(h[i])!==upMk(x))+1)+': “'+miss[0]+'”.'};
  rows.slice(1).forEach((a,i)=>{const rn_=i+2,o={},E=[];if(!a.some(x=>cellS(x)!==''))return;
-  F.forEach((f,j)=>{const raw=a[j],v=cellS(raw),col=head[j].replace(' *','');if(v===''){o[f.k]='';if(f.req)E.push([col,'is required']);return}
+  F.forEach((f,j)=>{const raw=a[j],v=cellS(raw),col=head[j].replace(UPMK,'');if(v===''){o[f.k]='';if(f.req)E.push([col,'is required']);return}
    if(f.type==='date'){const d=upDate(raw);if(!d)E.push([col,'“'+v+'” is not dd-mm-yyyy']);else o[f.k]=d}
    else if(f.type==='ref'){const x=upPick(upActive(f.arg),v,y=>y.kode!=null?y.kode:y.id,y=>y[rn(f.arg)]||y.nama||'');if(!x)E.push([col,'Code '+v+' not found in '+en((CFG[f.arg]||{}).ti||f.arg)+(refRows(f.arg).some(y=>String(y.kode)===v)?' (inactive)':'')]);else o[f.k]=x.kode!=null?x.kode:x.id}
    else if(f.type==='emp'){const e=(DB['/personal_data_center']||[]).find(y=>y.nik===v);if(!e)E.push([col,'Employee ID '+v+' not found']);else if(e.status!=='Active'&&!(typeof UP_INACTIVE_OK!=='undefined'&&UP_INACTIVE_OK.has(route))&&!(typeof upLeaver37==='function'&&upLeaver37(route,e)))E.push([col,'Employee '+v+' is not active']);else o[f.k]=v}
@@ -94,9 +96,9 @@ function upCheck(route,rows){const c=CFG[route],F=upCols(c),head=F.map(upHead),e
    else if(['num','money','pct'].includes(f.type)){const n=raw&&typeof raw==='object'?raw.num:f.type==='money'&&typeof moneyPaste==='function'?+moneyPaste(v):+v.replace(/[^\d.-]/g,'');if(isNaN(n)||v.replace(/[\d.,\s-]/g,'')!=='')E.push([col,'“'+v+'” is not a number']);else o[f.k]=n}
    else o[f.k]=v});
   c.F.forEach(f=>{if(o[f.k]===undefined)o[f.k]=''});
-  if(!E.length&&c.upNorm){const V=c.upNorm(o)||{};Object.keys(V).forEach(k=>{const j=F.findIndex(f=>f.k===k);E.push([head[j<0?0:j].replace(' *',''),V[k]])})}
-  if(!E.length&&c.upCheckRow){const m=c.upCheckRow(o);if(m)E.push([head[0].replace(' *',''),m])}
-  else if(!E.length){const V=validate(route,o,null);Object.keys(V).forEach(k=>{if(F.some(f=>f.k===k))E.push([head[F.findIndex(f=>f.k===k)].replace(' *',''),String(V[k]).replace(/<[^>]+>/g,'')])})}
+  if(!E.length&&c.upNorm){const V=c.upNorm(o)||{};Object.keys(V).forEach(k=>{const j=F.findIndex(f=>f.k===k);E.push([head[j<0?0:j].replace(UPMK,''),V[k]])})}
+  if(!E.length&&c.upCheckRow){const m=c.upCheckRow(o);if(m)E.push([head[0].replace(UPMK,''),m])}
+  else if(!E.length){const V=validate(route,o,null);Object.keys(V).forEach(k=>{if(F.some(f=>f.k===k))E.push([head[F.findIndex(f=>f.k===k)].replace(UPMK,''),String(V[k]).replace(/<[^>]+>/g,'')])})}
   if(E.length)E.forEach(x=>errs.push([rn_,x[0],x[1]]));else ok.push(o)});
  return {ok,errs,total:rows.length-1}}
 ACT.tbtn=(id,b)=>{const r=b.dataset.r,c=CFG[r];if(/Template/.test(id))saveXlsx(en(c.ti)+' template',upTemplate(r));else if(/Upload|Import/.test(id))openModal({k:'import',r});else if(/Export/.test(id))exportRoute(r)};
@@ -116,7 +118,7 @@ ACT.impok=()=>{const M=S.modal;if(!M.rows){M.err='Choose the Excel file first.';
 ACT.impback=()=>{const M=S.modal;S.modal={k:'import',r:M.r,fname:M.fname,rows:M.rows};render()};
 ACT.impgo=()=>{const M=S.modal,c=CFG[M.r];let n=0;M.res.ok.forEach(o=>{if(c.upApply){c.upApply(o);n++;return}const r={};applyVals(c,r,o);if(o.status&&!r.status)r.status=o.status;if(c.calc)c.calc(r);addRow(dsOf(M.r),r);n++});S.modal=null;save();render();toast(n+' row(s) imported'+(TRX[M.r]?' as Open':'')+'.'+(M.res.errs.length?' '+new Set(M.res.errs.map(e=>e[0])).size+' row(s) skipped.':''))};
 /* attendance upload follows the same rules */
-ACT.atpl=()=>saveXlsx('attendance template',xlsxBuild([{name:'Upload',rows:[['Employee ID *','Date (dd-mm-yyyy) *','Time (HH:MM) *']],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[18,22,16]}},{name:'Code list',rows:[['Employee ID','Name']].concat(activeEmps().map(e=>[e.nik,e.nama])),opt:{head:1,widths:[18,40]}}]));
+ACT.atpl=()=>saveXlsx('attendance template',xlsxBuild([{name:'Upload',rows:[['Employee ID (*)','Date (dd-mm-yyyy) (*)','Time (HH:MM) (*)']],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[18,22,16]}},{name:'Code list',rows:[['Employee ID','Name']].concat(activeEmps().map(e=>[e.nik,e.nama])),opt:{head:1,widths:[18,40]}}]));
 document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='attf')return;e.stopImmediatePropagation();const file=e.target.files&&e.target.files[0];if(!file)return;
  if(!/\.xlsx$/i.test(file.name)){toast('Only Excel files (.xlsx) can be uploaded.','err');return}let rows;try{rows=await xlsxRead(await file.arrayBuffer())}catch(x){toast('This file cannot be read as an Excel workbook.','err');return}
  let add=0,dup=0;const bad=[];rows.slice(1).forEach((r,i)=>{const nik=cellS(r[0]),date=upDate(r[1]),time=cellS(r[2]);if(!nik&&!r[1])return;if(!(DB['/personal_data_center']||[]).some(x=>x.nik===nik)||!date||!/^\d{1,2}:\d{2}$/.test(time)){bad.push(i+2);return}if(DB.att.find(a=>a.nik===nik&&a.date===date&&a.time===time)){dup++;return}DB.att.unshift({nik,date,time,src:file.name});add++});

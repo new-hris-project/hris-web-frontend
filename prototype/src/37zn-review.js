@@ -9,10 +9,10 @@ function rvSheets(book,first){return Object.keys(book||{}).filter(k=>k!==first&&
 const rvVal=(v,f)=>v&&typeof v==='object'&&v.num!=null&&(!f||f.type==='date')?dmy(upDate(v)):cellS(v);
 /* one sheet: the template of the other modules */
 function rvList(route,rows,book){const c=CFG[route],F=upCols(c),H=F.map(upHead),src=upAdapt37(route,rows),map=src.cols||H.map((x,i)=>i),s=Object.keys(book||{})[0]||'Upload',R=upCheck(route,rows),items=[],hr=(src[0]&&src[0].rn)||1;
- if(R.fatal){const got=(src[0]||[]).map(cellS);H.forEach((x,i)=>{if(got[i]===x)return;const j=got.indexOf(x);items.push({s,row:hr,title:1,cell:colL(i)+hr,col:x.replace(' *',''),val:got[i]||'',who:'',msg:j>=0?'This title is in column '+colL(j)+' but must be in column '+colL(i)+'.':'This column title is missing'+(got[i]?': column '+colL(i)+' has another title':'')+'.'})});
+ if(R.fatal){const got=(src[0]||[]).map(v=>upMk(cellS(v)));H.forEach((x,i)=>{if(got[i]===upMk(x))return;const j=got.indexOf(upMk(x));items.push({s,row:hr,title:1,cell:colL(i)+hr,col:x.replace(UPMK,''),val:got[i]||'',who:'',msg:j>=0?'This title is in column '+colL(j)+' but must be in column '+colL(i)+'.':'This column title is missing'+(got[i]?': column '+colL(i)+' has another title':'')+'.'})});
   if(!items.length)return {fatal:R.fatal};return {ok:[],errs:R.errs||[],total:0,rev:{unit:'row',ready:0,total:0,title:1,items,sheets:[{s,n:Math.max(0,rows.length-1)}].concat(rvSheets(book,s))}}}
  const ei=F.findIndex(f=>f.type==='emp'),who=r=>r?(ei>=0?rvEmp(cellS(r[ei])):cellS(r[0])):'';
- R.errs.forEach(e=>{const r=src[e[0]-1],row=(r&&r.rn)||e[0],i=H.findIndex(h=>h.replace(' *','')===e[1]),ci=i<0?-1:map[i];items.push({s,row,ci,cell:ci>=0?colL(ci)+row:'',col:e[1],val:r&&i>=0?rvVal(r[i],F[i]):'',who:who(r),msg:e[2]})});
+ R.errs.forEach(e=>{const r=src[e[0]-1],row=(r&&r.rn)||e[0],i=H.findIndex(h=>h.replace(UPMK,'')===e[1]),ci=i<0?-1:map[i];items.push({s,row,ci,cell:ci>=0?colL(ci)+row:'',col:e[1],val:r&&i>=0?rvVal(r[i],F[i]):'',who:who(r),msg:e[2]})});
  const seen=new Map();src.slice(1).forEach(r=>{if(!r||!r.some(v=>cellS(v)!==''))return;const k=H.map((h,i)=>cellS(r[i])).join('\u0001'),a=seen.get(k);if(a)items.push({s,row:r.rn||0,cell:'',col:'Whole row',val:'',who:who(r),warn:1,msg:'Is the same as row '+a+'. Import it only when both are correct.'});else seen.set(k,r.rn||0)});
  const bad=new Set(R.errs.map(e=>e[0])).size,total=R.ok.length+bad;return Object.assign(R,{rev:{unit:'row',ready:R.ok.length,total,items,sheets:[{s,n:total}].concat(rvSheets(book,s))}})}
 

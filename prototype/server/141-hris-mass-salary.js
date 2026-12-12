@@ -9,7 +9,7 @@
   grp.k.splice(grp.k.findIndex(x=>x.r===SKR)+1,0,nn);nn.top=path[0];IDX[MSC]=path.slice(0,-1).concat([nn]);if(typeof IDX_R!=='undefined')IDX_R[MSC]=nn})();
  /* the old button of the Individual Salary Changes list opens this module */
  ACT.salmass=()=>go(MSC);
- const P=()=>xp(MSC),HD=['Employee ID *','SK Number','Effective Date (dd-mm-yyyy) *','Description *','Salary Item (Code) *','New Amount (number) *'];
+ const P=()=>xp(MSC),HD=['Employee ID (*)','SK Number','Effective Date (dd-mm-yyyy) (*)','Description (*)','Salary Item (Code) (*)','New Amount (number) (*)'];
  const st=s=>'<span class="chip '+({Open:'c-pr',Approved:'c-ok',Posted:'c-ok',Canceled:'c-ba'}[s]||'')+'">'+esc(s==='Open'?'In Progress':s)+'</span>';
  const pct=(a,b)=>a?((b-a)/a*100).toFixed(1).replace('.0','')+'%':(b?'new':'—');
  const chg=d=>'<span style="'+(d?'font-weight:600;color:'+(d>0?'var(--ok,#15803d)':'var(--err,#b91c1c)'):'')+'">'+(d>0?'+':'')+fmtN(d)+'</span>';
@@ -124,7 +124,7 @@
   saveXlsx('Mass Salary Changes template',xlsxBuild([{name:'Upload',rows:[HD],opt:{head:1,freeze:1,textCols:[0,1,2,4],widths:[16,22,22,36,20,18]}},{name:'Code list',rows:codes,opt:{bold:[0,3],widths:[30,14,44]}}]))};
  ACT.mscup=()=>{const f=document.getElementById('mscfile');if(f){f.value='';f.click()}};
  const readUp=rows=>{const bad=[],G={},order=[],num=raw=>raw&&typeof raw==='object'?raw.num:+(typeof moneyPaste==='function'?moneyPaste(cellS(raw)):cellS(raw));
-  if(cellS((rows[0]||[])[0])!==HD[0])return {fatal:'The columns do not match the template ('+HD.map(x=>x.replace(' *','')).join(', ')+'). Download the Template again.'};
+  if(upMk(cellS((rows[0]||[])[0]))!==upMk(HD[0]))return {fatal:'The columns do not match the template ('+HD.map(x=>upMk(x)).join(', ')+'). Download the Template again.'};
   rows.slice(1).forEach((r,i)=>{const a=Array.from(r||[]),v=j=>cellS(a[j]),rn=(r&&r.rn)||i+2;if(!a.some(x=>cellS(x)!==''))return;const p=[],d=upDate(a[2]),k=v(4).toUpperCase(),n=num(a[5]);
    if(!v(0))p.push('Employee ID is empty');else if(!empBy(v(0)))p.push('Employee '+v(0)+' is not found');if(!d)p.push('Effective Date “'+v(2)+'” is not dd-mm-yyyy');if(!v(3))p.push('Description is empty');
    if(!k)p.push('Salary Item is empty');else if(!BASIC.includes(k)){const e=xpItemOk(k);if(e)p.push('Salary Item '+k+' '+e)}

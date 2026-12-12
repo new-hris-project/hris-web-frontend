@@ -157,7 +157,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.datas
  * employee and SK Number are one salary change (one header, N items); without an SK Number the rows of one employee,
  * effective date and description are one change, numbered by Personnel Policy › Numbering. The basic salary is a row
  * with the basic salary item. The groups are turned into the rows of the form, so the checks of the form stay the same. */
-const X140SKH=['Employee ID *','SK Number','Effective Date (dd-mm-yyyy) *','Description','Salary Item (Code) *','New Amount (number) *'];
+const X140SKH=['Employee ID (*)','SK Number','Effective Date (dd-mm-yyyy) (*)','Description','Salary Item (Code) (*)','New Amount (number) (*)'];
 let X140SKG=null;
 {const _t=upTemplate;upTemplate=function(route){if(route!==SKR)return _t.apply(this,arguments);const xb=xlsxBuild;
  xlsxBuild=function(sheets){const up=sheets[0],cl=sheets.find(x=>x.name==='Code list');
@@ -184,7 +184,7 @@ function x140SkRead(rows){const bad=[],G={},order=[],num=raw=>raw&&typeof raw===
   const k2=g.emp+'|'+g.d;if(seen[k2])bad.push('Rows '+seen[k2].join(', ')+' and '+g.rows.join(', ')+': two changes of Employee '+g.emp+' on '+dmy(g.d)+'. Put them in one change.');else seen[k2]=g.rows});
  return bad.length?{fatal:bad.slice(0,10).join(' · ')+(bad.length>10?' · … and '+(bad.length-10)+' more':'')}:{G,order}}
 {const _r=rvList;rvList=function(route,rows,book){if(route!==SKR)return _r.apply(this,arguments);const h0=cellS(((rows||[])[0]||[])[0]);
- if(h0!==X140SKH[0])return {fatal:'The columns do not match the template (one row per salary item: '+X140SKH.map(x=>x.replace(' *','')).join(', ')+'). Download the Template again.'};
+ if(upMk(h0)!==upMk(X140SKH[0]))return {fatal:'The columns do not match the template (one row per salary item: '+X140SKH.map(x=>upMk(x)).join(', ')+'). Download the Template again.'};
  const X=x140SkRead(rows);if(X.fatal)return {fatal:X.fatal};const H=upCols(CFG[SKR]).map(upHead),syn=[H];syn[0].rn=(rows[0]&&rows[0].rn)||1;X140SKG={};
  X.order.forEach(key=>{const g=X.G[key],r=H.map(()=>'');r[0]=g.emp;r[1]=g.dc;r[2]=g.desc;r[3]=g.basic===null?'':g.basic;r.rn=g.rows[0];syn.push(r);X140SKG[g.emp+'|'+g.d]={items:g.items,sk:g.sk}});
  const s=Object.keys(book||{})[0]||'Upload',bk={};bk[s]=syn;

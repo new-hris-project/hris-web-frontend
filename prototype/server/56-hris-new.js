@@ -548,7 +548,7 @@ EN['Cari NIK...']='Search employee ID...';
  /* the columns follow the form of Salary by Criteria (the setting: start, end, location by, schedule, salary decision, Follows PCN,
   * Schedule Interval, prorate, status; the amounts: one value per criterion, at most 4). The file is read by the column titles, so a
   * file of the earlier template (three values, dates as YYYY-MM-DD) is still read. Dates as dd-mm-yyyy, as every other template. */
- const KC=[['code','Salary Item Code *'],['crit','Criteria (e.g. Location + Job Level)'],['v1','Value 1 (Code) *'],['v2','Value 2 (Code)'],['v3','Value 3 (Code)'],['v4','Value 4 (Code)'],['amt','Amount (number) *'],['ef','Effective From (dd-mm-yyyy)'],
+ const KC=[['code','Salary Item Code (*)'],['crit','Criteria (e.g. Location + Job Level)'],['v1','Value 1 (Code) (*)'],['v2','Value 2 (Code)'],['v3','Value 3 (Code)'],['v4','Value 4 (Code)'],['amt','Amount (number) (*)'],['ef','Effective From (dd-mm-yyyy)'],
   ['sd','Start Date (dd-mm-yyyy)'],['ed','End Date (dd-mm-yyyy)'],['lb','Location by (Work Location/Payroll Location)'],['jd','Paid by Salary by Schedule (Yes/No)'],['ds','Paid from Salary Decision (Yes/No)'],['pcn','Follows PCN (Yes/No)'],['ji','Schedule Interval (first;every)'],['pr','Prorate (Yes/No)'],['st','Status (Active/Inactive)']];
  const kgT=h=>String(h==null?'':h).replace(/\*/g,'').replace(/\(.*$/,'').trim().toLowerCase(),KT=new Map(KC.map(c=>[kgT(c[1]),c[0]]));
  const kgItems=()=>refRows('/komponen_gaji').filter(k=>k.aktif!=='Inactive'&&/criteria/i.test(k.metode||''));
@@ -563,7 +563,7 @@ EN['Cari NIK...']='Search employee ID...';
  const one=(v,L)=>{if(v==='')return '';const x=L.find(o=>o.toLowerCase()===v.toLowerCase());return x||null};
  CHG.kgxup=async el=>{const f=el.files&&el.files[0];el.value='';if(!f)return;let rows;try{rows=await xlsxRead(await f.arrayBuffer())}catch(e){toast('This file cannot be read: '+e.message);return}
   const H=((rows||[])[0]||[]).map(kgT),at={},bad=[];H.forEach((h,i)=>{if(!h)return;const k=KT.get(h);if(!k)bad.push('Column “'+rows[0][i]+'” is not in the template. Download the Template again.');else if(at[k]==null)at[k]=i});
-  ['code','v1','amt'].forEach(k=>{if(at[k]==null)bad.push('Column “'+KC.find(c=>c[0]===k)[1].replace(' *','')+'” is missing. Download the Template again.')});if(bad.length){srvInfo('Not uploaded',bad);return}
+  ['code','v1','amt'].forEach(k=>{if(at[k]==null)bad.push('Column “'+upMk(KC.find(c=>c[0]===k)[1])+'” is missing. Download the Template again.')});if(bad.length){srvInfo('Not uploaded',bad);return}
   const R=(rows||[]).slice(1).map(a=>{const o={};KC.forEach(([k])=>{o[k]=at[k]==null?'':String(a[at[k]]==null?'':a[at[k]]).trim()});return o}).filter(o=>KC.some(([k])=>o[k]!==''));if(!R.length){toast('The file has no rows.');return}
   const by={},all=refRows('/komponen_gaji');
   R.forEach((a,i)=>{const n=i+2,code=a.code,k=all.find(x=>String(x.kode)===code);if(!k){bad.push('Row '+n+': salary item '+(code||'(empty)')+' is not in Salary Item.');return}

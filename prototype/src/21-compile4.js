@@ -142,7 +142,7 @@ function cellIn(k,i,c,v){const a=' data-lw="'+k+'" data-i="'+i+'" data-c="'+c[0]
  if(c[2]==='num')return '<input type="number" step="any"'+a+' value="'+esc(v||'')+'" style="width:90px">';
  if(c[2]==='chk')return '<input type="checkbox"'+a+(v?' checked':'')+'>';
  return '<input'+a+' value="'+esc(v||'')+'">'}
-const EDU_C=[['jenjang','Level','sel',EDU_L],['inst','Institution','ref','/institusi_pendidikan'],['jurusan','Major','ref','/jurusan_pendidikan'],['mulai','Start Year','num'],['lulus','Graduation Year','num'],['ipk','GPA','num'],['terakhir','Highest','chk']];
+const EDU_C=[['jenjang','Level','sel',EDU_L],['inst','Institution','ref','/institusi_pendidikan'],['jurusan','Major','ref','/jurusan_pendidikan'],['mulai','Start Year','num'],['lulus','Graduation Year','num'],['terakhir','Highest','chk']];
 const EXP_C=[['pers','Company'],['jab','Position'],['mulai','From','date'],['akhir','To','date'],['alasan','Reason for Leaving']];
 function lwSync(k){const h=document.getElementById('f_'+k);if(!h)return [];const R=jrows(h.value);document.querySelectorAll('[data-lw="'+k+'"]').forEach(el=>{const r=R[+el.dataset.i];if(!r)return;r[el.dataset.c]=el.type==='checkbox'?el.checked:el.value});h.value=JSON.stringify(R);return R}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.lw){const R=lwSync(t.dataset.lw);if(t.dataset.c==='terakhir'&&t.checked){R.forEach((r,i)=>r.terakhir=i===+t.dataset.i);document.getElementById('f_'+t.dataset.lw).value=JSON.stringify(R);document.querySelectorAll('[data-lw="education"][data-c="terakhir"]').forEach(x=>x.checked=+x.dataset.i===+t.dataset.i)}}});

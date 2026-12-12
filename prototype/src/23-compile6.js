@@ -86,10 +86,10 @@ const _seedAll23=seedAll;seedAll=function(){const r=_seedAll23.apply(this,argume
 const optList=(names,cur)=>{const a=names.slice();if(cur&&!a.includes(cur))a.unshift(cur);return a.map(x=>String(x).replace(/[,|#]/g,' ')).join(',')};
 function secSpec(sid,v){v=v||{};
  if(sid==='idcard')return 'Card Type*#tipe:sel='+optList(actNames('/id_card_type'),v.tipe)+'|Card Number*#no|Issued By#penerbit|Issued Date#terbit:date|Valid for Life#seumur:bool|Expiry Date#exp:date|Scan File#file';
- if(sid==='education')return 'Type*#tipe:sel=Formal,Non Formal|Education Level*#jenjang:sel='+optList(actNames('/jenjang_pendidikan'),v.jenjang)+'|Major#jurusan:sel='+optList(actNames('/jurusan_pendidikan'),v.jurusan)+'|Institution*#inst:sel='+optList(actNames('/institusi_pendidikan'),v.inst)+'|City#kota|Start Year#mulai_th:num|Graduation Year#lulus:num|GPA#ipk|Certificate No.#ijazah|Result#hasil:sel=Graduated,Not Graduated|Front Title#gelar_depan|End Title#gelar_belakang|Highest Education#terakhir:bool';
+ if(sid==='education')return 'Type*#tipe:sel=Formal,Non Formal|Education Level*#jenjang:sel='+optList(actNames('/jenjang_pendidikan'),v.jenjang)+'|Major#jurusan:sel='+optList(actNames('/jurusan_pendidikan'),v.jurusan)+'|Institution*#inst:sel='+optList(actNames('/institusi_pendidikan'),v.inst)+'|City#kota|Start Year#mulai_th:num|Graduation Year#lulus:num|Certificate No.#ijazah|Result#hasil:sel=Graduated,Not Graduated|Front Title#gelar_depan|End Title#gelar_belakang|Highest Education#terakhir:bool';
  return null}
 (function(){const s=secById('idcard');s.f=secSpec('idcard');s.F=pform(s.f);s.cols='tipe,no,penerbit,exp';s.G=s.cols.split(',').map(k=>s.F.find(f=>f.k===k));
- const d=secById('education');d.f=secSpec('education');d.F=pform(d.f);d.cols='jenjang,jurusan,inst,lulus,ipk,terakhir';d.G=d.cols.split(',').map(k=>d.F.find(f=>f.k===k));
+ const d=secById('education');d.f=secSpec('education');d.F=pform(d.f);d.cols='jenjang,jurusan,inst,lulus,terakhir';d.G=d.cols.split(',').map(k=>d.F.find(f=>f.k===k));
  const t=secById('training');t.ro=['Training & Development',''];})();
 const _pdcadd23=ACT.pdcadd;ACT.pdcadd=(id,b)=>{_pdcadd23(id,b);const sp=secSpec(id,{});if(sp&&S.modal){S.modal.fs=sp;if(id==='idcard')S.modal.vals={seumur:'No'};render()}};
 const _pdcedit23=ACT.pdcedit2;ACT.pdcedit2=(id,b)=>{_pdcedit23(id,b);const M=S.modal;if(!M||!M.ctx)return;const sp=secSpec(M.ctx.sid,M.vals);if(sp){M.fs=sp;render()}};

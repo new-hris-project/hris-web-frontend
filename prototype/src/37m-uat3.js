@@ -203,7 +203,7 @@ const _thrRows37m=thrRows;thrRows=function(P){const o=_thrRows37m.apply(this,arg
 /* ---------- 5. Upload: the monthly upload templates (notes on top, snake_case columns) ---------- */
 const UPAL37={tanggal_periode:'periode',kode_tingkat_peringatan:'kode_peringatan',tanggal_diserahkan:'handover_date',kode_tipe_pinjaman:'loan_type',harga:'total',proporsional_payroll:'proporsional_payroll',proposional_payroll:'proporsional_payroll',nomor_akun:'no_rekening',atas_nama:'nama_rekening',kode_bank:'kode_bank',tipe_akun:'tipe_akun'};
 const UPAL37R={'/employee_loan':{tanggal_efektif:'effective_date'}};
-function upAdapt37(route,rows){const c=CFG[route];if(!c||!rows||!rows.length)return rows;const F=upCols(c),head=F.map(upHead);if(String((rows[0]||[])[0]||'')===head[0])return rows;
+function upAdapt37(route,rows){const c=CFG[route];if(!c||!rows||!rows.length)return rows;const F=upCols(c),head=F.map(upHead);if(upMk((rows[0]||[])[0])===upMk(head[0]))return rows;
  const keys=new Set(F.map(f=>f.k)),alias=Object.assign({},UPAL37,UPAL37R[route]||{}),tgt=h=>{h=String(h||'').trim().toLowerCase();return keys.has(h)&&!(UPAL37R[route]||{})[h]?h:alias[h]&&keys.has(alias[h])?alias[h]:null};
  const hi=rows.slice(0,12).findIndex(r=>r&&r.some(v=>String(v||'').trim().toLowerCase()==='nik')&&r.filter(v=>tgt(v)).length>=2);if(hi<0)return rows;
  const H=rows[hi].map(tgt),col=k=>H.indexOf(k),iso=v=>{const s=String(v==null?'':v).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'-'+m[2]+'-'+m[1]:v};

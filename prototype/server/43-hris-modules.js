@@ -123,7 +123,7 @@ SRVX['/upload_attendance']=r=>{const P=xp(r);P.a=P.a||xToday().slice(0,8)+'01';P
    :xTable([['Employee ID'],['Name'],['Tap'],['Source'],['Location']],D.rows.map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(dfmt(x.tapped_at)+' '+String(x.tapped_at).slice(11,16))+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.location_code||'')+'</td></tr>')))+
   (n>1?'<div class="tbar">'+B('Previous','xppg',{sm:1,r,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+n+'</span>'+B('Next','xppg',{sm:1,r,id:P.pg+1,dis:P.pg>=n})+'</div>':'')+'</section>'};
 CHG.xatab=el=>{Object.assign(xp('/upload_attendance'),{tab:el.value,pg:1});xAgain('/upload_attendance')};CHG.xadate=el=>{if(el.value){Object.assign(xp('/upload_attendance'),{[el.dataset.k]:el.value,pg:1});xAgain('/upload_attendance')}};
-ACT.xatpl=()=>saveXlsx('Attendance template',xlsxBuild([{name:'Attendance',rows:[['NIK','Date (DD-MM-YYYY)','Time (HH:MM)','Location Code']],opt:{head:1,freeze:1,textCols:[0,1,2,3],widths:[16,20,16,16]}}]));
+ACT.xatpl=()=>saveXlsx('Attendance template',xlsxBuild([{name:'Attendance',rows:[['NIK (*)','Date (DD-MM-YYYY) (*)','Time (HH:MM) (*)','Location Code']],opt:{head:1,freeze:1,textCols:[0,1,2,3],widths:[16,20,16,16]}}]));
 /* a time can be text or the part of a day that Excel keeps */
 function xTime(v){if(v&&typeof v==='object'){const m=Math.round((v.num%1)*1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const m=/^(\d{1,2})[:.](\d\d)(?::\d\d)?$/.exec(String(v||'').trim());return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:''}
 /* in the capture phase on the window, before the upload of port 3100 */

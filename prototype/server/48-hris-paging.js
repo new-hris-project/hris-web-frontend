@@ -30,7 +30,7 @@ const _srvBusy48=srvBusy;srvBusy=function(x){return _srvBusy48(x&&String(x).repl
  * (Personal Salary) with several items: the basic salary item is the new basic salary, the other items are Individual
  * items. A salary decision of an employee and date that also has a PCN row is saved just before that PCN; when the server
  * refuses the PCN it is deleted again. The others are saved first. Both are approved as usual. */
-const XPCN='/employee_movement',XPSH=['Employee (Employee ID) *','Effective Date (dd-mm-yyyy) *','Salary Component (Code) *','New Amount (number) *','New Salary Template (Code)','Description'],XPSAL={g:{},ids:{}};
+const XPCN='/employee_movement',XPSH=['Employee (Employee ID) (*)','Effective Date (dd-mm-yyyy) (*)','Salary Component (Code) (*)','New Amount (number) (*)','New Salary Template (Code)','Description'],XPSAL={g:{},ids:{}};
 const xpKey=(nik,d)=>String(nik)+'|'+d;
 const xpItemOk=k=>{const m=refFind('/komponen_gaji',k);if(!m||m.aktif==='Inactive')return 'is not an active salary component';if(BASIC.includes(k))return '';/* the performance allowance items of Payroll Policy count as individual, as on the server */const pp=pol('pay');if(k===pp.tp_code||k===pp.ik_code)return '';return String(m.metode||'').toLowerCase()==='individual'||m.iod==='Deduction'&&String(m.metode||'').toLowerCase()==='individual'?'':'is not an Individual item (by criteria and schedule items have their own menus)'};
 /* the template: the Salary sheet after the PCN sheet, and its codes in the Code list */
@@ -42,7 +42,7 @@ const _upTpl48=upTemplate;upTemplate=function(route){if(route!==XPCN)return _upT
   return xb.apply(this,arguments)};try{return _upTpl48.apply(this,arguments)}finally{xlsxBuild=xb}};
 /* the Salary sheet is read and checked when Import is clicked; with a problem nothing is saved */
 function xpSalary(M){const A=M.sh.Salary;XPSAL.g={};if(!A||A.length<2)return [];const h=Array.from(A[0]).map(cellS),bad=[];
- if(XPSH.some((x,i)=>h[i]!==x))return ['Sheet Salary: the columns do not match the template. Download the Template again.'];
+ if(XPSH.some((x,i)=>upMk(h[i])!==upMk(x)))return ['Sheet Salary: the columns do not match the template. Download the Template again.'];
  A.slice(1).forEach((r,i)=>{const a=Array.from(r),v=j=>cellS(a[j]),rn=r.rn||i+2;if(!a.some(x=>cellS(x)!==''))return;const e=(DB['/personal_data_center']||[]).find(y=>y.nik===v(0)),who=e?' ('+e.nama+(e.lokasi_fisik?' · '+e.lokasi_fisik:'')+')':'';
   const d=upDate(a[1]),k=v(2),n=v(3).replace(/[.,\s]/g,''),t=v(4),p=[];
   if(!e)p.push('Employee ID '+v(0)+' not found');if(!d)p.push('Effective Date “'+v(1)+'” is not dd-mm-yyyy');const ik=k?xpItemOk(k):'is empty';if(ik)p.push('Salary Component '+k+' '+ik);
@@ -281,7 +281,7 @@ const _delok48d=ACT.delok;ACT.delok=function(){const ids=((S.modal&&S.modal.ctx)
  * One row per Individual salary item (not the basic salary: that is the column New Basic Salary of sheet Upload). The rows of
  * one employee and effective date become the Salary Items of the row of sheet Upload with that employee and date. The items
  * are the ones the form lets you type (Individual, and the performance allowance items of Payroll Policy: xpItemOk). */
-const XSKS='Salary Items',XSKH=['Employee (Employee ID) *','Effective Date (dd-mm-yyyy) *','Salary Component (Code) *','New Amount (number) *'];
+const XSKS='Salary Items',XSKH=['Employee (Employee ID) (*)','Effective Date (dd-mm-yyyy) (*)','Salary Component (Code) (*)','New Amount (number) (*)'];
 let XSKIT=null;
 const _upTpl48s=upTemplate;upTemplate=function(route){if(route!==SKR)return _upTpl48s.apply(this,arguments);const xb=xlsxBuild;
  xlsxBuild=function(sheets){sheets.splice(1,0,{name:XSKS,rows:[XSKH],opt:{head:1,freeze:1,textCols:[0,1,2],widths:[24,26,26,20]}});const cl=sheets.find(x=>x.name==='Code list');
@@ -290,7 +290,7 @@ const _upTpl48s=upTemplate;upTemplate=function(route){if(route!==SKR)return _upT
   return xb.apply(this,arguments)};try{return _upTpl48s.apply(this,arguments)}finally{xlsxBuild=xb}};
 /* the sheet is read before the rows of sheet Upload are checked; a problem in it stops the whole file */
 function xskRead(book){const A=book&&book[XSKS];if(!A||A.length<2)return {g:{}};const h=Array.from(A[0]).map(cellS),bad=[],g={};
- if(XSKH.some((x,i)=>h[i]!==x))return {fatal:'Sheet '+XSKS+': the columns do not match the template. Download the Template again.'};
+ if(XSKH.some((x,i)=>upMk(h[i])!==upMk(x)))return {fatal:'Sheet '+XSKS+': the columns do not match the template. Download the Template again.'};
  A.slice(1).forEach((r,i)=>{const a=Array.from(r),v=j=>cellS(a[j]),rn=r.rn||i+2;if(!a.some(x=>cellS(x)!==''))return;const p=[],d=upDate(a[1]),k=v(2).toUpperCase(),raw=a[3];
   const n=raw&&typeof raw==='object'?raw.num:+(typeof moneyPaste==='function'?moneyPaste(v(3)):v(3));
   if(!v(0))p.push('Employee is empty');if(!d)p.push('Effective Date “'+v(1)+'” is not dd-mm-yyyy');

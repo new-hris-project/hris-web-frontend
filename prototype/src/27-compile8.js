@@ -115,7 +115,7 @@ const _umuvo27=PMOK.umu_v;PMOK.umu_v=(o,M)=>{const E=_umuvo27(o,M);if(umOwnOnly(
 const _upCheck27=upCheck;upCheck=function(route,rows){const c=CFG[route];
  /* month columns: mm-yyyy → yyyy-mm */
  const F=upCols(c),mi=F.findIndex(f=>f.k==='bulan'||f.k==='periode_bulan');let bad=[];
- if(mi>=0)rows=rows.map((r,i)=>{if(i===0)return r;const v=cellS(r[mi]);const m=v.match(/^(\d{2})-(\d{4})$/);const a=r.slice();if(v&&!m){bad.push([i+1,upHead(F[mi]).replace(' *',''),'“'+v+'” is not mm-yyyy']);a[mi]=''}else if(m)a[mi]=m[2]+'-'+m[1];return a});
+ if(mi>=0)rows=rows.map((r,i)=>{if(i===0)return r;const v=cellS(r[mi]);const m=v.match(/^(\d{2})-(\d{4})$/);const a=r.slice();if(v&&!m){bad.push([i+1,upHead(F[mi]).replace(UPMK,''),'“'+v+'” is not mm-yyyy']);a[mi]=''}else if(m)a[mi]=m[2]+'-'+m[1];return a});
  const R=_upCheck27(route,rows);if(R.fatal)return R;
  if(bad.length)R.errs=R.errs.filter(e=>!bad.some(b=>b[0]===e[0]&&b[1]===e[1])).concat(bad).sort((x,y)=>x[0]-y[0]);
  /* status of uploaded rows */
