@@ -211,3 +211,35 @@ Gambar sebelum/sesudah: `docs/BT-TAMPILAN-SEBELUM-SESUDAH-12-12-2026.html` (gamb
 - Dites di browser sebagai `om.uji` pada trip 00004 (request transport dan hotel, berbagai status) dan ukuran layar sempit (<1100px: kotak tanpa indentasi).
 
 Perubahan field & kontrak data: tidak ada (hanya tampilan). Skema DB tidak berubah.
+
+### 6.5 Perbaikan F-A dan F-B (persetujuan pengguna 12-12-2026: "Ya, perbaiki dulu")
+
+| # | Sebelum | Sesudah |
+|---|---|---|
+| F-A | Issue replacement (`DinasRescheduleService::stage_issue`) menyalin nilai booking baru ke baris penumpang, tetapi `tanggal_realisasi` lama tetap tersimpan. Booking pengganti langsung terlihat "Realised" dengan tanggal booking lama, tidak masuk antrean "To realise", dan Purchase Report tidak mencatat realisasi baru. Bukti data: hotel passenger 8 SBM-779901 di-issue 12-12 Rp1.750.000 dengan `tanggal_realisasi` 2026-12-10. | Saat booking pengganti di-issue, `tanggal_realisasi` dikosongkan, kecuali nilai issue sendiri mengisinya. Booking pengganti menunggu realisasinya sendiri. Berlaku untuk transport dan hotel. |
+| F-B | Badge trip "Reschedule Rejected" (dari request transport yang ditolak atasan) tidak menyebut sisi. Di mobile terlihat seolah hotel juga ditolak, padahal hotel berhasil di-reschedule. Kartu item tidak memberi tahu item mana yang ditolak. | Server mengirim sisi yang ditolak (`reschedule_rejected_sides`) dan per baris `reschedule_rejected {id, reason}`. Mobile menampilkan "Transport Reschedule Rejected" / "Hotel Reschedule Rejected" (teks lama dipakai bila kedua sisi ditolak). Catatan di tab Trip disesuaikan per sisi. Kartu item yang ditolak menampilkan "Reschedule rejected by your leader. This ticket/booking stays valid and cannot be rescheduled again." beserta alasan atasan. Pil header detail tetap satu baris dan mengecil bila tidak muat (sebelumnya overflow 19 px). |
+
+File:
+- hris-backend dan api-ess (salinan yang harus sinkron): `app/Services/DinasRescheduleService.php` (`stage_issue`), `app/Services/DinasTripFormatter.php` (`rejected_reschedule_sides()` menggantikan `has_rejected_reschedule()`, field baru di list/detail dan `row_common`), `tests/Feature/DinasRescheduleTest.php` (test baru `test_issued_replacement_waits_for_its_own_realisation`).
+- Mobile: `lib/redesign/modules/trip/model/model_dinas.dart`, `screen/screen_trip_form.dart`, `lib/redesign/translations/id.dart` (6 kunci baru).
+
+Uji:
+
+| # | Uji | Hasil |
+|---|---|---|
+| FX1 | api-ess `DinasRescheduleTest` | 11 OK (41 assertion), termasuk test baru |
+| FX2 | hris-backend `DinasRescheduleTest` | test baru error sama dengan test Dinas lain sebelum perubahan (sqlite tanpa tabel `employees` untuk Compat): baseline HEAD 9 test 7 error → 10 test 8 error, tidak ada regresi |
+| FX3 | mobile `flutter analyze` / `flutter test` | bersih / 229 OK |
+| FX4 | Mobile TEGUH trip 00004 (simulator iPhone 17) | daftar trip "Transport Reschedule Rejected"; header detail satu baris; tab Trip catatan transport; kedua kartu leg transport (satu tiket PP) "Reschedule rejected by your leader … Reason: Uji full-api: jadwal pagi tetap"; tab Hotel tanpa catatan ditolak, tombol Reschedule tetap ada |
+| FX5 | Siklus live F-A: TEGUH ajukan reschedule hotel (check-in 16 → 15 Des) dari mobile → request 9 `waiting_superior` (EKO) → EKO setuju (service api-ess yang sama dengan tombol MSS) → `om.uji` HRIS Process Available biaya Rp200.000 → Book new schedule (file voucher) → TEGUH Confirm di mobile ("Bookings to check") → OM Issue replacement SBM-779955 Rp2.400.000 | request 9 `issued`; hotel passenger 8: `nomor_booking` SBM-779955, `harga` 2.400.000, **`tanggal_realisasi` NULL** (sebelumnya 2026-12-10), `issued_at` 2026-12-12 10:17, jadi kembali masuk antrean realisasi |
+
+Perubahan field & kontrak data (untuk developer / AI):
+- Respons trip (list dan detail) api-ess dan hris-backend (`DinasTripFormatter`): field baru `reschedule_rejected_sides` (array `transport`/`hotel`, kosong bila tidak ada), di samping `badges`. Badge server tetap teks lama "Reschedule Rejected".
+- Baris transport/hotel (`row_common`): field baru `reschedule_rejected` = `{id, reason}` bila relasi `rejected_reschedule` dimuat dan ada, selain itu `null`.
+- `DinasTripFormatter::has_rejected_reschedule()` diganti `rejected_reschedule_sides(): array` (method publik di-rename).
+- Issue replacement mengosongkan `trn_dinas_{transport,hotel}_passenger.tanggal_realisasi`.
+- Mobile: badge `Transport Reschedule Rejected` / `Hotel Reschedule Rejected` (terjemahan id).
+
+Skema DB tidak berubah.
+
+Temuan F-C, F-D, F-E, F-F tetap menunggu keputusan pengguna.
