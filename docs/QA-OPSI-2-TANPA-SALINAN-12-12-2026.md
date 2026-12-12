@@ -57,6 +57,7 @@ Dalam dokumen yang sama juga tercatat tiga permintaan pengguna lain dari sesi ya
 |---|---|---|
 | `GET /hris-api/v1/employees` | filter q, status, kode, `updated_since` | + `superior_1=<no,...>` (manager) dan `superior_2=<no,...>` (manager dari manager), aturan sama dengan `superior_1/2` di baris karyawan; maks 500 nomor |
 | `POST /hris-api/v1/employees/details` | hanya baris aktif | `all=1`: baris tidak aktif ikut, dengan field `active` |
+| `DinasDashboardController` kartu "Where tickets were bought / hotels were booked" | dikelompokkan per media pemesanan (`kode_dinas_media` penumpang), yang tidak pernah diisi form Issue (HRIS dan app lama) → selalu "Not recorded" | dikelompokkan per **Travel Agent** baris tiket/hotel: nama master (`kode_travel_agent` → Transport Operator), kalau tidak ada pakai nama yang diketik (`travel_agent_text`), kosong = "Not recorded" (keputusan pengguna 12-12) |
 | `GET hris-api/leave/balances` | selalu daftar penuh | dengan `page`: `{rows,total,total_page,current_page,per_page}`, `per_page` 1–100, `search` (NIK/nama); tanpa `page` = daftar lama (dipakai PDC dan Adjust Leave Entitlement) |
 
 ### 2.5 hris-web-frontend
@@ -64,6 +65,7 @@ Dalam dokumen yang sama juga tercatat tiga permintaan pengguna lain dari sesi ya
 | File | Sebelum | Sesudah |
 |---|---|---|
 | `105-hris-bt-create.js` | semua dialog BT panel kanan | dialog keputusan (approve, reject, accept, decline, setujui, tolak; judul atau tombol) = pop-up tengah (`DECIDE`); dialog lain BT tetap panel kanan; Medical tetap panel kanan |
+| `99-hris-bt-dash.js` (Business Trip Dashboard) | subjudul kartu "Media at issue · N" | "Travel agent · N" |
 | `113-hris-time-ess.js` (Annual Leave Posting) | memuat semua karyawan sekaligus (7,9 dtk) | 10 per halaman, cari NIK/nama, pager, keterangan "N employees with a leave period in YYYY" |
 
 ### 2.6 Screening: full-api tidak memanggil server `main`
@@ -88,6 +90,7 @@ Semua `.env` full-api sekarang menunjuk port full-api. Mobile (simulator) memang
 | T5b | Lanjutan trip 00018: OM (om.uji) Create rooms + Book hotel Swiss-Belinn Medan 12–13 Jan 2027 (GL 10/J05-OM/XII/2026) → EKO Confirm di mobile simulator ("Booking confirmed", 4 dtk) → OM Issue hotel (HTL-00018-UJI, Rp 850.000, Traveloka, CC CLP, file voucher) → kartu trip "Transport issued · Hotel issued" | HRIS, mobile | OK |
 | T5c | Realisasi 00018 di tab Realization: tiket (tanggal 12-12-2026, Rp 1.250.000, COA 750.10.10001 terisi otomatis) dan hotel (1 malam, Rp 850.000, laundry Personal Charge) → hilang dari "To realise" | HRIS | OK |
 | T5d | Purchase Report: baris tiket TKT-00018-UJI dan hotel HTL-00018-UJI (gol E1, PT. Bina Maritim Sejati, dept SHIPPING FINANCE & ACCOUNTING dari HRIS). Business Trip Dashboard bulan ini: trip, biaya per traveller, top route/hotel, "Issued, not realised yet" ikut berubah | HRIS | OK |
+| T5e | Dashboard kartu Travel Agent setelah perubahan: tiket Traveloka 7 (Rp 9,2 jt) + Not recorded 5; hotel Traveloka 8 malam, tiket.com 2, "Agen Uji Medan" (teks ketikan) 2, Not recorded 7; total 12 tiket Rp 14,8 jt / 19 malam Rp 13,87 jt sama dengan sebelum. `BusinessTripTest` 6 OK | HRIS | OK |
 | T6 | MSS EKO: dashboard, team_activity, team_member_summary/attendance TEGUH, approver, inbox | api-ess | OK |
 | T7 | IDP / Talent Development (EKO mentor, TEGUH mentee), Face Card TEGUH dilihat EKO | api-ess | OK |
 | T8 | PTK: `vacant_positions` (5 slot) → buat PTK2026120006 (slot 396 Crewing, `CON`) → approver FITRI (slot 500) dihitung dari SO HRIS → FITRI setujui 1/1 → tampil di HRIS Recruitment `waiting_od` | api-ess, portal, HRIS | OK |
@@ -115,7 +118,7 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 - **Mobile:** setelah OM issue tiket, detail trip yang sudah terbuka tidak berubah sampai dibuka ulang (tarik ke bawah tidak memicu muat ulang di tab Transport). Sama dengan versi lama; tidak diubah.
 - **PTK `perusahaan` kosong** di daftar HRIS untuk PTK yang belum diproses (juga PTK2026120003/0004 lama). Bukan karena OPSI 2.
 - **Cache yang tersisa bukan data HRIS:** hak akses dari api-users-new (`AccessKeyService`, 60 dtk), device pintu, bahasa user, id klien unggah IDP. Tidak termasuk OPSI 2.
-- **Dashboard BT "Where tickets/hotels were booked" selalu "Not recorded"** (T5d): kartu ini membaca `kode_dinas_media` per penumpang, tetapi form Issue (HRIS 101 dan app Flutter lama) tidak punya isian media; yang disimpan hanya Travel Agent (`kode_travel_agent`, mis. TRAVELOKA). Di DB `main` lokal juga 33/33 baris kosong. Perilaku lama, bukan karena OPSI 2; tidak diubah (perlu keputusan: tambah isian media di Issue, atau kartu membaca Travel Agent).
+- **Dashboard BT "Where tickets/hotels were booked"** (T5d): dulu selalu "Not recorded" karena membaca media pemesanan yang tidak pernah diisi (sama dengan app lama). Diputuskan pengguna 12-12: kartu membaca Travel Agent (bagian 2.4, T5e). Baris yang dibook tanpa travel agent tetap "Not recorded".
 - **HRIS mati = layar ESS/portal error** (sebelumnya masih menjawab dari salinan). Ini konsekuensi opsi 2 yang sudah disetujui.
 
 ## 5. Perubahan field & kontrak data (untuk developer / AI)
@@ -130,6 +133,7 @@ Setiap uji di atas dicek: log api-ess tanpa "every employee" (penanda query yang
 | api-ess env | `HRIS_CACHE_DATABASE` tidak dipakai lagi (boleh dihapus dari `.env`). Koneksi bawaan (dan `hr_master`/`hr_transaksi` lama di config) kini membuka `DB_ESS_TRANSACTION_DATABASE`, karena hanya menjalankan query dengan nama tabel ESS lengkap. Kunci API v1 api-ess tetap sama. |
 | api-ess perintah | `php artisan hris:cache-sync` dihapus; cron scheduler tetap dibutuhkan untuk job lain (door sync, pengingat). |
 | Portal / api-users-new | bentuk respons tidak berubah; hanya cache dihapus. |
+| BT Dashboard `GET dashboard_dinas` `channels.ticket[]` / `channels.hotel[]` | bentuk sama (`nama`, `count`, `amount`); `nama` kini nama Travel Agent (master Transport Operator, atau teks ketikan), bukan nama media. Kolom `kode_dinas_media` tidak dibaca dashboard lagi. |
 | Frontend BT | aturan dialog: `DECIDE = /\b(approve|approval|reject|accept|decline|setujui|tolak)\b/i` pada judul `#mdt` atau tombol `.mf button` → pop-up tengah di menu Business Trip. |
 
 ## 6. Production

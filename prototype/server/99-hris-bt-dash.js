@@ -94,10 +94,10 @@
   // routes, hotels
   const list=(t,rows,right,key)=>card(t,'Issued in the period',rows.length?rows.map(r=>'<div class="btd-row"><span>'+esc(r[key]||'')+'</span><span>'+esc(right(r))+'</span></div>').join(''):empty());
   const rh=list('Top routes',d.top_routes||[],r=>num(r.count)+' trips · '+money(r.amount),'route')+list('Top hotels',d.top_hotels||[],r=>num(r.nights)+' nights · '+money(r.amount),'nama');
-  // channels (media)
+  // channels (travel agent)
   const PAL=['#2563EB','#60A5FA','#6366F1','#A5B4FC','#F59E0B','#CBD5E1'],ch=d.channels||{};
   const chan=(t,unit,rows)=>{const tot=rows.reduce((a,r)=>a+int(r.amount),0),cnt=rows.reduce((a,r)=>a+int(r.count),0),col=(i,r)=>r.nama==='Not recorded'?'#E2E8F0':PAL[i%PAL.length];
-   return card(t,'Media at issue · '+cnt+' '+unit,rows.length?'<div class="btd-mix">'+rows.map((r,i)=>int(r.amount)>0?'<i style="flex:'+int(r.amount)+';background:'+col(i,r)+'" title="'+esc(r.nama)+'"></i>':'').join('')+'</div>'+
+   return card(t,'Travel agent · '+cnt+' '+unit,rows.length?'<div class="btd-mix">'+rows.map((r,i)=>int(r.amount)>0?'<i style="flex:'+int(r.amount)+';background:'+col(i,r)+'" title="'+esc(r.nama)+'"></i>':'').join('')+'</div>'+
     rows.map((r,i)=>'<div class="btd-ch"><i style="background:'+col(i,r)+'"></i><span class="n">'+esc(r.nama)+'</span><span class="c">'+num(r.count)+' '+unit+'</span><span class="a">'+money(r.amount)+'</span><span class="p">'+(tot?Math.round(int(r.amount)*100/tot)+'%':'-')+'</span></div>').join(''):empty())};
   // finance follow-up
   const f=d.finance||{},op=f.not_realised||{},ca=f.cancellations||{},rs=f.reschedules||{};
