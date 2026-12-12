@@ -91,9 +91,9 @@ Lingkungan: full-api lokal, yaitu HRIS :3390/:3389, api-ess :8211, dan login :82
 
 Semua template (MED-E, MED-F, MED-G) sudah dikembalikan ke setting semula; flag `nik_karyawan` suami FITRI dihapus lagi.
 
-## Observasi (belum diubah, butuh keputusan)
+## Observasi (tidak diubah)
 
-- **O1. Pindah pooled → per_person di tengah periode:** pemakaian lama dipotong hanya dari saldo karyawan, sedangkan saldo per anggota keluarga mulai penuh, sehingga total hak periode itu bertambah. Saat kembali ke pooled, saldo menjadi 0 karena pemakaian melebihi plafon. Logika ini sama dengan api-hris lama; perlu keputusan aturan bisnis.
+- **O1. Pindah pooled → per_person di tengah periode:** pemakaian lama dipotong hanya dari saldo karyawan, sedangkan saldo per anggota keluarga mulai penuh, sehingga total hak periode itu bertambah. Saat kembali ke pooled, saldo menjadi 0 karena pemakaian melebihi plafon. Logika ini sama dengan api-hris lama. **Keputusan pengguna 12-12-2026: dibiarkan (pilihan A)**; pergantian setting dianggap mulai baru.
 - **O2.** Saldo yang ditutup karena karyawan tidak lagi memenuhi syarat (S5) tetap mencatat pemakaian klaim yang kuitansinya sesudah tanggal tutup. Perilaku lama, tidak diubah.
 - **O3.** Untuk F7, bila saldo yang sama diganti oleh dua sumber berbeda (mis. PCN lalu edit template), baris riwayat pertama yang dipertahankan, sehingga Unpost sumber pertama mengembalikan ke data sebelum keduanya. Sebelumnya kasus ini gagal total.
 - **O4.** `MedicalGoldenTicketTest` (api-ess) gagal 3 test **sebelum dan sesudah** perubahan ini (fixture memakai NIK yang tidak ada di salinan HRIS); bukan regresi.
