@@ -1,58 +1,78 @@
 /* ===== The user's answers of 12-12-2026 =====
-   1. Loan Type › Allowed Locations / Allowed Job Levels: a loan type may be limited to work locations and job levels (empty =
-      any). The server refuses a loan of an employee outside them at save and upload (LoanModule::problems).
+   1. Loan Type › Members: work locations and job levels added one by one (none = any). The server refuses a loan of an employee outside them at save and upload (LoanModule::problems).
    2. Business Group › BPC rules: the leave travel allowance counts the living family members when the Payroll Policy says
       "Employee and living family (Business Group)": spouse (Yes/No), parents (No/Yes), maximum children and the age limit of a
       child in years (empty = no limit).
-   3. Salary Template › Members: rows of company, work location and employment type (none ticked = any; the row that matches
-      the most ticked lists wins). New Employee takes the template of the row (setting salTplMem). */
+   3. Salary Template › Members tab: every template chooses its combination (Company, Work Location, Employment Type); a
+      member row gives one code of each; the row that matches the most parts wins. New Employee takes it (setting salTplMem). */
 {
- const ck179=(t,k,i,R,on,ed,chg)=>'<div class="lbl"><span>'+t+' <span class="mut small">(none ticked = any)</span></span><div class="cks" style="max-height:180px;overflow:auto">'+
-  R.map(x=>'<label><input type="checkbox" data-chg="'+chg+'" data-i="'+i+'" data-k="'+k+'" value="'+esc(x[0])+'"'+(on.includes(x[0])?' checked':'')+(ed?'':' disabled')+'> '+esc(x[1])+'</label>').join('')+'</div></div>';
  const opts=r=>refRows(r).filter(x=>(x.aktif||x.status||'Active')!=='Inactive').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]);
  const list=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);
 
  /* ---- 2. Business Group: the BPC rules in the form ---- */
- {const c=CFG['/group_bisnis'];if(c&&!c.F.some(f=>f.k==='bpc_spouse'))c.F.push(...pform('BPC spouse counted#bpc_spouse:sel=Yes,No|BPC parents counted#bpc_parents:sel=No,Yes|BPC maximum children (empty = no limit)#bpc_child_max:num|BPC child counts below this age in years (empty = no limit)#bpc_child_age:num'))}
+ {const c=CFG['/group_bisnis'];if(c&&!c.F.some(f=>f.k==='bpc_spouse'))c.F.push(...pform('BPC spouse counted#bpc_spouse:sel=Yes,No|BPC parents counted#bpc_parents:sel=No,Yes|BPC maximum children (empty = no limit)#bpc_child_max:num|BPC child counts up to this age in years (empty = no limit)#bpc_child_age:num|BPC children only unmarried and not working#bpc_child_single:sel=No,Yes|BPC female employee counted alone#bpc_female_alone:sel=No,Yes|BPC maximum persons incl. the employee (empty = no limit)#bpc_max_persons:num'))}
 
- /* ---- 1. Loan Type › Allowed Locations / Job Levels (card under the list) ---- */
+ /* ---- 1. Loan Type › Allowed Locations / Job Levels: members added one by one (the user, 12-12-2026: "konsep spt loan
+    member"); no member = any ---- */
  const LT='/tipe_pinjaman',ltKey=t=>t.kode;
+ const mem179=(t,k,R,on,ed)=>{const nm=c=>(R.find(x=>x[0]===c)||[c,c])[1],free=R.filter(x=>!on.includes(x[0]));
+  return '<div><div class="row jb" style="margin-bottom:6px"><b>'+t+'</b><span class="mut small">'+(on.length?on.length+' member(s)':'no member = any')+'</span></div>'+
+   '<div class="tw"><table><thead><tr><th>Code · Name</th>'+(ed?'<th style="width:90px"></th>':'')+'</tr></thead><tbody>'+
+   (on.length?on.map((c,i)=>'<tr><td>'+esc(nm(c))+'</td>'+(ed?'<td>'+B('Remove','lt179del',{sm:1,i:'trash',id:k+':'+i})+'</td>':'')+'</tr>').join(''):'<tr><td class="mut"'+(ed?' colspan="2"':'')+'>Any '+t.toLowerCase()+'</td></tr>')+'</tbody></table></div>'+
+   (ed&&free.length?'<div class="row" style="gap:8px;margin-top:8px"><select id="lt179s_'+k+'" aria-label="'+t+' to add" style="max-width:360px">'+free.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('')+'</select>'+B('Add','lt179add',{sm:1,i:'plus',id:k})+'</div>':'')+'</div>'};
  const lt179=route=>{const P=pst(route),T=(DB[LT]||[]).filter(t=>(t.aktif||t.status||'Active')!=='Inactive');if(!T.length)return '';
   const sel=T.some(t=>ltKey(t)===P.ltk)?P.ltk:ltKey(T[0]);P.ltk=sel;const t=T.find(x=>ltKey(x)===sel)||{},ed=canBtn(LT,'Edit');
   if(!P.ltv||P.ltv.k!==sel)P.ltv={k:sel,loc:list(t.allowed_locations),lvl:list(t.allowed_levels)};
   const pick='<label class="row small" style="gap:6px"><b>Loan Type</b><select data-chg="lt179sel" data-keep>'+T.map(x=>'<option value="'+esc(ltKey(x))+'"'+(ltKey(x)===sel?' selected':'')+'>'+esc(ltKey(x)+' · '+(x.nama||''))+'</option>').join('')+'</select></label>';
-  return '<div style="margin-top:16px">'+card('Who may take '+esc(t.nama||sel),(P.ltv.loc.length?P.ltv.loc.length+' location(s)':'any location')+' · '+(P.ltv.lvl.length?P.ltv.lvl.length+' job level(s)':'any job level')+' · a loan of an employee outside them is refused at save and upload',
-   '<div style="padding:12px 16px;display:grid;gap:12px">'+ck179('Allowed Work Locations','loc',0,opts('/lokasi'),P.ltv.loc,ed,'lt179')+ck179('Allowed Job Levels','lvl',0,opts('/tingkat_jabatan'),P.ltv.lvl,ed,'lt179')+
-   (ed?'<div>'+B('Save','lt179save',{sm:1,p:1,i:'check'})+'</div>':'')+'</div>',pick)+'</div>'};
+  return '<div style="margin-top:16px">'+card('Members of '+esc(t.nama||sel),(P.ltv.loc.length?P.ltv.loc.length+' location(s)':'any location')+' · '+(P.ltv.lvl.length?P.ltv.lvl.length+' job level(s)':'any job level')+' · a loan of an employee outside them is refused at save and upload',
+   '<div style="padding:12px 16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">'+mem179('Work Location','loc',opts('/lokasi'),P.ltv.loc,ed)+mem179('Job Level','lvl',opts('/tingkat_jabatan'),P.ltv.lvl,ed)+'</div>'+
+   (ed?'<div style="padding:0 16px 12px">'+B('Save members','lt179save',{sm:1,p:1,i:'check'})+'</div>':''),pick)+'</div>'};
  CHG.lt179sel=el=>{const P=pst(LT);P.ltk=el.value;P.ltv=null;render()};
- CHG.lt179=el=>{const P=pst(LT);if(!P.ltv)return;const s=new Set(P.ltv[el.dataset.k]);el.checked?s.add(el.value):s.delete(el.value);P.ltv[el.dataset.k]=[...s]};
+ ACT.lt179add=k=>{const P=pst(LT),el=document.getElementById('lt179s_'+k);if(!P.ltv||!el||!el.value)return;if(!P.ltv[k].includes(el.value))P.ltv[k].push(el.value);render()};
+ ACT.lt179del=id=>{const P=pst(LT),[k,i]=String(id).split(':');if(P.ltv&&P.ltv[k]){P.ltv[k].splice(+i,1);render()}};
  ACT.lt179save=()=>{const P=pst(LT),old=(DB[LT]||[]).find(x=>ltKey(x)===(P.ltv&&P.ltv.k));if(!old)return;
   const r=Object.assign({},old,{allowed_locations:P.ltv.loc.join(','),allowed_levels:P.ltv.lvl.join(',')});
   srvWork('Saving on the server…',async()=>{let x;try{x=await srvSend(LT,r,old,srvId())}catch(e){return ()=>toast(e.message||'Could not save.','err')}
    if(!srvPut(LT,x))await srvLoad(LT);return ()=>{P.ltv=null;render();toast('Saved.')}}).then(f=>f&&f())};
 
- /* ---- 3. Salary Template › Members ---- */
- const ST='/template_gaji',KEY='salTplMem';XSET[ST]=[KEY];
+ /* ---- 3. Salary Template › Members: a tab next to the templates (the user, 12-12-2026). Every template chooses its
+    combination when it is made (Member Combination, e.g. Company + Work Location); its members are rows with one code of
+    each part of that combination and an optional Valid From. The server checks the rows (Membership::checkSalaryMembers). ---- */
+ const ST='/template_gaji',KEY='salTplMem',DIMS=[['Company','co','/perusahaan'],['Work Location','loc','/lokasi'],['Employment Type','typ','/tipe_karyawan']];
+ const COMBI=['Company','Company + Work Location','Company + Employment Type','Company + Work Location + Employment Type','Work Location','Work Location + Employment Type','Employment Type'];
+ XSET[ST]=[KEY];
+ {const c=CFG[ST];if(c&&!c.F.some(f=>f.k==='mem_dims'))c.F.push(...pform('Member Combination (for the Members tab)#mem_dims:sel='+COMBI.join(',')))}
  const rows=()=>DB[KEY]=Array.isArray(DB[KEY])?DB[KEY]:[];
- const st179=r=>{const P=pst(r),T=(DB[ST]||[]).filter(x=>(x.aktif||x.status||'Active')!=='Inactive');if(!T.length)return '';
-  const sel=T.some(x=>x.kode===P.stk)?P.stk:T[0].kode;P.stk=sel;const ed=canBtn(r,'Edit'),t=T.find(x=>x.kode===sel)||{},M=rows();
-  const mine=M.map((m,i)=>[m,i]).filter(([m])=>m.tpl===sel),CO=opts('/perusahaan'),LO=opts('/lokasi'),TY=opts('/tipe_karyawan');
-  const one=([m,i],n)=>'<div class="card" style="padding:12px 16px;display:grid;gap:12px"><div class="row jb"><b>Combination '+(n+1)+'</b>'+(ed?B('Remove','st179del',{sm:1,i:'trash',id:i}):'')+'</div>'+
-   ck179('Company','co',i,CO,m.co||[],ed,'st179')+ck179('Work Location','loc',i,LO,m.loc||[],ed,'st179')+ck179('Employment Type','typ',i,TY,m.typ||[],ed,'st179')+'</div>';
-  return '<div style="margin-top:16px">'+card('Members of '+esc(t.nama||sel),mine.length+' combination(s) · New Employee takes the template of the combination that matches the most ticked lists; with no combination at all the template is chosen by hand',
-   '<div style="padding:12px 16px;display:grid;gap:12px">'+(mine.length?mine.map(one).join(''):'<div class="mut">No combination yet.</div>')+
-   (ed?'<div class="row" style="gap:8px">'+B('Add combination','st179add',{sm:1,i:'plus',id:r})+B('Save combinations','st179save',{sm:1,p:1,i:'check'})+'</div>':'')+'</div>',
-   '<label class="row small" style="gap:6px"><b>Template</b><select data-chg="st179sel" data-r="'+r+'" data-keep>'+T.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>')+'</div>'};
+ const dimsOf=t=>String((t&&t.mem_dims)||'').split('+').map(s=>s.trim()).filter(Boolean).map(l=>DIMS.find(d=>d[0]===l)).filter(Boolean);
+ const st179=r=>{const P=pst(r),T=(DB[ST]||[]).filter(x=>(x.aktif||x.status||'Active')!=='Inactive');if(!T.length)return '<div class="mut">No salary template yet.</div>';
+  const sel=T.some(x=>x.kode===P.stk)?P.stk:T[0].kode;P.stk=sel;const ed=canBtn(r,'Edit'),t=T.find(x=>x.kode===sel)||{},D=dimsOf(t),M=rows();
+  const mine=M.map((m,i)=>[m,i]).filter(([m])=>m.tpl===sel),O={};DIMS.forEach(d=>O[d[1]]=opts(d[2]));
+  const nm=(k,c)=>(O[k].find(x=>x[0]===c)||[c,c])[1];
+  const pick='<label class="row small" style="gap:6px"><b>Template</b><select data-chg="st179sel" data-r="'+r+'" data-keep>'+T.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>';
+  if(!D.length)return card('Members of '+esc(t.nama||sel),'No member combination yet','<div class="banner" style="margin:12px 16px">Choose the Member Combination of this template first (Edit the template in the Salary Template tab), e.g. Company or Company + Work Location.</div>',pick);
+  const body='<div class="tw"><table><thead><tr><th style="width:50px">No</th>'+D.map(d=>'<th>'+d[0]+'</th>').join('')+'<th style="width:160px">Valid From</th>'+(ed?'<th style="width:90px"></th>':'')+'</tr></thead><tbody>'+
+   (mine.length?mine.map(([m,i],n)=>'<tr><td>'+(n+1)+'</td>'+D.map(d=>'<td>'+esc(nm(d[1],(m[d[1]]||[])[0]||''))+'</td>').join('')+'<td>'+(m.from?dmy(m.from):'<span class="mut">always</span>')+'</td>'+(ed?'<td>'+B('Remove','st179del',{sm:1,i:'trash',id:i})+'</td>':'')+'</tr>').join('')
+    :'<tr><td colspan="'+(D.length+2+(ed?1:0))+'" class="mut">No member yet.</td></tr>')+'</tbody></table></div>';
+  const add=ed?'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px">'+D.map(d=>'<label class="lbl" style="min-width:200px"><span>'+d[0]+'</span><select id="st179_'+d[1]+'">'+O[d[1]].map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('')+'</select></label>').join('')+
+   '<label class="lbl"><span>Valid From (empty = always)</span><input type="date" id="st179_from"></label>'+B('Add member','st179add',{sm:1,i:'plus',id:r})+B('Save members','st179save',{sm:1,p:1,i:'check'})+'</div>':'';
+  return card('Members of '+esc(t.nama||sel),'Combination: '+esc(t.mem_dims)+' · '+mine.length+' member(s) · New Employee takes the template of the member in force on the join date that matches the most parts; with no member in force the template is chosen by hand',body+add,pick)};
+ const stTabs=P=>'<div class="tabs" role="tablist" style="margin:0 0 16px">'+[['tpl','Salary Template'],['mem','Members']].map(x=>'<button role="tab" aria-selected="'+((P.stTab||'tpl')===x[0])+'" class="'+((P.stTab||'tpl')===x[0]?'on':'')+'" data-act="st179tab" data-id="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+ const afterPh=(h,ins)=>{const i=h.indexOf('<div class="ph">');if(i<0)return ins+h;let d=0,j=i;const re=/<\/?div\b/g;re.lastIndex=i;let m;while((m=re.exec(h))){d+=m[0]==='<div'?1:-1;if(!d){j=h.indexOf('>',m.index)+1;break}}return h.slice(0,j)+ins+h.slice(j)};
  CHG.st179sel=el=>{pst(el.dataset.r).stk=el.value;render()};
- CHG.st179=el=>{const m=rows()[+el.dataset.i];if(!m)return;const s=new Set(m[el.dataset.k]||[]);el.checked?s.add(el.value):s.delete(el.value);m[el.dataset.k]=[...s]};
- ACT.st179add=r=>{rows().push({tpl:pst(r).stk,co:[],loc:[],typ:[]});render()};
+ ACT.st179tab=id=>{pst(ST).stTab=id;render()};
+ ACT.st179add=r=>{const P=pst(r),t=(DB[ST]||[]).find(x=>x.kode===P.stk),D=dimsOf(t);if(!D.length)return;const m={tpl:P.stk,co:[],loc:[],typ:[]};
+  D.forEach(d=>{const el=document.getElementById('st179_'+d[1]);if(el&&el.value)m[d[1]]=[el.value]});const f=(document.getElementById('st179_from')||{}).value;if(f)m.from=f;
+  const key=x=>JSON.stringify([x.co||[],x.loc||[],x.typ||[],x.from||'']);if(rows().some(x=>key(x)===key(m))){toast('This combination and Valid From is already a member'+(rows().find(x=>key(x)===key(m)).tpl!==m.tpl?' of another template':'')+'.','err');return}
+  rows().push(m);render()};
  ACT.st179del=id=>{rows().splice(+id,1);render()};
  ACT.st179save=()=>{save();render()};
 
- /* the list pages keep their own screen; the cards come below them (Salary Template reads its setting first) */
+ /* the list pages keep their own screen; Loan Type gets the member card below it, Salary Template the Members tab */
  [[LT,lt179],[ST,st179]].forEach(([r,cardOf])=>{const own=SRVX[r];const me=p=>{
    if(p===ST){const st=xSetLoad(p);if(st==='wait')return srvWait(p);if(st==='err')return ph(srvName(p),'')+'<div class="banner" role="alert">'+esc(XSETV.err||'')+'</div>'}
-   let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return typeof h==='string'&&!S.drawer?h+cardOf(p):h};SRVX[r]=me});
+   if(p===ST&&!S.drawer&&pst(p).stTab==='mem')return ph(srvName(p),'Members of each salary template, by the combination the template chose')+stTabs(pst(p))+st179(p);
+   let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}
+   if(typeof h!=='string'||S.drawer)return h;return p===ST?afterPh(h,stTabs(pst(p))):h+cardOf(p)};SRVX[r]=me});
 
  /* New Employee: the salary template follows the members when they are set */
  {const c=typeof NEW!=='undefined'&&CFG[NEW];if(c)c.F.forEach(f=>{if(f.k==='salary_tpl')f.l='Salary Template (from Salary Template › Members when set)'})}
