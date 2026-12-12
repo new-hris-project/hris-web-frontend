@@ -163,4 +163,12 @@ Hanya file test yang berubah; kode aplikasi dan skema DB tidak berubah. Suite ap
 | U7 | DinasConfigurationSql membaca `docs/sql/2026-11-04-dinas-*.sql` yang disimpan di api-hris, bukan di repo ini | Dilewati (skip) bila file tidak ada | 2 dilewati |
 | U8 | DinasFileAvailability: folder file sekarang dari `FILE_STORAGE_PATH` | Test memakai folder storage aplikasi sebagai root | 1 |
 
-**Masih gagal (9, butuh keputusan):** `DinasBookingRoundTest` (6) dan `MedicalGoldenTicketTest` (3) memakai database sungguhan dan karyawan tertentu (9900000002, 9900000006) yang ada di database dev rekan tetapi tidak ada di data lokal; sebagian test juga mengubah data atasan karyawan, yang sejak opsi 2 hanya bisa diubah di HRIS. Perbaikannya = menulis ulang test ini ke database memori (seperti U1).
+**Lanjutan: 9 test terakhir ditulis ulang (permintaan pengguna) → suite api-ess 730 lolos, 0 gagal, 3 dilewati.**
+
+| No | Test | Sebelum | Sesudah |
+|---|---|---|---|
+| U9 | `MedicalGoldenTicketTest` (3) | Memakai NIK tetap 9900000006 dan expense EXP001 (hanya ada di database dev rekan); transaksi test bentrok dengan transaksi `create_medical` karena koneksi default dan `ess_transaction` = database yang sama | Karyawan dipilih dari data: punya saldo MT001 yang bisa diklaim + atasan; expense dari template saldonya (atau master). Transaksi test dibuka di koneksi default saja, sehingga transaksi `create_medical` menjadi savepoint. Dilewati (bukan gagal) bila data tidak punya karyawan seperti itu |
+| U10 | `DinasBookingRoundTest` (6) | Test mengubah atasan karyawan dengan menyimpan `mst_biodata`, padahal sejak opsi 2 data HRIS hanya-baca di api-ess | `tests/Support/OverlayHrisLive.php` baru: data HRIS tetap dari API HRIS, test hanya menimpa kolom karyawan tertentu di memori permintaan (mis. "A bawahan B"). Tidak ada yang ditulis ke HRIS |
+| U11 | `DinasBookingRoundTest` refund trip | Test belum mengirim metode pembayaran, padahal aturan refund sekarang mewajibkannya | Metode pembayaran aktif dari master ikut dikirim |
+
+Data uji tidak tertinggal (trip `BTEST*` dan klaim "ticket test" = 0 baris). Kode aplikasi dan skema DB tidak berubah.
