@@ -91,7 +91,7 @@ Data / setting lokal (bukan kode):
 | O-8 | Kontak darurat hanya ayah/ibu/istri/anak (`HrisTransfer::RELATIONS`) | sama dengan `main` |
 | O-9 | Generate Salary by Criteria TGUJI/C3 kosong | data (tidak ada baris kriteria untuk C3) |
 | O-10 | Email kandidat/ESS gagal lokal (tanpa SMTP) | `TODO/SETTING-EMAIL.md` |
-| O-11 | **F1 belum selesai:** penarik ESS di HRIS (`Bridge/EssLeavePull`, `EssPermitPull`, `EssMedicalPull`, `EssAttendancePull`) masih membaca database ESS langsung lewat `hris_ess.connection`. Keputusan full-api: HRIS mengambil hasil final lewat API ESS | tugas lanjutan (endpoint api-ess + penarik baru); lokal `HRIS_ESS` off |
+| O-11 | **F1 belum selesai:** penarik ESS di HRIS (`Bridge/EssLeavePull`, `EssPermitPull`, `EssMedicalPull`, `EssAttendancePull`) masih membaca database ESS langsung lewat `hris_ess.connection`. Keputusan full-api: HRIS mengambil hasil final lewat API ESS | **SELESAI 12-12-2026:** api-ess `hris/pull_final` + `hris/pull_gone`, penarik lewat `EssPullSource` (QA-FULL-API-MODUL-HRIS bagian 14) |
 | O-12 | Pratinjau slip di mobile butuh password login | tidak diuji (isi slip sudah dibanding di QA-FULL-API-MODUL-HRIS bagian 11: I60/I62 menunggu rekan) |
 
 ## 5. Perubahan field & kontrak data (untuk developer / AI)

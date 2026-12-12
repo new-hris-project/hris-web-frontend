@@ -319,3 +319,37 @@ Rekan menambahkan cut-off khusus per bulan Salary saat Generate (commit `771d601
 | Bulan Salary dengan `cutoff_date` | tetap Policy | `cutoff_date` bulan itu, `cutoff_day` = hari + 1 |
 
 Test `ApiPublicDataTest::test_the_payroll_cutoff_of_a_month` ditambah (7 OK); `PayrollTest` rekan 23 OK. Bentuk respons tidak berubah. Skema DB tidak berubah.
+
+## 14. Penarik ESS HRIS lewat API ESS (12-12-2026, F1)
+
+`hris:ess-pull` (cuti, izin, koreksi absensi, klaim Medical yang final di ESS → HRIS) sebelumnya membaca tabel ESS langsung lewat koneksi `hris_ess.connection` / `master_connection`. Ini melanggar aturan full-api (satu pemilik per database). Sekarang HRIS bertanya ke api-ess.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Sumber data penarik | query `trn_cuti(_detail)`, `trn_izin(_detail)`, `mst_activity`, `trn_attendance`, `trn_medical` di DB ESS | api-ess `POST hris/pull_final` + `POST hris/pull_gone` (`X-Service-Key`, `HrisOnBehalf:service`, tanpa X-Nik) lewat `App\Services\Hris\Bridge\EssPullSource` |
+| Aturan "final" / "batal" | di HRIS | sama persis, dipindah ke api-ess `Hris\HrisPullController` |
+| Config HRIS | `hris_ess.connection`, `prefix`, `master_connection` (env `HRIS_ESS_CONNECTION`, `HRIS_ESS_PREFIX`, `HRIS_ESS_MASTER_CONNECTION`) | dihapus; memakai `HRIS_ESS_API_URL` + `HRIS_ESS_SERVICE_KEY` (sudah ada untuk Request Leave/Time) |
+| Penulisan ke HRIS (transaksi, `ess_links`, `/medical_claim_payroll`, `attendance_days`) | | tidak berubah |
+
+### Perubahan field & kontrak data (untuk developer / AI)
+
+- **api-ess baru `POST /api/hris/pull_final`** body `{kind: leave|permit|attendance|medical, from: Y-m-d, done: [id sudah diambil, string], limit: 1..1000 (200)}` → `{data: {rows: [...], activities?}}`:
+  - `leave`: `{id:int, nik, reason, days:[{date, tipe}]}`; final = approved, tidak rejected/canceled, dan `approved_final_at` terisi bila ada hari `potong_gaji`; ada hari ≥ `from`.
+  - `permit`: `{id:int, nik, reason, days:[{date, kode_activity, start_time, end_time}]}` + `activities: {kode: {nama, is_cuti_tidak_dibayar:int, is_late:int}}`.
+  - `attendance`: `{id:int, nik, date, time_in, time_out}`; final = `approved_hrd_at`, tidak ditolak atasan/HR, tidak canceled, `date ≥ from`.
+  - `medical`: `{id:string, nik, kode_medical_type, tgl_dokumen, klaim_total, klaim_total_penyesuaian, approved_hrd_at}`; final = disetujui HR, tidak ditolak/canceled/cancel approved, `pembayaran_muka = Employee`, `approved_hrd_at ≥ from`.
+- **api-ess baru `POST /api/hris/pull_gone`** body `{kind, ids: [string], limit}` → `{data: {rows: [{id, nik, date}]}}` (`date` hanya untuk attendance): yang dibatalkan/ditolak sejak diambil.
+- HRIS: `EssLeavePull::runs(object $head)` (dulu `runs(int $id)`), `finalNotTaken()`/`canceledTaken()` mengembalikan array; `EssAttendancePull::reverse(object $r)` (dulu `int $id`); konstruktor keempat penarik menerima `EssPullSource`.
+- Test HRIS memakai `tests/Feature/Hris/TableEssPullSource.php` (jawaban seperti api-ess dari tabel uji).
+
+### Hasil uji
+
+| Uji | Hasil |
+|---|---|
+| Test HRIS `EssLeavePullTest` 2, `EssPermitPullTest` 1, `EssAttendancePullTest` 1, `EssMedicalPullTest` 4 | OK |
+| Test api-ess `HrisOnBehalfTest` 4 (daftar rute `hris/*` ditambah), `CheckAccessTest` 12 | OK |
+| `pull_final`/`pull_gone` lokal vs query langsung ke `ess_transaction_api` (dari 2026-01-01): cuti 61, izin 3 (ACT005), koreksi absensi 0, medical 3 klaim; batal cuti 58,60,90,112, izin 32 | sama persis |
+| `done` dihormati (cuti 61 / izin 3 yang sudah diambil tidak diambil lagi) | OK |
+| `hris:ess-pull` nyata (`HRIS_ESS=on`, user `qatest`): medical 2 klaim baru → `/medical_claim_payroll` Open periode 2026-12; jalan kedua 0 diambil | OK |
+
+Skema DB tidak berubah.
