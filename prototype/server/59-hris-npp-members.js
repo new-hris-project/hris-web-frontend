@@ -21,7 +21,7 @@
   let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+nmCard(p)};SRVX[r]=me});
 }
 /* New Employee: KPP and the BU BPJS are set by the combinations when the employee is posted (the user, 05-12-2026) */
-{const c=CFG[NEW];if(c)c.F.forEach(f=>{const L={nh_kpp:'KPP',nh_kesbu:'BPJS Kesehatan NPP',nh_tknpp:'BPJS Ketenagakerjaan NPP'}[f.k];if(L){f.l=L+' (automatic from the combination on Post)';f.req=false}})}
+{const c=CFG[NEW];if(c)c.F.forEach(f=>{const L={nh_kpp:'KPP',nh_kesbu:'BPJS Kesehatan NPP',nh_tknpp:'BPJS Ketenagakerjaan NPP'}[f.k];if(L){f.l=L+' (automatic from the combination, set by the server on Save)';f.req=false}})}
 /* KPP Master › Company · Location · Level: a KPP can have several combinations (as Blue: KP01 levels A–E to one KPP, F–I to another) */
 {
  const KM=()=>DB.kppMem=Array.isArray(DB.kppMem)?DB.kppMem:[];
