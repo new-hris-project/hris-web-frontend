@@ -1,0 +1,7 @@
+/* ===== Status filter without "To process" (the user, 13-12-2026: "To process itu sptnya tdk berguna") =====
+ * A transaction list opens on "All statuses"; the other choices stay (In Progress, Approved, Posted, Cancelled / Rejected,
+ * Drafts). Whatever still sets "To process" (Home To-do, after an upload or a save) shows "All statuses" instead. The period
+ * still filters every choice; Home To-do clears the period itself. */
+const stAll181=r=>{if(!SRV.types[r])return;const P=pst(r);P.__todo37=1;if(!P.ttab||P.ttab==='Todo')P.ttab='All'};
+const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(this,arguments);
+ return typeof h==='string'?h.replace(/<option value="Todo"[^>]*>[^<]*<\/option>/g,''):h};
