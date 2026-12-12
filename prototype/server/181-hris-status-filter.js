@@ -5,3 +5,9 @@
 const stAll181=r=>{if(!SRV.types[r])return;const P=pst(r);P.__todo37=1;if(!P.ttab||P.ttab==='Todo')P.ttab='All'};
 const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(this,arguments);
  return typeof h==='string'?h.replace(/<option value="Todo"[^>]*>[^<]*<\/option>/g,''):h};
+/* before the paged loader is ready (the first open after a reload), "All statuses" would read every record of the years
+ * (24,000 PCN: the page stayed on "Loading data"); that first read takes In Progress only, and the paged read of All
+ * statuses follows as soon as the server is ready */
+const _srvLoad181=srvLoad;srvLoad=async function(route){const P=SRV.types[route]?pst(route):null;
+ if(!P||P.ttab!=='All'||xpOn(route))return _srvLoad181.apply(this,arguments);
+ P.ttab='Open';try{return await _srvLoad181.apply(this,arguments)}finally{P.ttab='All';XPKEY[route]='';if(XP2[route])XP2[route].key=''}};
