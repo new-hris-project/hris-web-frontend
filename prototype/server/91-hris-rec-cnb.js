@@ -50,7 +50,7 @@
     headers:Object.assign({Accept:'application/pdf,application/json'},o.method&&o.method!=='GET'?{'Content-Type':'application/json','X-CSRF-Token':(SRV.me||{}).csrf_token||''}:{}),body:o.method&&o.method!=='GET'?JSON.stringify(o.body||{}):undefined});
    const cd=r.headers.get('Content-Disposition')||'';
    if(!r.ok||!/attachment/i.test(cd)){let m='The file could not be opened.';try{const j=await r.json();m=j.message||m}catch(e){}throw new Error(m)}
-   const b=await r.blob(),u=URL.createObjectURL(b);
+   const b0=await r.blob(),u=URL.createObjectURL(safeBlob([b0],b0.type));
    if(w){w.location.href=u}else{const a=document.createElement('a');a.href=u;a.download=(cd.match(/filename="?([^";]+)"?/i)||[])[1]||o.name||'file';document.body.appendChild(a);a.click();a.remove()}
    setTimeout(()=>URL.revokeObjectURL(u),60000)}
   catch(e){if(w)w.close();toast(esc(e.message),'err')}};

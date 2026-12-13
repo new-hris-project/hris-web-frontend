@@ -62,8 +62,13 @@ const refFind=(r,v)=>{const A=DB[r];if(!A||!A.length||v===undefined||v===null)re
 const S={v:'/personal_data_center',open:new Set(),col:false,dd:null,mob:false,auth:true,P:{},drawer:null,modal:null,cmd:null};
 const pst=r=>S.P[r]||(S.P[r]={q:'',pg:1,tab:0,sel:new Set(),f:{}});
 let DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+/* A toast takes a little markup from the code (b, i, strong, em, br, code) but never from data: the message of a server answer can carry text a person typed, so every other tag and every attribute is dropped (pentest 13-12-2026) */
+function toastHtml(m){const t=document.createElement('template');t.innerHTML=String(m==null?'':m);const ok={B:1,I:1,STRONG:1,EM:1,BR:1,CODE:1};
+ (function clean(n){Array.from(n.childNodes).forEach(c=>{if(c.nodeType===3)return;if(c.nodeType!==1||!ok[c.tagName]){c.replaceWith(document.createTextNode(c.textContent||''));return}
+  Array.from(c.attributes).forEach(a=>{if(!(c.tagName==='CODE'&&a.name==='style'&&a.value==='user-select:all;word-break:break-all'))c.removeAttribute(a.name)});clean(c)})})(t.content);
+ return t.innerHTML}
 function toast(m,kind){let w=document.querySelector('.toastw');if(!w){w=document.createElement('div');w.className='toastw';w.setAttribute('role','status');document.body.appendChild(w)}
- const t=document.createElement('div');t.className='toast';t.innerHTML='<span style="display:flex;color:'+(kind==='err'?'#FCA5A5':'#86EFAC')+'">'+ic(kind==='err'?'alert':'check',17)+'</span><span>'+m+'</span>';w.appendChild(t);setTimeout(()=>t.remove(),4000)}
+ const t=document.createElement('div');t.className='toast';t.innerHTML='<span style="display:flex;color:'+(kind==='err'?'#FCA5A5':'#86EFAC')+'">'+ic(kind==='err'?'alert':'check',17)+'</span><span>'+toastHtml(m)+'</span>';w.appendChild(t);setTimeout(()=>t.remove(),4000)}
 
 /* ===== formatting ===== */
 const OKV=['Active','Approved','Open','Yes','Posted','Disetujui','accept','Issued','Paid','Sesuai','Matched','Approved by Manager','Completed','Processed'],WAV=['Waiting Approval','Submitted','Menunggu','draft','Waiting Leader','Revised','To Process','Not booked'],BAV=['Rejected','Inactive','No','Canceled','Cancelled','Dikembalikan','failed','Closed','Tidak sesuai','Not matched','Canceled by Employee'];

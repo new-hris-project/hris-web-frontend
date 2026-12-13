@@ -435,7 +435,7 @@
   try{const r=await fetch('/hris-api/business-trip/dinas_file?type='+enc(type)+'&id='+enc(fid)+(fp?'&file_path='+enc(fp):''),{credentials:'same-origin',cache:'no-store'});
    const ct=r.headers.get('Content-Type')||'';
    if(!r.ok||/json/.test(ct)){let m='File not found';try{const j=await r.json();m=j.message||m}catch(e){}throw new Error(m)}
-   const u=URL.createObjectURL(await r.blob());if(w)w.location=u;else window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
+   const bl=await r.blob(),u=URL.createObjectURL(safeBlob([bl],bl.type));if(w)w.location=u;else window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
   catch(e){if(w)w.close();btOops(e)}};
 
  /* ---------- form helpers ---------- */

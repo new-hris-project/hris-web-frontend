@@ -120,7 +120,7 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
  ACT.mcsel=id=>{const [r,x]=rowOf(id);if(!x)return;xp(r).sel=x.id;loadPlafon(x.nik).then(v=>{x._pl=v;if(S.v===r)render()});render()};
  RECINP.mcq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;P.sel=null;refresh(r)},400)};
  ACT.mcfile=async path=>{const w=window.open('','_blank');try{const j0=await medApi('GET','ess_file?file_path='+enc(path)),j=j0.data||j0;const b=atob(j.file||''),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-   const url=URL.createObjectURL(new Blob([u],{type:j.mime_type||'application/octet-stream'}));if(w)w.location=url;else window.open(url,'_blank')}catch(e){if(w)w.close();toast(e.message,'err')}};
+   const url=URL.createObjectURL(safeBlob([u],j.mime_type));if(w)w.location=url;else window.open(url,'_blank')}catch(e){if(w)w.close();toast(e.message,'err')}};
  /* full detail (dialog_medical_claim_detail.dart) */
  ACT.mcfull=id=>{const [,x]=rowOf(id);if(x)openModal({k:'mcfull',x})};
  /* approve / reject (screen_ess_medical_claim.dart) */
