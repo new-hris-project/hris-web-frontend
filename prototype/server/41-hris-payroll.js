@@ -289,7 +289,7 @@ PMOK.xgen=(o,M)=>{if(!xgCoPicked().length){toast('Choose at least one company.',
   * (the user, 09-12-2026). A month without results yet is generated whole. */
  const emp=type!=='Salary'?[]:P.csel&&P.csel.size?[...P.csel]:run&&run.employees>0&&P.cand?P.cand.map(x=>x.employee_no):[];
  if(type==='Salary'&&run&&run.employees>0&&P.cand&&!emp.length){toast('Every employee of this month is calculated.','err');return}
- const body=Object.assign({type,period:P.per,companies:xgCoPicked(),limit:XPART},type==='THR'?{code:o.code,cutoff:o.cutoff}:type==='Salary'&&o.cutoff?{cutoff:o.cutoff}:{},emp.length?{employees:emp}:{});
+ const body=Object.assign({type,period:P.per,companies:xgCoPicked(),limit:type==='THR'?1000:XPART},type==='THR'?{code:o.code,cutoff:o.cutoff}:type==='Salary'&&o.cutoff?{cutoff:o.cutoff}:{},emp.length?{employees:emp}:{});
  xDo(r,'Calculating on the server…',async()=>{let n=0,x={next:0};const errs=[];do{x=await sapi('POST','payroll/generate',Object.assign({},body,{after:x.next}));n+=x.employees;(x.errors||[]).forEach(e=>errs.push(e));srvBusy('Calculating…')}while(x.next!=null);x.employees=n;x.errs=errs;return x},
   x=>{P.run=x.id;P.errs=x.errs||[];P.csel=new Set();P.vt=P.errs.length?'err':'proc';return x.employees+' employee(s) calculated.'+(P.errs.length?' '+P.errs.length+' failed: see Message Error.':'')})};
 CHG.xpps=el=>{Object.assign(xp(el.dataset.r),{ps:+el.value||25,pg:1});xAgain(el.dataset.r)};
