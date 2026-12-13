@@ -31,9 +31,15 @@ Skema database: **tidak berubah**.
 - Tidak ada field baru. Respons berubah hanya: (a) `GET business-trip/dinas_notification` untuk user dengan data scope kini hanya berisi notifikasi trip karyawan dalam scope (baris tanpa NIK / kandidat tetap); (b) respons proxy yang berisi `nik_staff` di luar scope = 403 `DATA_SCOPE` (record tunggal) atau baris dibuang (daftar); (c) `POST api-users-new /api/login` dapat menjawab HTTP 429 dengan pesan "Too many login attempts, please try again in a few minutes".
 - Test: `BusinessTripTest` 8 OK (94 assertion; ditambah `nik_staff`).
 
+## 3b. Perbaikan kinerja `leave/balances` (13-12-2026, sore)
+
+- **Penyebab:** api-ess `hris/leave_balances` memanggil `LeaveSaldoService::yearRows` per karyawan, dan `CutiPlafonService::amounts` membaca biodata (riwayat tingkat jabatan + perusahaan) karyawan itu dari API HRIS satu per satu. 192 karyawan = 209 panggilan HTTP ke HRIS; database hanya 0,45 dtk dari total 7,5 dtk. Waktu habis menunggu HRIS.
+- **Sebelum -> Sesudah:** `CutiPlafonService::preload(array $niks)` membaca biodata semua NIK sekaligus (satu `whereIn`), dipanggil `LeaveController::hris_leave_balances` sebelum loop; `CutiPlafonService` didaftarkan `scoped` di `AppServiceProvider` agar cache hidup satu request/job saja. 7,5 dtk -> 0,85 dtk (panggilan HTTP 209 -> 18). Respons identik (47.961 byte sebelum dan sesudah; 192 baris, entitled 2863, balance 2809). Test cuti api-ess 26 OK.
+- Kontrak data tidak berubah. Skema DB tidak berubah.
+
 ## 4. Temuan terbuka / untuk keputusan
 
-1. **Kinerja `leave/balances` tanpa halaman:** 7,5 dtk untuk 194 karyawan (layar Leave Regulation / Adjust / Schedule memuat semua saldo per tahun). Dengan karyawan production yang jauh lebih banyak bisa timeout (502). Usul: layar-layar itu memakai `leave/balances?page=` atau per NIK.
+1. (SELESAI, lihat 3b) **Kinerja `leave/balances` tanpa halaman:** 7,5 dtk untuk 194 karyawan (layar Leave Regulation / Adjust / Schedule memuat semua saldo per tahun). Dengan karyawan production yang jauh lebih banyak bisa timeout (502). Usul: layar-layar itu memakai `leave/balances?page=` atau per NIK.
 2. Login HRIS: akun ada = LOCKED 423 setelah 5x salah, akun tidak ada = 401 terus (bisa menebak user ID). Milik rekan.
 3. Login mobile memakai password tersimpan terenkripsi (dapat didekripsi) dan perbandingan `==`; bukan perubahan kita, disebut untuk rekan.
 4. Sapuan klik memunculkan `TypeError ... 'mcus'` dari `mcu()` di file Recruitment MCU bila handler MCU terpanggil di luar halaman Process (artefak uji otomatis; tidak dapat dipicu pemakai).
