@@ -18,7 +18,7 @@ const XSAL={d:{},wait:{},at:''};
 /* loads the salaries of a date; false while they are loading, text when it failed */
 function xSal(date){if(XSAL.d[date])return typeof XSAL.d[date]==='string'?XSAL.d[date]:true;if(!XSAL.wait[date]){XSAL.wait[date]=1;sapi('GET','salaries?date='+date).then(L_=>{const m={};L_.forEach(x=>{m[x.employee_no]=x});XSAL.d[date]=m},e=>{XSAL.d[date]=e.message}).then(()=>{delete XSAL.wait[date];
   const D=S.drawer;if(D&&D.r===SKR&&document.getElementById('frm'))D.vals=Object.assign({},D.vals,readForm());if([SKR,'/current_salary','/severance','/employee_movement','/new_employee'].includes(S.v))render()})}return false}
-const xSalOf=(nik,date)=>{const m=XSAL.d[date];return m&&typeof m==='object'?m[nik]:null};
+const xSalOf=(nik,date)=>{const m=XSAL.d[date],x=m&&typeof m==='object'?m[nik]:null;if(x)return x;const o=XSAL.e&&XSAL.e[date+'|'+nik];return o&&typeof o==='object'?o:null};
 const xSkDate=()=>{const D=S.drawer,v=D&&D.vals&&D.vals.tanggal_efektif,r=D&&D.r===SKR&&D.id?rowOf(SKR,D.id):null,d=v||(r&&r.tanggal_efektif)||TODAY;return /^\d{4}-\d\d-\d\d$/.test(d)?d:TODAY};
 const _indBefore44=indBefore37;indBefore37=function(nik,d){const x=xSalOf(nik,d);return x?Object.assign({},x.items):_indBefore44.apply(this,arguments)};
 tplOfEmp=function(e){const x=e&&xSalOf(e.nik,XSAL.at||TODAY),t=x&&x.template&&refFind('/template_gaji',x.template);return t&&tplForCo(t,e.kode_perusahaan)?t:undefined};
@@ -68,3 +68,18 @@ ACT.xcsdet=id=>{const e=(DB[SRVPDC]||[]).find(x=>String(x.nik)===String(id));if(
  srvWork('Loading…',()=>sapi('GET','employees/'+e.id+'/salary-package?period='+PERIOD).then(d=>()=>{const R=[['I01','Basic Salary',+d.basic||0]].concat(Object.entries(d.items||{}).map(([k,v])=>[k,nmOf('/komponen_gaji',k)||k,+v])),tot=R.reduce((a,x)=>a+x[2],0);
   S.modal={k:'info',t:esc(e.nama),w:640,b:'<div class="mut small">'+esc(e.nik)+' · '+esc(e.posisi||'')+' · '+esc(e.department||'')+'</div>'+kv37([['Salary Template',d.template?(d.template+(nmOf('/template_gaji',d.template)&&nmOf('/template_gaji',d.template)!==d.template?' · '+nmOf('/template_gaji',d.template):'')):''],['Effective Date',d.effective?dfmt(d.effective):'—']])+
    xTable([['Code'],['Salary Component'],['Amount / month',1]],R.map(x=>'<tr><td class="mut">'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td class="r">'+xAmt(x[2])+'</td></tr>'))+'<div class="row jb" style="margin-top:12px"><b>Total gross</b><b>'+xAmt(tot)+'</b></div>'};render()},er=>()=>srvInfo('Not opened',[er.message]))).then(f=>f&&f())};
+/* the Individual Salary Changes form reads the salary of its one employee, not of the whole company (19,000 employees took
+   seconds on every edit; the user, 13-12-2026: "bagian bawah loadingnya lama sekali") */
+XSAL.e={};
+function xSal1(date,nik){if(XSAL.d[date])return xSal(date);if(!nik)return true;const k=date+'|'+nik,m=XSAL.e[k];if(m)return typeof m==='string'?m:true;
+ if(!XSAL.wait[k]){XSAL.wait[k]=1;sapi('GET','salaries?date='+date+'&employee_no='+encodeURIComponent(nik)).then(L_=>{XSAL.e[k]=L_.find(x=>x.employee_no===nik)||{employee_no:nik,basic:'0',items:{}}},e=>{XSAL.e[k]=e.message}).then(()=>{delete XSAL.wait[k];
+  const D=S.drawer;if(D&&D.r===SKR&&document.getElementById('frm'))D.vals=Object.assign({},D.vals,readForm());if(S.v===SKR)render()})}return false}
+{const skNik=()=>{const D=S.drawer,r=D&&D.id?rowOf(SKR,D.id):null;return (D&&D.vals&&D.vals.nik)||(r&&r.nik)||''};
+ const _in=inp;inp=function(f,v){const D=S.drawer;if(!D||D.r!==SKR||S.modal||!['sk_items','salary_tpl'].includes(f.k))return _in.apply(this,arguments);
+  const date=xSkDate();if(XSAL.d[date]||xSal1(date,skNik())!==true)return _in.apply(this,arguments);
+  /* the one employee is loaded: let the form see it as loaded */
+  XSAL.d[date]={__one:1};try{return _in.apply(this,arguments)}finally{delete XSAL.d[date]}};
+ const _va=validate;validate=function(route){if(route!==SKR)return _va.apply(this,arguments);const v=arguments[1]||{},date=v.tanggal_efektif||TODAY,nik=v.nik||skNik();
+  if(!/^\d{4}-\d\d-\d\d$/.test(date)||XSAL.d[date])return _va.apply(this,arguments);const ok=xSal1(date,nik);if(ok!==true)return Object.assign(_va.apply(this,arguments)||{},{tanggal_efektif:ok===false?'The salary of this date is still loading. Save again in a moment.':ok});
+  XSAL.d[date]={__one:1};try{return _va.apply(this,arguments)}finally{delete XSAL.d[date]}};
+ const _l=srvLoad;srvLoad=function(route){if(route===SKR||route===NEW)XSAL.e={};return _l.apply(this,arguments)}}
