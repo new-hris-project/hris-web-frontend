@@ -43,3 +43,17 @@ Skema database: **tidak berubah**.
 2. Login HRIS: akun ada = LOCKED 423 setelah 5x salah, akun tidak ada = 401 terus (bisa menebak user ID). Milik rekan.
 3. Login mobile memakai password tersimpan terenkripsi (dapat didekripsi) dan perbandingan `==`; bukan perubahan kita, disebut untuk rekan.
 4. Sapuan klik memunculkan `TypeError ... 'mcus'` dari `mcu()` di file Recruitment MCU bila handler MCU terpanggil di luar halaman Process (artefak uji otomatis; tidak dapat dipicu pemakai).
+
+
+## 5. Keputusan pengguna 13-12-2026 sore (putaran uji ulang kedua)
+
+| # | Sebelum | Sesudah |
+|---|---------|---------|
+| F-2 | Izin per jam dengan jam selesai <= jam mulai tersimpan | api-ess `create_leave` menolak: "Jam selesai harus setelah jam mulai" (`leave_time_range_invalid`) |
+| F-3 | Koreksi absensi tanpa `deskripsi` = 500 | `deskripsi` wajib dikirim (boleh kosong), 422 bila tidak ada |
+| K-1 | Cuti tanggal lampau tanpa batas | Batas hari kerja ke belakang = `max_days_back` setting koreksi absensi (14), golden ticket dikecualikan; pesan `leave_backdate_limit` |
+| K-2 | Unpost Adjust Leave Entitlement: hari pinjam yang sudah lunas tidak kembali (jatah 14, terpakai 15, pinjam 0) | `LeaveSaldoService::unbalance`: hari plafon yang tak tertutup kembali jadi pinjam (jatah 14, terpakai 12, pinjam 3) |
+| K-3 | `cancel_medical` tanpa alasan diterima | Alasan wajib ("Alasan wajib diisi") |
+| K-4 | `approved_medical` pada klaim yang sudah disetujui = sukses | Ditolak: "Medical has already been approved" (hris-backend ESSController) |
+
+Perubahan field & kontrak data: tidak ada field/endpoint baru. Validasi baru: `create_leave` (jam, backdate), `create_attendance` (`deskripsi` present), `cancel_medical` (`reason` wajib), `approved_medical` (sudah approved ditolak). Skema DB tidak berubah.
