@@ -62,7 +62,7 @@ function vioActive130(cur,id){const h=VH[cur.nik];if(!h||!h.rows)return null;con
  return h.rows.filter(w=>String(w.id)!==String(id||'')&&w.rank!=null&&w.start<=d&&w.end&&w.end>=d).sort((a,b)=>b.rank-a.rank)[0]||null}
 function vioHint130(nik){if(!nik||!SRV.ready)return;const h=VH[nik];if(h&&(h.wait||Date.now()-h.t<20000))return;
  VH[nik]={wait:1,rows:h&&h.rows};sapi('GET','transactions/hint?type='+encodeURIComponent(XVIO)+'&employee_no='+encodeURIComponent(nik))
-  .then(x=>{VH[nik]={t:Date.now(),rows:x.active||[]}}).catch(()=>{VH[nik]={t:Date.now(),rows:[]}}).then(()=>{if(S.drawer&&S.drawer.r===XVIO)render()})}
+  .then(x=>{VH[nik]={t:Date.now(),rows:x.active||[],tpm:x.tp_months||[]}}).catch(()=>{VH[nik]={t:Date.now(),rows:[]}}).then(()=>{if(S.drawer&&S.drawer.r===XVIO)render()})}
 const _inp130=inp;inp=function(f,v,err){const D=S.drawer;if(!D||D.r!==XVIO||S.modal||f.k!=='kode_peringatan')return _inp130.apply(this,arguments);
  const cur=drawerCur();vioHint130(cur.nik);const top=cur.nik?vioActive130(cur,D.id):null;let h=_inp130.apply(this,arguments);if(!top)return h;
  h=h.replace(/<option value="([^"]*)"[^>]*>[\s\S]*?<\/option>/g,(m,k)=>{const r=k?rank130(k):null;return k&&r!=null&&r<=top.rank&&k!==v?'':m});if(typeof RPOPT!=='undefined'&&RPOPT[f.k])RPOPT[f.k]=RPOPT[f.k].filter(o=>{const r=rank130(String(o[0]));return r==null||r>top.rank||String(o[0])===String(v)});
@@ -78,3 +78,15 @@ document.addEventListener('change',e=>{const h=e.target;if(!h||h.name!=='tanggal
  const b=document.querySelector('#frm .dt[data-dt="tanggal_kerja_terakhir"]'),v=String(h.value||'');if(!b||!/^\d{4}-\d\d-\d\d$/.test(v))return;
  const lw=b.querySelector('input[type=hidden]'),cur=String(lw.value||'');if(cur!==''&&cur!==String(window.__dtPrev||''))return;
  b.querySelector('.dt-t').value=dtShow(v);dtSet(b,v,false);b.dataset.fv=v;if(S.drawer.vals)S.drawer.vals.tanggal_kerja_terakhir=v});
+/* the user, 13-12-2026: a level that lowers the performance allowance (TP) needs the first month of the deduction, only the running
+   payroll month or the month after (the server checks it too); a saved month stays a choice of its own record */
+{const cutTp=c=>{const w=c&&refFind('/tingkat_peringatan',c);return !!w&&+w.potongan_tp>0};
+ const _inp=inp;inp=function(f,v,err){const D=S.drawer;if(!D||D.r!==XVIO||S.modal||f.k!=='periode_potongan')return _inp.apply(this,arguments);
+  const cur=drawerCur();vioHint130(cur.nik);const h=cur.nik&&VH[cur.nik],t=(h&&h.tpm)||[];let o=t.filter(Boolean);
+  /* Payroll Policy TP Deduction Start = no limit: the running month and the 35 months after it */
+  if(t[0]&&t[1]==null){o=[];for(let i=0;i<36;i++)o.push(mAdd(t[0]+'-01',i).slice(0,7))}if(v&&!o.includes(v))o.unshift(v);
+  const html=_inp.call(this,Object.assign({},f,{type:'sel',opts:o}),v,err),
+   note='<span class="mut small" role="note" style="display:block;margin-top:4px">'+(cutTp(cur.kode_peringatan)?'Required: this level lowers the performance allowance. '+(t[0]&&t[1]==null?'From the running payroll month ('+t[0]+').':'Only the running payroll month or the next one.'):'Only for a level that lowers the performance allowance.')+'</span>',m=html.match(/<\/(label|div)>\s*$/);
+  return m?html.slice(0,m.index)+note+html.slice(m.index):html+note};
+ const _val=validate;validate=function(route,vals,id){const E=_val.apply(this,arguments)||{};if(route!==XVIO||!vals)return E;
+  if(cutTp(vals.kode_peringatan)&&!vals.periode_potongan)E.periode_potongan='Choose the first month of the TP deduction.';return E}}
