@@ -59,7 +59,7 @@ ACT.xtesave=()=>{const P=xp(XTE),E=P.ed,d=E.d,run=P.runs.find(x=>x.id===P.run);i
   for(const p of plan){try{
     for(let x of p.mine){x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
     /* the amount replaces the THR formula, 0 included (no THR for this item) */
-    let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{nik:String(d.employee_no),periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XTE_DESC}});
+    let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XTE_DESC}});
     if(x.status==='Open')x=await xedStep(x,'approve');if(x.status==='Approved')await xedStep(x,'post');
    }catch(e){const k=Object.keys(e.errors||{})[0];err.push(p.c+': '+(k?[].concat(e.errors[k])[0]:e.message))}}
   srvBusy('Calculating '+d.full_name+'…');
