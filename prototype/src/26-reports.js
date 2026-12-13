@@ -29,7 +29,10 @@ function payLines(x){const c=x.calc||{},gross=+c.gross||(+c.basic||+x.upah||0),j
  const non=[{code:'I60',nama:kgName('I60','Jaminan Pensiun Comp'),amt:jpC},{code:'I62',nama:kgName('I62','JHT Company'),amt:jhtC}];
  const ti=inc.reduce((a,l)=>a+l.amt,0),td=ded.reduce((a,l)=>a+l.amt,0),tn=non.reduce((a,l)=>a+l.amt,0),thp=ti-td,varAmt=comps.filter(l=>VARCOMP.test(l.raw)).reduce((a,l)=>a+l.amt,0),ik=comps.filter(l=>IKCOMP.test(l.raw)).reduce((a,l)=>a+l.amt,0);
  return {inc,ded,non,ti,td,tn,thp,thpUpah:thp-varAmt,thpNon:varAmt-ik,thpIk:ik,jkk,jht,jpE,bruto:+c.bruto||ti,rate:+c.rate||0,ptkp:c.ptkp||ptkpOf(x.nik)}}
-const empAny=nik=>(DB['/personal_data_center']||[]).find(e=>e.nik===nik)||{};
+/* employee by Employee ID through an index per employee list (rebuilt when the list or its length changes; a hit is checked against the list), not a scan of 19,000 employees per call: Loan Monthly froze for 2 minutes (UI crawl 13-12-2026) */
+const EMPIX=new WeakMap();
+const empAny=nik=>{const A=DB['/personal_data_center']||[];let X=EMPIX.get(A);if(!X||X.n!==A.length){const m=new Map();A.forEach((e,i)=>{if(e&&!m.has(e.nik))m.set(e.nik,i)});X={n:A.length,m};EMPIX.set(A,X)}
+ const i=X.m.get(nik);if(i!==undefined&&A[i]&&A[i].nik===nik)return A[i];const e=A.find(e=>e&&e.nik===nik);if(e)EMPIX.delete(A);return e||{}};
 const idNo=e=>{const c=((pmX(e.nik)||{}).idcard||[]).find(z=>/KTP/.test(z.tipe));return String((c&&c.no)||e.no_ktp||e.nik_ktp||e.npwp||'').replace(/\D/g,'')};
 /* the KPP of the employee on a date (default: the latest); an employee without a KPP record gets no name (it matched the first KPP before, 09-12-2026) */
 const kppOf=(nik,at)=>{const R=(DB['/employee_kpp']||[]).filter(x=>x.nik===nik&&(!at||!x.start_date||String(x.start_date)<=String(at))).sort((a,b)=>String(b.start_date).localeCompare(a.start_date));const k=R[0]&&R[0].mapped_kpp;const m=k?refRows('/kpp').find(x=>x.kode===k||x.kode_kpp===k):null;return {code:k||'',name:m?(m.nama||m.nama_kpp||''):''}};
