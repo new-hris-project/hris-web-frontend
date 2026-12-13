@@ -78,3 +78,6 @@
   const vals=[...new Set(bad.map(r=>r.lowest_requester_group))].join(', ');
   return (base?base+' ':'')+'⚠ '+bad.length+' rule(s) have a Lowest Requester Group that is not in the master Job Level Group ('+vals+'): the data does not match the master; choose a group of the master when you edit them.'}catch(e){return base}}});
 })();
+
+/* PPh TER: TER Category is a choice of the three TER tables (the values of the rows), not a typed code (UI crawl 13-12-2026). */
+(function(){const c=CFG['/pph_ter'],f=c&&(c.F||[]).find(x=>x.k==='kode_ter');if(f&&f.type!=='sel'){f.type='sel';f.arg='TER A,TER B,TER C';f.opts=['TER A','TER B','TER C'];f.map=[]}})();

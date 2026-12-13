@@ -4,7 +4,7 @@
 const _srvMaster43=srvMaster;srvMaster=function(route,x,i){const r=_srvMaster43(route,x,i);Object.defineProperty(r,'__k',{value:x.record_key,enumerable:false,configurable:true});return r};
 const xMS=(route)=>(DB[dsOf(route)]||[]).filter(r=>r.aktif!=='Inactive'&&r.status!=='Inactive').map(r=>[String(r.__k||r.kode||r.nama||''),String(r.nama||r.kode||r.__k||'')]).filter(x=>x[0]);
 const xEmps=()=>(DB[SRVPDC]||[]).map(e=>[e.nik,e.nama]);
-const xLab=(route,k)=>{const f=((CFG[route]||{}).F||[]).find(z=>z.k===k);return f?String(f.l).replace('*',''):String(k).replace(/_/g,' ').replace(/\b(nik|tp|ik|npwp|kpp|ptkp|idp|pic)\b/gi,m=>m.toUpperCase()).replace(/^./,m=>m.toUpperCase())};
+const xLab=(route,k)=>{const f=((CFG[route]||{}).F||[]).find(z=>z.k===k);return f?String(typeof en==='function'?en(f.l):f.l).replace('*',''):String(k).replace(/_/g,' ').replace(/\b(nik|tp|ik|npwp|kpp|ptkp|idp|pic)\b/gi,m=>m.toUpperCase()).replace(/^./,m=>m.toUpperCase())};
 /* a typed "code - name", code or name becomes the code; anything else is sent as it is and the server refuses it */
 function xCode(list,v){v=String(v||'').trim();if(!v)return '';const u=s=>String(s).trim().toUpperCase(),L_=list,a=L_.find(x=>x[0]===v)||L_.find(x=>x[0]+' - '+x[1]===v)||L_.find(x=>u(x[0])===u(v));if(a)return a[0];const n=L_.filter(x=>u(x[1])===u(v));return n.length===1?n[0][0]:v}
 const xShow=(list,v)=>{const a=list.find(x=>x[0]===String(v));return a&&a[1]&&a[1]!==a[0]?a[0]+' - '+a[1]:v==null?'':String(v)};
