@@ -28,3 +28,7 @@ ACT.x183all=id=>{const P=xp(XTHR),[k,on]=String(id).split('|');P.mval[k]=new Set
 ACT.x183save=()=>{const P=xp(XTHR),x=P.rows.find(z=>z.id===P.nm);if(!x)return;const by=THRCR.map(c=>c[0]).filter(k=>P.mby.includes(k));
  const empty=by.filter(k=>!(P.mval[k]&&P.mval[k].size));if(!by.length||empty.length){srvInfo('Member List',[!by.length?'Choose at least one criterion.':'Tick at least one value of '+empty.join(', ')+'.']);return}
  const members=x183Prod(by,P.mval);thrSave('Saving…',async()=>{const r=await sapi('PUT','modules/records/'+x.id,{version:x.version,data:{member:'Criteria',member_by:by.join(','),members:JSON.stringify(members)}});P.mfor=null;return r},'Member List saved.')};
+/* Employee Types of the THR Name list: the ticked employment types of the Member List, else the Employee Types field */
+function x183Types(d){const by=String(d.member_by||'').split(',').map(v=>v.trim()).filter(Boolean);
+ if(d.member==='Criteria'&&by.includes('Employment Type')){const V=x183Vals(by,thrJs(d.members))['Employment Type'],R=x183Rows('Employment Type'),on=R.filter(r=>V.has(r[0]));return on.length===R.length?'All':on.map(r=>r[1]||r[0]).join(', ')||'None'}
+ return String(d.tipe||'').split(',').filter(Boolean).map(c=>nmOf('/tipe_karyawan',c)||c).join(', ')||'All'}
