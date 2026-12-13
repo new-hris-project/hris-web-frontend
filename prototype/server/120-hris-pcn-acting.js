@@ -11,4 +11,4 @@ document.addEventListener('change',e=>{const n=e.target&&e.target.name;if(n!=='a
 (function(){const d=POLDEF.emp;if(d.pcn_kpp_close==null)d.pcn_kpp_close=1;if(DB.policy&&DB.policy.emp&&DB.policy.emp.pcn_kpp_close==null)DB.policy.emp.pcn_kpp_close=1;
  const pg=POLPAGES.find(p=>p.k==='emp');if(!pg)return;pg.tabs.forEach(t=>{if(typeof t.f!=='string'||!t.f.includes('#pcn_kpp'))return;
   const P=t.f.split('|').filter(x=>!/#pcn_kpp(_months)?:/.test(x)),i=P.findIndex(x=>x.includes('#pcn_bpjstk:'));
-  P.splice(i<0?P.length:i,0,'KPP change: payroll months before the PCN effective month that must still be open (the PPh 21 of the old KPP is closed there; 0 = no check)#pcn_kpp_close:num');t.f=P.join('|')})})();
+  P.splice(i<0?P.length:i,0,'KPP change – payroll months before the PCN effective month that must still be open (the PPh 21 of the old KPP is closed there; 0 = no check)#pcn_kpp_close:num');t.f=P.join('|')})})();
