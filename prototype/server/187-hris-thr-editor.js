@@ -10,14 +10,16 @@ L(XTE,{t:'xte',ti:'THR Editor',c:'',f:''});LIVE.add(XTE);
 const xteThrItem=c=>{const k=xedItem(c);return k.sistem==='THR'&&k.iod!=='Deduction'};
 async function xteLoad(P){P.runs=await sapi('GET','payroll/runs?type=THR');P.per=P.per||(P.runs[0]?P.runs[0].period:xToday().slice(0,7));
  const A=P.runs.filter(x=>x.period===P.per);if(!A.some(x=>x.id===P.run))P.run=A.length?A[0].id:0;
- P.res=P.run?await sapi('GET','payroll/runs/'+P.run+'/results?limit=25&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')):{total:0,rows:[]}}
+ P.res=P.run&&P.q?await sapi('GET','payroll/runs/'+P.run+'/results?limit=25&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')):{total:0,rows:[]}}
 SRVX[XTE]=r=>{const P=xp(XTE);if(!xLoad(XTE,xteLoad))return xWait(XTE,'THR Editor');
  const A=P.runs.filter(x=>x.period===P.per),run=A.find(x=>x.id===P.run);
  const head='<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xteper" value="'+esc(P.per)+'" style="width:170px"></label>'+
   '<label class="row small" style="gap:6px">THR<select data-chg="xterun" style="width:auto">'+(A.length?A.map(x=>'<option value="'+x.id+'"'+(x.id===P.run?' selected':'')+'>'+esc((x.code||'THR')+' · '+x.status)+'</option>').join(''):'<option value="0">No THR in this month</option>')+'</select></label>'+
   (run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted</span>':'')+'</div>'+
-  '<div class="row" style="gap:6px"><input data-chg="xteq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee" style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XTE})+'</div></div>';
+  '<div class="row" style="gap:6px"><input data-chg="xteq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee"'+(run?'':' disabled title="No THR in this month"')+' style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XTE})+'</div></div>';
  if(!run)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+'<div class="card empty">No THR is generated in this month.</div>';
+ if(!P.q)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+(P.ed?xteCard(P,run):'<div class="card empty">Type the employee ID or name in Search employee and press Enter.</div>');
+ if(!P.ed&&P.res.rows&&P.res.rows.length===1&&P._auto!==P.q){P._auto=P.q;setTimeout(()=>ACT.xteopen(P.res.rows[0].id),0)}
  const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Net',1],['Status']],(P.res.rows||[]).map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td><button class="icb" data-act="xteopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'));
  const pages=Math.max(1,Math.ceil((P.res.total||0)/25));
  return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+(P.ed?xteCard(P,run):'<div class="card empty" style="margin-bottom:16px">Choose an employee to see and edit the THR.</div>')+

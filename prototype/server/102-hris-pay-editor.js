@@ -13,11 +13,13 @@ ACT.xpetab=id=>{const P=xp(XED_R),need=!id&&P.cand==null&&P.tab;P.tab=id;P.ed=nu
 const xedPager=(P,total,ps)=>{ps=ps||25;const pages=Math.max(1,Math.ceil(total/ps));return '<div class="tbar">'+B('Previous','xpepg',{sm:1,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+pages+' · '+total+' employees</span>'+B('Next','xpepg',{sm:1,id:P.pg+1,dis:P.pg>=pages})+'</div>'};
 ACT.xpepg=id=>{const P=xp(XED_R);P.pg=+id;P.ed=null;P.ls=null;xAgain(XED_R)};
 const xedHead=(P,run)=>'<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xpper" data-r="'+XED_R+'" value="'+esc(P.per)+'" style="width:170px"></label>'+(run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted</span>':'<span class="mut small">Not generated yet: generate it on the Process tab</span>')+'</div>'+
- '<div class="row" style="gap:6px"><input data-chg="xpeq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee" style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XED_R})+'</div></div>';
+ '<div class="row" style="gap:6px"><input data-chg="xpeq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee"'+(run?'':' disabled title="No payroll in this month"')+' style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XED_R})+'</div></div>';
 CHG.xpeq=el=>{const P=xp(XED_R);P.q=el.value.trim();P.pg=1;P.ed=null;P.ls=null;xAgain(XED_R)};
 
 /* ---------- Editor ---------- */
 function xedEditor(P,run){
+ if(!P.q)return P.ed?xedCard(P,run):'<div class="card empty">Type the employee ID or name in Search employee and press Enter.</div>';
+ if(!P.ed&&P.res.rows&&P.res.rows.length===1&&P._auto!==P.q){P._auto=P.q;setTimeout(()=>ACT.xpeopen(P.res.rows[0].id),0)}
  const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Take home pay',1],['Status']],P.res.rows.map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td><button class="icb" data-act="xpeopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600;cursor:pointer" data-act="xpeopen" data-id="'+x.id+'">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'),run?'No employee matches.':'Not generated yet.');
  return (P.ed?xedCard(P,run):'<div class="card empty" style="margin-bottom:16px">Choose an employee to see and edit the salary.</div>')+'<section class="card" style="overflow:hidden">'+list+xedPager(P,P.res.total,P.ps)+'</section>'}
 ACT.xpeopen=id=>{const P=xp(XED_R);srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
@@ -59,7 +61,7 @@ ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s
 /* ---------- List ---------- */
 function xedList(P,run){
  if(!run)return '<div class="card empty">Not generated yet.</div>';
- if(!P.ls){P.ls={wait:1};sapi('GET','payroll/runs/'+P.run+'/results?slips=1&limit=25&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')).then(x=>{P.ls=x;if(S.v===XED_R)render()},e=>{P.ls={err:e.message};render()});}
+ if(!P.ls){P.ls={wait:1};sapi('GET','payroll/runs/'+P.run+'/results?slips=1&limit=25&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')).then(x=>{P.ls=x;if(S.v===XED_R||S.v==="/payroll_editor")render()},e=>{P.ls={err:e.message};render()});}
  if(P.ls.wait)return '<div class="card empty" role="status">Loading from the server…</div>';
  if(P.ls.err)return '<div class="banner" role="alert">'+ic('alert',18)+'<span>'+esc(P.ls.err)+'</span></div>';
  const R=P.ls.rows||[],col=k=>[...new Set(R.flatMap(x=>(x.slip||[]).filter(s=>k.includes(s.kind)).map(s=>s.item)))].sort(),I=col(['Income']),D=col(['Deduction','Tax']);

@@ -4,7 +4,7 @@
 const SRVX={},XP={};
 const xp=r=>XP[r]||(XP[r]={st:'',pg:1,q:'',f:'',sel:new Set()});
 /* reads the data of a page once; a change or "Reload" reads it again */
-function xLoad(r,work){const P=xp(r);if(P.st)return P.st==='ok';P.st='wait';work(P).then(()=>{P.st='ok'},e=>{P.st='err';P.err=e.message}).then(()=>{if(S.v===r&&!S.modal)render()});return false}
+function xLoad(r,work){const P=xp(r);if(P.st)return P.st==='ok';P.st='wait';work(P).then(()=>{P.st='ok'},e=>{P.st='err';P.err=e.message}).then(()=>{/* Monthly Salary Editor shows the state of Monthly Salary: draw it when that is loaded */if((S.v===r||(r==='/payroll_process'&&S.v==='/payroll_editor'))&&!S.modal)render()});return false}
 const xAgain=r=>{const P=xp(r);P.st='';render()};
 const xWait=(r,title,sub)=>{const P=xp(r);return ph(title,sub||'')+(P.st==='err'?'<div class="banner" role="alert">'+ic('alert',18)+'<span>'+esc(P.err||'')+'</span></div>'+B('Try again','xagain',{id:r}):'<div class="card empty" role="status">Loading from the server…</div>')};
 ACT.xagain=xAgain;
@@ -25,7 +25,8 @@ const xlSf=()=>{const P=xp('/labor_cost_setup');if(P.sf===undefined)P.sf='Active
 async function xPayLoad(r,P){const [type]=XPAY[r];P.runs=await sapi('GET','payroll/runs?type='+type);if(type==='THR')P.setup=(await sapi('GET','modules/records?collection=%2Fthr_setup&status=Active&limit=200').catch(()=>({rows:[]}))).rows;
  P.per=P.per||(P.runs[0]?P.runs[0].period:xToday().slice(0,7));const A=P.runs.filter(x=>x.period===P.per);if(!A.some(x=>x.id===P.run))P.run=A.length?A[0].id:0;
  P._cp=type==='Salary'&&!(r==='/payroll_process'&&P.tab)?sapi('GET','payroll/candidates?period='+P.per):null;if(P._cp)P._cp.catch(()=>{});
- P.res=P.run?await sapi('GET','payroll/runs/'+P.run+'/results?limit='+(P.ps||25)+'&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')+(P.f?'&status='+P.f:'')):{total:0,rows:[]}}
+/* the Editor tab loads no employee list: search first, then one employee (the user, 13-12-2026) */
+ P.res=P.run&&!(r==='/payroll_process'&&P.tab==='editor'&&!P.q)?await sapi('GET','payroll/runs/'+P.run+'/results?limit='+(P.ps||25)+'&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')+(P.f?'&status='+P.f:'')):{total:0,rows:[]}}
 /* Prepare transfer needs every employee generated in this run posted (USER DECISION A, 13-12-2026); a disabled button says why */
 function xTrHint(h,run,open,all,may){const why=run.is_historical?'Recorded payroll history has no transfer.':!open?'This payroll is '+run.status+'.':!run.employees?'No employee is generated in this run.':!all?(run.employees-run.posted)+' of the '+run.employees+' employee(s) generated in this run are not posted yet. Post them first.':!may?'You have no access to Post.':'';
  return why?h.replace('<button ','<button title="'+esc(why)+'" ')+'<span class="mut small">'+esc(why)+'</span>':h}
