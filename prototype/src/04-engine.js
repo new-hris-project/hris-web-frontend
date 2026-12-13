@@ -232,8 +232,9 @@ function modalHtml(){const M=S.modal;let h='',f='';
 const csvq=v=>{v=String(v==null?'':v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const toCsv=(head,rows)=>head.map(csvq).join(',')+'\n'+rows.map(r=>r.map(csvq).join(',')).join('\n');
 /* every list download is an Excel file named after the report or template and the day (Temuan 1, 03-12-2026); the CSV
- * text window stays only when the browser cannot save a file */
-async function offerCsv(name,csv){if(typeof saveXlsx==='function'&&typeof xlsxBook==='function'){try{const R=parseCsv(csv);await saveXlsx(name,xlsxBook([{name:String(name).slice(0,31).replace(/[\\\/?*[\]:]/g,' '),rows:R.map((r,i)=>i?r.map(v=>/^-?\d+(\.\d+)?$/.test(v)&&v.length<16&&!/^0\d/.test(v)?{v:+v}:xT(v)):r.map(v=>({v,s:1}))),opt:{freezeRow:1,widths:(R[0]||[]).map(h=>Math.min(40,Math.max(12,String(h).length+4)))}}]));return}catch(e){console.error(e)}}
+ * text window stays only when the browser cannot save a file. o.text (UAT 13-12-2026): the columns (header names or
+ * indexes) written as text cells, as IDs and codes; without it every number-like value is a number, as before */
+async function offerCsv(name,csv,o){if(typeof saveXlsx==='function'&&typeof xlsxBook==='function'){try{const R=parseCsv(csv),tx=new Set(((o&&o.text)||[]).map(c=>typeof c==='number'?c:(R[0]||[]).indexOf(c)));await saveXlsx(name,xlsxBook([{name:String(name).slice(0,31).replace(/[\\\/?*[\]:]/g,' '),rows:R.map((r,i)=>i?r.map((v,j)=>!tx.has(j)&&/^-?\d+(\.\d+)?$/.test(v)&&v.length<16&&!/^0\d/.test(v)?{v:+v}:xT(v)):r.map(v=>({v,s:1}))),opt:{freezeRow:1,widths:(R[0]||[]).map(h=>Math.min(40,Math.max(12,String(h).length+4)))}}]));return}catch(e){console.error(e)}}
  const fn=name.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'_'+fileDay()+'.csv';
  if(DL){try{await DL.save({filename:fn,data:'﻿'+csv});toast('File '+fn+' saved.');return}catch(e){if(e&&e.code==='declined')return}}
  S.modal={k:'export',name:fn,csv};render()}

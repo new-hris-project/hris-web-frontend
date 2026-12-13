@@ -26,11 +26,16 @@ const _loanAt37zg=loanAt;loanAt=function(l,p){const q=lnCap37(l,p),r=_loanAt37zg
 
 /* ---------- the record ---------- */
 (function(){const s=secById('loan');if(s)s.l='Loan Record'})();
-const lnPosted37=nik=>postedLoans().filter(l=>String(l.nik)===String(nik));
+/* UAT 13-12-2026: the table counted other loans than the tab (the tab reads the loans of the employee from the server, the table
+ * read the Loan Application list, which loads only after that menu is opened). Both use the loans of the employee now. */
+const lnSrv37=()=>typeof XPDTR!=='undefined'&&typeof SRV!=='undefined'&&SRV.ready;
+const lnRows37=()=>lnSrv37()?Object.keys(XPDTR).filter(k=>k.indexOf('/employee_loan|')===0).flatMap(k=>XPDTR[k].rows):[];
+const lnAll37=nik=>{if(!lnSrv37())return (DB['/employee_loan']||[]).filter(l=>String(l.nik)===String(nik));secRows(secById('loan'),nik);const c=XPDTR['/employee_loan|'+nik];return c?c.rows.filter(l=>String(l.nik)===String(nik)):[]};
+const lnPosted37=nik=>lnAll37(nik).filter(l=>l.status==='Posted'&&l.effective_date);
 const _secRows37ln=secRows;secRows=function(s,nik){const R=_secRows37ln.apply(this,arguments);return s&&s.id==='loan'?R.filter(x=>x.st==='Posted'):R};
 /* last month whose payroll is posted: the month before the open one when there is no payroll yet */
 const lnAsOf37=()=>tpaLastLocked()||prevP(PERIOD);
-function lnRec37(l,p0){const p=lnCap37(l,p0),total=+l.total||0,inst=loanInst(l),plan=+(l.tenor_orig||l.tenor)||1,ten=+l.tenor||0,gone=l.eliminated&&String(l.eliminated).slice(0,7)<=p0;
+function lnRec37(l,p0){const p=lnCap37(l,p0),total=lnOwn(l),inst=loanInst(l),plan=+(l.tenor_orig||l.tenor)||1,ten=+l.tenor||0,gone=l.eliminated&&String(l.eliminated).slice(0,7)<=p0;
  const n=Math.max(0,Math.min(l.eliminated?ten:ten||1,monthsBetween(l.effective_date,p)+1));
  let paid=l.eliminated?Math.min(total,n*inst):Math.max(0,loanAt(l,p).cum);const elim=gone?Math.min(+l.elim_out||0,Math.max(0,total-paid)):0,out=Math.max(0,total-paid-elim);
  const st=gone?'Eliminated':l.tenor_file&&n>=ten?'Stopped':out<=0?'Paid off':p!==p0?'Resigned':n?'Running':'Not started';
@@ -38,7 +43,7 @@ function lnRec37(l,p0){const p=lnCap37(l,p0),total=+l.total||0,inst=loanInst(l),
 const lnChip37=s=>'<span class="chip '+(s==='Running'?'c-ok':s==='Eliminated'||s==='Stopped'||s==='Resigned'?'c-ba':'')+'">'+esc(s)+'</span>';
 const lnNo37=l=>l.nomor||l.no_loan||loanNo(l);
 function pdcLoan37(e){const p=lnAsOf37(),R=lnPosted37(e.nik).map(l=>({l,a:lnRec37(l,p)})).sort((x,y)=>{const r=s=>s==='Running'?0:s==='Not started'?1:2;return r(x.a.st)-r(y.a.st)||String(y.l.effective_date).localeCompare(String(x.l.effective_date))});
- const run=R.filter(x=>x.a.st==='Running'),sum=(A,k)=>A.reduce((s,x)=>s+x.a[k],0),open=(DB['/employee_loan']||[]).filter(l=>String(l.nik)===String(e.nik)&&['Open','Approved'].includes(l.status)).length;
+ const run=R.filter(x=>x.a.st==='Running'),sum=(A,k)=>A.reduce((s,x)=>s+x.a[k],0),open=lnAll37(e.nik).filter(l=>['Open','Approved'].includes(l.status)).length;
  const kpi=(a,b)=>'<div class="card" style="padding:14px 16px"><div class="mut small">'+esc(a)+'</div><b style="font-size:18px">'+esc(b)+'</b></div>';
  const m=v=>'<td class="r num">'+esc((+v||0).toLocaleString('id-ID'))+'</td>';
  return '<div class="grid g3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">'+kpi('Running loans',run.length+' of '+R.length)+kpi('Installment per month',rp(sum(run,'inst')))+kpi('Outstanding balance',rp(sum(R.filter(x=>['Running','Not started','Resigned'].includes(x.a.st)),'out')))+'</div>'+
@@ -47,7 +52,7 @@ function pdcLoan37(e){const p=lnAsOf37(),R=lnPosted37(e.nik).map(l=>({l,a:lnRec3
    R.map(({l,a})=>'<tr class="clk" data-act="lnsch37" data-id="'+esc(l.id)+'"><td><button class="lnk" data-act="lnsch37" data-id="'+esc(l.id)+'"><b style="font-weight:600">'+esc(lnNo37(l))+'</b></button></td><td>'+esc(nmOf('/tipe_pinjaman',l.loan_type)||l.loan_type)+'</td><td>'+esc(pfmt(a.first))+'</td>'+m(a.total)+m(a.paid)+m(a.elim)+'<td class="r num"><b>'+esc(a.out.toLocaleString('id-ID'))+'</b></td>'+m(a.inst)+'<td class="r">'+a.n+' / '+a.plan+'</td><td class="r">'+a.left+'</td><td>'+lnChip37(a.st)+'</td></tr>').join('')+'</tbody></table></div>'
    :'<p class="empty" style="padding:24px">This employee has no posted loan.</p>')+'</section>'}
 /* every installment of one loan */
-ACT.lnsch37=id=>{const l=rowOf('/employee_loan',id);if(!l)return;const p=lnAsOf37(),cap=lnCap37(l,p),a=lnRec37(l,p),rows=[],N=Math.min(600,+l.tenor||0);let bal=a.total;
+ACT.lnsch37=id=>{const l=lnRows37().find(x=>String(x.id)===String(id))||rowOf('/employee_loan',id);if(!l)return;const p=lnAsOf37(),cap=lnCap37(l,p),a=lnRec37(l,p),rows=[],N=Math.min(600,+l.tenor||0);let bal=a.total;
  for(let i=0;i<N;i++){const per=addMon(a.first,i),pay=Math.max(0,!l.eliminated&&!l.tenor_file&&i===N-1?bal:Math.min(bal,a.inst));bal-=pay;rows.push('<tr><td>'+(i+1)+'</td><td>'+esc(pfmt(per))+'</td><td class="r num">'+esc(pay.toLocaleString('id-ID'))+'</td><td class="r num">'+esc(Math.round(bal).toLocaleString('id-ID'))+'</td><td>'+(per<=cap?'<span class="chip c-ok">Paid</span>':a.st==='Resigned'?'<span class="chip">Not deducted</span>':'<span class="chip">Upcoming</span>')+'</td></tr>')}
  if(l.eliminated)rows.push('<tr><td></td><td>'+esc(dfmt(l.eliminated))+'</td><td class="r num">'+esc((+l.elim_out||0).toLocaleString('id-ID'))+'</td><td class="r num">0</td><td>'+lnChip37('Eliminated')+'<div class="mut small">'+esc([l.elim_type,l.elim_reason].filter(Boolean).join(' · '))+'</div></td></tr>');
  openModal({k:'info',t:'Loan '+lnNo37(l),w:720,b:kv37([['Employee',l.nik+' · '+((empAny(l.nik)||{}).nama||l.nama||'')],['Loan Type',nmOf('/tipe_pinjaman',l.loan_type)||l.loan_type],['Handover Date',dfmt(l.handover_date)],['Disbursed',rp(a.total)],['Balance ('+pfmt(p)+')',rp(a.out)],['Status',a.st+(l.note?' · '+l.note:'')]])+

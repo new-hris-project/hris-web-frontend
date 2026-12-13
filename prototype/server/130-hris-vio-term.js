@@ -6,12 +6,14 @@
  *    save, approve and post; the form shows the active letter and offers only the higher levels). */
 {
 const XTRM='/employee_termination',XVIO='/trn_pelanggaran';
-const isTerm130=e=>!!(e&&(e.tanggal_resign||e.kode_terminasi));
+/* Re-UAT 13-12-2026: a termination In Progress or Approved shows the tab too; every termination except Canceled / Rejected
+   (trmRows130 reads Open, Approved and Posted only) */
+const isTerm130=(e,nik)=>!!(e&&(e.tanggal_resign||e.kode_terminasi))||!!(nik&&SRV.ready&&((trmRows130(nik)||{}).rows||[]).length);
 if(!PGRP.some(g=>g[0]==='termination'))PGRP.push(['termination','Terminated Employee']);
 /* the old Termination section of Employment (37j, it read the browser data only) moves to this group */
 {const s=secById('term');if(s){s.g='termination';s.l='Termination Application'}else SEC.push({g:'termination',id:'term',l:'Termination Application'})}
-/* the group shows only for a terminated employee */
-const _prof130=pdcProfile;pdcProfile=function(route,nik){const e=empBy(nik);if(isTerm130(e))return _prof130.apply(this,arguments);
+/* the group shows only for a terminated employee or one with a termination In Progress / Approved (Re-UAT 13-12-2026) */
+const _prof130=pdcProfile;pdcProfile=function(route,nik){const e=empBy(nik);if(isTerm130(e,nik))return _prof130.apply(this,arguments);
  const P=pst(route),i=PGRP.findIndex(g=>g[0]==='termination'),g=PGRP.splice(i,1)[0];if(P.grp==='termination')P.grp='profile';
  try{return _prof130.apply(this,arguments)}finally{PGRP.splice(i,0,g)}};
 
@@ -70,3 +72,9 @@ const _val130=validate;validate=function(route,vals,id){const E=_val130.apply(th
 }
 /* Violation and Award tabs of the Personal Data Center: a record that is not approved yet reads In Progress, as in the list */
 {const _sr130=secRows;secRows=function(s){const R=_sr130.apply(this,arguments);return s&&['violation','award'].includes(s.id)&&Array.isArray(R)?R.map(r=>r.st==='Open'?Object.assign({},r,{st:'In Progress'}):r):R}}
+/* Re-UAT 13-12-2026: the Last Working Date of a termination fills itself from the Effective Date while it is empty (or still the
+   date it took from the previous Effective Date); the server takes the effective date when it is not given */
+document.addEventListener('change',e=>{const h=e.target;if(!h||h.name!=='tanggal_efektif'||!S.drawer||S.drawer.r!=='/employee_termination'||!h.closest||!h.closest('#frm'))return;
+ const b=document.querySelector('#frm .dt[data-dt="tanggal_kerja_terakhir"]'),v=String(h.value||'');if(!b||!/^\d{4}-\d\d-\d\d$/.test(v))return;
+ const lw=b.querySelector('input[type=hidden]'),cur=String(lw.value||'');if(cur!==''&&cur!==String(window.__dtPrev||''))return;
+ b.querySelector('.dt-t').value=dtShow(v);dtSet(b,v,false);b.dataset.fv=v;if(S.drawer.vals)S.drawer.vals.tanggal_kerja_terakhir=v});

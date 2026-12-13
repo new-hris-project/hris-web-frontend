@@ -32,6 +32,7 @@ const FILES = {
 };
 const SAFE = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 // The HRIS screens use style attributes and small images in the code. Scripts in a page stay blocked.
@@ -51,7 +52,9 @@ function proxy(req, res) {
   if (req.headers['transfer-encoding']) { answer(res, 411, 'Send the length of the data.'); req.resume(); return; }
   // the least busy PHP process; the first one when all are equal
   const w = busy.indexOf(Math.min(...busy)), port = API + w;
-  const headers = { host: `${HOST}:${port}` };
+  // the address of the browser as this server sees it, never one the browser claims: Laravel trusts it only from this proxy
+  // (TrustProxies), so the sign-in limit and the audit see each computer apart (pen test 13-12-2026)
+  const headers = { host: `${HOST}:${port}`, 'x-forwarded-for': req.socket.remoteAddress || '' };
   for (const h of PASS) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
   // the apps of the other team (ESS, the recruitment portal) sign in with their own bearer token
   if (BRIDGE.test(req.url) && req.headers.authorization !== undefined) headers.authorization = req.headers.authorization;
@@ -64,7 +67,8 @@ function proxy(req, res) {
   busy[w]++; let done = false; const free = () => { if (!done) { done = true; busy[w]--; } };
   res.on('close', free);
   const up = http.request({ host: HOST, port, method: req.method, path: req.url, headers, timeout: 130000 }, (r) => {
-    const out = { ...r.headers }; delete out['x-powered-by']; delete out.connection;
+    const out = { ...r.headers }; delete out['x-powered-by']; delete out.connection; delete out.host;
+    if (!out['permissions-policy']) out['permissions-policy'] = SAFE['permissions-policy'];
     res.writeHead(r.statusCode, out); r.pipe(res);
   });
   up.on('timeout', () => up.destroy(new Error('timeout')));
@@ -77,8 +81,8 @@ const server = http.createServer(async (req, res) => {
   const host = (req.headers.host || '').toLowerCase();
   if (host === `localhost:${PORT}` && req.method === 'GET') { res.writeHead(302, { ...SAFE, location: ORIGIN + '/' }); res.end(); return; }
   if (host !== `${HOST}:${PORT}`) { answer(res, 403, 'Open ' + ORIGIN); return; }
-  // a part may be an e-mail address (recruitment-portal/candidate-database/{email}); never ".."
-  if ((/^\/hris-api\/[a-z0-9/_.%@+-]+(\?[^#]*)?$/i.test(req.url) && !/(^|\/)\.\.?(\/|\?|$)|%2e%2e|%2f/i.test(req.url.split('?')[0])) || BRIDGE.test(req.url)) { proxy(req, res); return; }
+  // a part may be an e-mail address (recruitment-portal/candidate-database/{email}); never "..", an encoded dot or slash, or a backslash (pen test 13-12-2026)
+  if ((/^\/hris-api\/[a-z0-9/_.%@+-]+(\?[^#]*)?$/i.test(req.url) && !/(^|\/)\.\.?(\/|\?|$)|%2e|%2f|%5c|\\/i.test(req.url.split('?')[0])) || BRIDGE.test(req.url)) { proxy(req, res); return; }
   const f = req.method === 'GET' && FILES[req.url.split('?')[0]];
   if (!f) { answer(res, 404, 'Not found'); return; }
   try {

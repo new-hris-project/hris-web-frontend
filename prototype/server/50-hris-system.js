@@ -133,7 +133,6 @@ PMOK.xedsave=(o,M)=>{const nik=M.ctx.nik,e=empBy(nik),cur=xp(XED).cur||{},jobs=[
  * history of one employee (Add with a start and end date, Edit, Remove) and the KPP of each month by the rule of the payroll ---------- */
 {const R0=XKC,_rec=xRecords,LQ={st:'',q:''},y0=()=>+TODAY.slice(0,4);
  const kcLoad=url=>{if(LQ.st)return LQ.st==='ok';LQ.st='wait';sapi('GET',url).then(d=>{LQ.res=d;LQ.st='ok'},e=>{LQ.st='err';LQ.err=e.message}).then(()=>{if(S.v===R0&&!S.modal)render()});return false};
- const src=x=>x.source_transaction_id?'Transaction #'+x.source_transaction_id:'Entered';
  SRVX[R0]=r=>{const P=xp(r),e=P.nik&&(DB[SRVPDC]||[]).find(x=>x.nik===P.nik);
   if(!SRV.loaded[SRVPDC]){srvLoad(SRVPDC).then(()=>{if(S.v===r)render()});return srvWait(r)}
   if(e){const y=P.ky||y0();
@@ -141,19 +140,27 @@ PMOK.xedsave=(o,M)=>{const nik=M.ctx.nik,e=empBy(nik),cur=xp(XED).cur||{},jobs=[
    return _rec(r).replace(/(<section class="card tbar")/,B('Back to the list','xkcback',{sm:1,i:'undo'})+' $1')+
     '<section class="card" style="overflow:hidden;margin-top:12px"><div class="tbar"><b>KPP per month '+y+'</b><span class="mut small">The record that counts in each month, by the rule of the payroll (the last record that starts on or before the last day of the month).</span>'+B('‹ '+(y-1),'xkcyear',{sm:1,id:y-1})+B((y+1)+' ›','xkcyear',{sm:1,id:y+1})+'</div>'+
     (sal=>xTable([['Month'],['KPP']].concat(sal?[['Salary']]:[]),(P.months||[]).map(m=>'<tr><td>'+esc(pfmt(m.period))+'</td><td>'+esc(m.code?xEdName('KPP',m.code):'')+'</td>'+(sal?'<td>'+esc(m.payroll||'')+'</td>':'')+'</tr>')))((P.months||[]).some(m=>m.payroll))+'</section>'}
+  /* only the real changes (UAT 13-12-2026, as "KPP or Company Changes" of Blue): the first KPP of a new hire is not a change;
+   * each row From and To company, KPP and company NPWP of the KPP, a Period filter (month of the change) and Save to Excel */
   const ps=pgSize(R0),pg=pst(R0).pg||1;
-  if(!kcLoad('employees/assignment-history?kind=KPP&page='+pg+'&limit='+ps+(LQ.q?'&search='+encodeURIComponent(LQ.q):'')))
+  if(!kcLoad(kcUrl(pg,ps)))
    return LQ.st==='err'?ph('Employee KPP Changes','')+'<div class="banner" role="alert">'+ic('alert',18)+'<span>'+esc(LQ.err||'')+'</span></div>'+B('Try again','xkcrel'):ph('Employee KPP Changes','')+'<div class="card empty" role="status">Loading from the server…</div>';
   const p_=pager(R0,LQ.res.total);
-  return ph('Employee KPP Changes','Every KPP record of the employees, newest start first. The KPP changes only through a PCN, a New Employee or the KPP mapping; a termination ends it. Click an employee to see the history and the KPP of each month.')+
-   '<div class="card tbar" style="margin-bottom:12px"><input data-chg="xkcq" value="'+esc(LQ.q)+'" placeholder="Search NIK, name or KPP, then Enter" style="width:280px"><label class="row small" style="gap:8px">Employee<input data-chg="xrec" data-r="'+R0+'" list="xkcl" placeholder="NIK or name, to see the history" style="min-width:240px"></label><datalist id="xkcl">'+(DB[SRVPDC]||[]).slice(0,4000).map(x=>'<option value="'+esc(x.nik+' - '+x.nama)+'">').join('')+'</datalist><span class="mut small">'+LQ.res.total+' record(s)</span>'+B('Reload','xkcrel',{sm:1})+'</div>'+
-   '<section class="card" style="overflow:hidden">'+xTable([['Employee ID'],['Name'],['Company'],['Employee'],['KPP'],['Start Date'],['End Date'],['Source']],
-    LQ.res.rows.map(x=>'<tr><td><button class="lnk" data-act="xkcemp" data-id="'+esc(x.employee_no)+'">'+esc(x.employee_no)+'</button></td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td><td>'+esc(x.employment_status||'')+'</td><td>'+esc(xEdName('KPP',x.code))+'</td><td class="nowrap">'+esc(dfmt(x.effective_from))+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td><td class="small mut">'+esc(src(x))+'</td></tr>'),'No KPP records.')+p_.html+'</section>'};
+  return ph('Employee KPP Changes','Every move of an employee to another KPP, newest first: the first KPP of a new hire is not a change. The KPP changes only through a PCN, a New Employee or the KPP mapping. Click an employee to see the history and the KPP of each month.')+
+   '<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Period<input type="month" data-chg="xkcper" value="'+esc(LQ.per||'')+'" aria-label="Period of the change"></label><input data-chg="xkcq" value="'+esc(LQ.q)+'" placeholder="Search NIK, name or KPP, then Enter" style="width:260px"><label class="row small" style="gap:8px">Employee<input data-chg="xrec" data-r="'+R0+'" list="xkcl" placeholder="NIK or name, to see the history" style="min-width:220px"></label><datalist id="xkcl">'+(DB[SRVPDC]||[]).slice(0,4000).map(x=>'<option value="'+esc(x.nik+' - '+x.nama)+'">').join('')+'</datalist><span class="mut small">'+LQ.res.total+' change(s)</span>'+B('Reload','xkcrel',{sm:1})+B('Save to Excel','xkcxl',{sm:1,i:'download',dis:!LQ.res.total})+'</div>'+
+   '<section class="card" style="overflow:hidden">'+xTable([['Period'],['Employee ID'],['Name'],['From Company'],['From KPP'],['From Company NPWP'],['To Company'],['To KPP'],['To Company NPWP'],['Effective Date'],['Source']],
+    LQ.res.rows.map(x=>'<tr><td class="nowrap">'+esc(kcPer(x.period))+'</td><td><button class="lnk" data-act="xkcemp" data-id="'+esc(x.employee_no)+'">'+esc(x.employee_no)+'</button></td><td>'+esc(x.full_name)+'</td>'+[x.from,x.to].map(s=>'<td>'+esc(kcCo(s))+'</td><td>'+esc(kcKpp(s))+'</td><td class="nowrap">'+esc(s.npwp||'')+'</td>').join('')+'<td class="nowrap">'+esc(dfmt(x.effective_from))+'</td><td class="small mut">'+esc(x.source||'')+'</td></tr>'),LQ.per?'No KPP change in this period.':'No KPP change.')+p_.html+'</section>'};
+ const kcUrl=(pg,ps)=>'employees/assignment-history?kind=KPP&changes=1&page='+pg+'&limit='+ps+(LQ.q?'&search='+encodeURIComponent(LQ.q):'')+(LQ.per?'&period='+LQ.per:'');
+ const kcPer=p=>p?p.slice(5,7)+'-'+p.slice(0,4):'',kcCo=s=>s.company?s.company+(s.company_name?' - '+s.company_name:''):'',kcKpp=s=>s.kpp?s.kpp+(s.kpp_name?' - '+s.kpp_name:''):'';
+ ACT.xkcxl=()=>srvWork('Loading…',async()=>{let rows=[];for(let p=1;p<100;p++){const d=await sapi('GET',kcUrl(p,5000));rows=rows.concat(d.rows);if(rows.length>=d.total||!d.rows.length)break}
+  const H=['Period','Employee ID','Employee Name','Effective Date','From Company','From KPP','From Company NPWP','To Company','To KPP','To Company NPWP','Source'];
+  return ()=>offerCsv('Employee KPP Changes'+(LQ.per?' '+kcPer(LQ.per):''),toCsv(H,rows.map(x=>[kcPer(x.period),x.employee_no,x.full_name,x.effective_from?dfmt(x.effective_from):'',kcCo(x.from),kcKpp(x.from),x.from.npwp||'',kcCo(x.to),kcKpp(x.to),x.to.npwp||'',x.source||''])),{text:['Period','Employee ID','From Company NPWP','To Company NPWP']})}).then(f=>f&&f());
  ACT.xkcemp=id=>{const P=xp(R0);P.nik=id;P.typed='';P.st='';render()};
  ACT.xkcback=()=>{const P=xp(R0);P.nik='';P.st='';LQ.st='';render()};
  ACT.xkcrel=()=>{LQ.st='';render()};
  ACT.xkcyear=id=>{const P=xp(R0);P.ky=+id;P.st='';render()};
  CHG.xkcq=el=>{LQ.q=el.value.trim();pst(R0).pg=1;LQ.st='';render()};
+ CHG.xkcper=el=>{LQ.per=el.value||'';pst(R0).pg=1;LQ.st='';render()};
  const _pg=ACT.pg,_sz=CHG.pgsz;ACT.pg=function(id,b){if(b&&b.dataset.r===R0)LQ.st='';return _pg.apply(this,arguments)};CHG.pgsz=function(el){if(el.dataset.r===R0){LQ.st='';pst(R0).pg=1}return _sz.apply(this,arguments)}}
 
 /* ---------- Display PPh-21 Monthly / Annual and Entry PTKP Changes (concept of Blue, the user, 03-12-2026) ---------- */
@@ -186,22 +193,48 @@ SRVX[XPM]=r=>{const P=xp(r);P.per=P.per||(SRV.lastPer||TODAY.slice(0,7));
 ACT.xpmdet=id=>{const P=xp(XPM),x=(P.d.rows||[]).find(z=>String(z.id)===String(id));if(!x)return;
  const kv=(k,v)=>'<tr><td class="mut">'+k+'</td><td class="r">'+v+'</td></tr>';
  openModal({k:'info',t:esc(x.employee_no+' - '+x.full_name+' · '+pfmt(x.period)),b:'<div class="tw"><table>'+kv('PTKP',esc(x.ptkp||''))+kv('TER category',esc(x.cat||''))+kv('Basic salary',xAmt(x.basic))+kv('Allowances',xAmt(x.allow))+kv('Gross income',xAmt(x.gross))+kv('Gross for tax (bruto)',xAmt(x.bruto))+kv('Rate',esc(x.rate!=null?fmtN(+x.rate)+'%':''))+kv('PPh 21',xAmt(x.pph))+kv('Borne by company',x.dt?'Yes':'No')+kv('Take home pay',xAmt(x.thp))+'</table></div>'})};
-ACT.xpmxl=r=>{const P=xp(r);if(r===XPA){const R=P.rows||[];offerCsv('Display PPh-21 Annual '+P.y,toCsv(['Employee ID','Name','Company','Months','Gross (bruto) year','PPh 21 withheld','Last month','Last month final'],R.map(x=>[x.no,x.name,x.co,x.m,x.b,x.p,x.last,x.fin?'Yes':''])));return}
+/* Display PPh-21 Annual (UAT 13-12-2026): one row per 1721-A1 of an employee, from the start month to the end month, with
+ * the A1 items 01-21. The months and their PPh items come from the server (pph/detail per employee of the page, pph/items of
+ * the year for Save to Excel), as Display PPh Detail: a new A1 starts after a final month (termination, December) and when the
+ * KPP changes. Items 09-21 are those of the final calculation of the last month; empty while the A1 is not final yet. */
+const XPAI=[['01','Salary'],['02','Tax allowance'],['03','Other allowances / overtime'],['04','Honorarium'],['05','Insurance paid by employer'],['06','Benefits in kind'],['07','Bonus / THR'],['08','Gross (01-07)'],
+ ['09','Occupational cost'],['10','Pension / JHT contribution'],['11','Deductions (09+10)'],['12','Net'],['13','Net of earlier A1'],['14','Net for tax (year)'],['15','PTKP'],['16','Taxable income (PKP)'],
+ ['17','PPh 21 on PKP'],['18','PPh 21 of earlier A1'],['19','PPh 21 due'],['20','PPh 21 withheld before'],['21','PPh 21 of the last month']];
+const XPAD={};
+function xpaA1(no,name,ms){const out=[];let c=null;
+ (ms||[]).slice().sort((a,b)=>String(a.p).localeCompare(String(b.p))).forEach(m=>{if(!c||c.fin||(m.kpp||'')!==c.kpp){c={no,name,co:m.company||'',kpp:m.kpp||'',ptkp:'',m1:m.p,m2:m.p,it:{},fin:null};out.push(c)}
+  c.m2=m.p;c.co=m.company||c.co;c.ptkp=m.ptkp||c.ptkp;Object.keys(m.it||{}).forEach(k=>{c.it[k]=(c.it[k]||0)+(+m.it[k]||0)});if(m.final)c.fin=m.final});
+ return out.map(c=>{const f=c.fin||{},n=k=>c.fin&&f[k]!=null&&f[k]!==''?+f[k]:null,g=k=>c.it[k]||0,v={};['01','02','03','04','05','06','07'].forEach(k=>{v[k]=g(k)});
+  v['08']=n('bruto')!=null?n('bruto'):['01','02','03','04','05','06','07'].reduce((a,k)=>a+v[k],0);v['09']=n('bj');v['10']=n('iur')!=null?n('iur'):g('10');v['11']=v['09']!=null?v['09']+v['10']:null;
+  [['12','neto'],['13','prevNeto'],['14','netoTax'],['15','pt'],['16','pkp'],['17','tax'],['18','prevTax'],['19','taxDue'],['20','terPaid'],['21','last']].forEach(([k,x])=>{v[k]=n(x)});
+  return Object.assign(c,{v,status:c.fin?'Final'+(f.reason?' - '+f.reason:''):'Not final yet'})})}
+const xpaMon=p=>p?String(p).slice(5,7)+'-'+String(p).slice(0,4):'';
+/* the months of the employees of the page, 4 at a time; drawn again when they are in */
+function xpaNeed(r,y,L){const D=XPAD[y]=XPAD[y]||{},miss=L.filter(no=>!(no in D));if(!miss.length)return 0;miss.forEach(no=>{D[no]=null});let i=0;
+ Promise.all([0,1,2,3].map(async()=>{while(i<miss.length){const no=miss[i++];try{D[no]=(await sapi('GET','pph/detail?employee='+encodeURIComponent(no)+'&year='+y)).months||[]}catch(e){D[no]=[]}}})).then(()=>{if(S.v===r&&!S.modal)render()});return miss.length}
+ACT.xpmxl=r=>{const P=xp(r);if(r===XPA){const q=(P.q||'').toLowerCase();
+  srvWork('Loading…',async()=>{const d=await sapi('GET','pph/items?from='+P.y+'-01&to='+P.y+'-12'),by={};(d.rows||[]).forEach(x=>{if(q&&!(x.no+' '+x.name).toLowerCase().includes(q))return;(by[x.no]=by[x.no]||{name:x.name,ms:[]}).ms.push(x)});
+   const R=Object.keys(by).sort().flatMap(no=>xpaA1(no,by[no].name,by[no].ms)),H=['Employee ID','Name','Company','KPP','PTKP','Start Month','End Month','Status'].concat(XPAI.map(x=>x[0]+' '+x[1]));
+   return ()=>offerCsv('Display PPh-21 Annual '+P.y,toCsv(H,R.map(c=>[c.no,c.name,c.co,c.kpp,c.ptkp,xpaMon(c.m1),xpaMon(c.m2),c.status].concat(XPAI.map(x=>c.v[x[0]]==null?'':Math.round(c.v[x[0]]))))),{text:['Employee ID','Company','KPP','PTKP','Start Month','End Month']})}).then(f=>f&&f());return}
  offerCsv('Display PPh-21 Monthly '+P.per,toCsv(['Employee ID','Name','Company','PTKP','TER','Gross (bruto)','Rate','PPh 21','Status'],(P.d.rows||[]).map(x=>[x.employee_no,x.full_name,x.company_code||'',x.ptkp||'',x.cat||'',x.bruto,x.rate,x.pph,x.status])))};
 SRVX[XPA]=r=>{const P=xp(r);P.y=P.y||TODAY.slice(0,4);
  /* added up by the server: one row per employee, not every result of the year (the user: per page, 09-12-2026) */
- if(!xLoad(r,async p=>{p.rows=(await sapi('GET','payroll/tax-year?year='+p.y)).sort((a,b)=>a.no.localeCompare(b.no))}))return xWait(r,'Display PPh-21 Annual');
- const q=(P.q||'').toLowerCase(),R=P.rows.filter(x=>!q||(x.no+' '+x.name).toLowerCase().includes(q)),pg=xpPage(r,R,P);
- return ph('Display PPh-21 Annual','PPh 21 of the year per employee: gross and tax of all salary months. The last month of a leaver and December are calculated as final.')+
-  '<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Year<select data-chg="xpmper" data-r="'+r+'">'+[+TODAY.slice(0,4)-1,+TODAY.slice(0,4)].map(y=>'<option'+(String(y)===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label><div class="sin">'+ic('srch',16)+'<input data-chg="xpmq" data-r="'+r+'" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+B('Refresh','xpmrel',{sm:1,id:r})+B('Download Excel','xpmxl',{sm:1,i:'download',id:r})+'</div>'+
-  '<section class="card" style="overflow:hidden">'+xTable([['Employee ID'],['Name'],['Company'],['Months',1],['Gross (bruto) year',1],['PPh 21 withheld',1],['Last month'],['Final']],pg.show.map(x=>'<tr><td class="mut">'+esc(x.no)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.co)+'</td><td class="r">'+x.m+'</td><td class="r">'+xAmt(x.b)+'</td><td class="r">'+xAmt(x.p)+'</td><td>'+esc(pfmt(x.last))+'</td><td>'+(x.fin?'Yes':'')+'</td></tr>'),'No salary in this year yet.')+pg.bar+'</section>'};
+ if(!xLoad(r,async p=>{delete XPAD[p.y];p.rows=(await sapi('GET','payroll/tax-year?year='+p.y)).sort((a,b)=>a.no.localeCompare(b.no))}))return xWait(r,'Display PPh-21 Annual');
+ const q=(P.q||'').toLowerCase(),R=P.rows.filter(x=>!q||(x.no+' '+x.name).toLowerCase().includes(q)),pg=xpPage(r,R,P),D=XPAD[P.y]||{};
+ const wait=xpaNeed(r,P.y,pg.show.map(x=>x.no))||pg.show.some(x=>D[x.no]===null);
+ const A=pg.show.flatMap(x=>{const L=xpaA1(x.no,x.name,(XPAD[P.y]||{})[x.no]||[]);return L.length?L:[{no:x.no,name:x.name,co:x.co,kpp:'',ptkp:'',m1:'',m2:'',v:{},status:wait?'Loading…':''}]});
+ return ph('Display PPh-21 Annual','One row per 1721-A1 of an employee: from the start month to the end month, with the A1 items 01-21. A new A1 starts after a final month (termination, December) and when the KPP changes. Items 09-21 come from the final calculation of the last month: empty while the A1 is not final yet. Click a row for the months.')+
+  '<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Year<select data-chg="xpmper" data-r="'+r+'">'+[+TODAY.slice(0,4)-1,+TODAY.slice(0,4)].map(y=>'<option'+(String(y)===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label><div class="sin">'+ic('srch',16)+'<input data-chg="xpmq" data-r="'+r+'" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+B('Refresh','xpmrel',{sm:1,id:r})+B('Save to Excel','xpmxl',{sm:1,i:'download',id:r})+'</div>'+
+  '<section class="card" style="overflow:hidden">'+xTable([['Employee ID'],['Name'],['Company'],['KPP'],['PTKP'],['Start Month'],['End Month'],['Status']].concat(XPAI.map(x=>[x[0]+' '+x[1],1])),
+   A.map(c=>'<tr><td class="mut">'+esc(c.no)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.co)+'</td><td>'+esc(c.kpp?xEdName('KPP',c.kpp):'')+'</td><td>'+esc(c.ptkp)+'</td><td class="nowrap">'+esc(xpaMon(c.m1))+'</td><td class="nowrap">'+esc(xpaMon(c.m2))+'</td><td class="small">'+esc(c.status)+'</td>'+XPAI.map(x=>'<td class="r">'+(c.v[x[0]]==null?'':xAmt(c.v[x[0]]))+'</td>').join('')+'</tr>'),'No salary in this year yet.')+pg.bar+'</section>'};
 /* Entry PTKP Changes: PTKP changes are entered in PPh-21 Employee Define with a start date (for example 1 January) */
 SRVX[XPC]=r=>{const P=xp(XED);P.et='all';setTimeout(()=>{if(S.v===r){go(XED);toast('Click an employee, choose the new PTKP and the Start Date (for example 1 January). It counts from that date in the PPh 21.')}},0);return srvWait(r)};
 
 /* ---------- BPJS Membership in the way of Blue (the user, 03-12-2026) ----------
  * One list of all employees with their membership in force today: member or not, template, BU (provider), member number
  * and start of membership. A click opens the form (New when the employee has none). The BU menus open the same list. */
-const XMB={'/employee_bpjs_kesehatan':{kind:'BPJS_HEALTH',ti:'BPJS Kesehatan Membership',tpl:'/bpjs_kesehatan',bu:'/npp_bpjs_kes',reason:'/bpjs_kes_reason',fam:1},'/employee_bpjs_tk':{kind:'BPJS_EMPLOYMENT',ti:'BPJS TK Membership',tpl:'/bpjs_tk',bu:'/npp_bpjs_tk'}};
+const XMB={'/employee_bpjs_kesehatan':{kind:'BPJS_HEALTH',ti:'BPJS Kesehatan Membership',tpl:'/bpjs_kesehatan',bu:'/npp_bpjs_kes',bul:'BU (Provider)',reason:'/bpjs_kes_reason',fam:1},'/employee_bpjs_tk':{kind:'BPJS_EMPLOYMENT',ti:'BPJS TK Membership',tpl:'/bpjs_tk',bu:'/npp_bpjs_tk',bul:'NPP'}};
+/* UAT 13-12-2026: the BU of BPJS TK is called NPP; the Additional Members column is after the name, not the last one */
 Object.entries({'/employee_npp_bpjs_kesehatan':'/employee_bpjs_kesehatan','/employee_npp_bpjs_tk':'/employee_bpjs_tk'}).forEach(([a,b])=>{SRVX[a]=p=>{setTimeout(()=>{if(S.v===p)go(b)},0);return srvWait(p)}});
 const xMbOpts=c=>(DB[c]||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>String(x.kode).replace(/[,|#]/g,' ')).join(',');
 const xMbNm=(c,k)=>{const m=(DB[c]||[]).find(x=>String(x.kode)===String(k));return k?k+(m&&m.nama?' - '+m.nama:''):''};
@@ -215,27 +248,39 @@ Object.keys(XMB).forEach(r=>{const M=XMB[r];
    '<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('srch',16)+'<input data-chg="xmbq" data-r="'+p+'" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+
    '<label class="row small" style="gap:6px">Employee<select data-chg="xmbst" data-r="'+p+'">'+[['Active','Active'],['Inactive','Inactive'],['','All']].map(o=>'<option value="'+o[0]+'"'+(o[0]===st?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+
    '<label class="row small" style="gap:6px">Status<select data-chg="xmbms" data-r="'+p+'">'+[['','All'],['Yes','Active Member'],['No','Not a member'],['none','Not defined']].map(o=>'<option value="'+o[0]+'"'+(o[0]===ms?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+B('Add','xmbadd',{sm:1,p:1,i:'plus',id:p})+B('Reload','xagain',{sm:1,id:p})+B('Download Excel','xmbxl',{sm:1,i:'download',id:p})+'</div>'+
-   xTable([['Employee ID'],['Name'],['Company'],['Member'],['Template'],['Member No'],['BU (Provider)'],['Start of Membership'],['End of Membership']].concat(M.fam?[['Additional Members']]:[]),pg.show.map(e=>{const x=rec(e)||{};return '<tr class="click" data-act="xmbopen" data-id="'+esc(p+'|'+e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td><td>'+esc(e.kode_perusahaan||'')+'</td><td>'+(rec(e)?esc(x.is_member==='Yes'?'Yes':'No'):'<span class="err">Not defined</span>')+'</td><td>'+esc(xMbNm(M.tpl,x.code))+'</td><td>'+esc(x.member_no||'')+'</td><td>'+esc(xMbNm(M.bu,x.registration_code))+'</td><td class="nowrap">'+esc(x.effective_from?dfmt(x.effective_from):'')+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td>'+(M.fam?'<td>'+B(((P.fam||{})[e.nik]||0)+' · Manage','xmfopen',{sm:1,id:e.nik})+'</td>':'')+'</tr>'}),'No employee matches.')+pg.bar+'</section>'}});
+   xTable([['Employee ID'],['Name']].concat(M.fam?[['Additional Members']]:[],[['Company'],['Member'],['Template'],['Member No'],[M.bul],['Start of Membership'],['End of Membership']]),pg.show.map(e=>{const x=rec(e)||{};return '<tr class="click" data-act="xmbopen" data-id="'+esc(p+'|'+e.nik)+'" style="cursor:pointer"><td class="mut">'+esc(e.nik)+'</td><td>'+esc(e.nama)+'</td>'+(M.fam?'<td>'+B(((P.fam||{})[e.nik]||0)+' · Manage','xmfopen',{sm:1,id:e.nik})+'</td>':'')+'<td>'+esc(e.kode_perusahaan||'')+'</td><td>'+(rec(e)?esc(x.is_member==='Yes'?'Yes':'No'):'<span class="err">Not defined</span>')+'</td><td>'+esc(xMbNm(M.tpl,x.code))+'</td><td>'+esc(x.member_no||'')+'</td><td>'+esc(xMbNm(M.bu,x.registration_code))+'</td><td class="nowrap">'+esc(x.effective_from?dfmt(x.effective_from):'')+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td></tr>'}),'No employee matches.')+pg.bar+'</section>'}});
 CHG.xmbq=el=>{const P=xp(el.dataset.r);P.q=el.value;P.pg=1;render()};
 CHG.xmbst=el=>{const P=xp(el.dataset.r);P.es=el.value;P.pg=1;render()};
 CHG.xmbms=el=>{const P=xp(el.dataset.r);P.ms=el.value;P.pg=1;render()};
-ACT.xmbxl=r=>{const M=XMB[r],P=xp(r);offerCsv(M.ti,toCsv(['Employee ID','Name','Company','Status','Member','Template','Member No','BU','Start of Membership','End of Membership'],(DB[SRVPDC]||[]).map(e=>{const x=(P.cur||{})[e.nik]||{};return [e.nik,e.nama,e.kode_perusahaan||'',e.status,x.is_member||'',x.code||'',x.member_no||'',x.registration_code||'',x.effective_from||'',x.effective_to||'']})))};
-ACT.xmbopen=id=>{const [r,nik]=String(id).split('|'),M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];if(!e)return;
- const v=x?{is_member:x.is_member||'Yes',code:x.code||'',registration_code:x.registration_code||'',member_no:x.member_no||'',start:x.effective_from||TODAY,reason_code:x.reason_code||''}:{is_member:'Yes',start:TODAY};
- openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),fs:xMbFs(M),vals:v,act:'xmbsave',ctx:{r,nik},ok:'Save',i:'check'})};
-const xMbFs=M=>'Member*#is_member:sel=Yes,No|Template#code:sel=,'+xMbOpts(M.tpl)+'|BU (Provider)#registration_code:sel=,'+xMbOpts(M.bu)+'|Member No#member_no|Start of Membership*#start:date'+(M.reason?'|Reason when not a member#reason_code:sel=,'+xMbOpts(M.reason):'');
+/* Excel (UAT 13-12-2026): only the employees with a membership; IDs and codes as text; the reason as "code - text" */
+ACT.xmbxl=r=>{const M=XMB[r],P=xp(r),cur=P.cur||{},H=['Employee ID','Name','Company','Status','Member','Template','Member No',M.bul,'Start of Membership','End of Membership'].concat(M.reason?['Reason when not a member']:[]);
+ offerCsv(M.ti,toCsv(H,(DB[SRVPDC]||[]).filter(e=>cur[e.nik]).map(e=>{const x=cur[e.nik];return [e.nik,e.nama,e.kode_perusahaan||'',e.status,x.is_member||'',xMbNm(M.tpl,x.code),x.member_no||'',xMbNm(M.bu,x.registration_code),x.effective_from?dfmt(x.effective_from):'',x.effective_to?dfmt(x.effective_to):''].concat(M.reason?[xMbNm(M.reason,x.reason_code)]:[])})),
+  {text:['Employee ID','Company','Template','Member No',M.bul,'Reason when not a member']})};
+/* the template and the BU / NPP by the mapping of the server (as a New Employee gets them, UAT 13-12-2026) */
+const xMbMap=(M,e)=>sapi('GET','employees/'+e.id+'/records/'+M.kind+'/mapping').catch(err=>({message:err.message}));
+ACT.xmbopen=async id=>{const [r,nik]=String(id).split('|'),M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];if(!e)return;
+ const v=x?{is_member:x.is_member||'Yes',code:x.code||'',registration_code:x.registration_code||'',member_no:x.member_no||'',start:x.effective_from||TODAY,end:x.effective_to||'',reason_code:x.reason_code||''}:{is_member:'Yes',start:TODAY};
+ /* an empty template or BU / NPP is filled from the mapping */
+ const m=await xMbMap(M,e);if(!v.code&&m.code)v.code=m.code;if(!v.registration_code&&m.registration_code&&v.is_member==='Yes')v.registration_code=m.registration_code;
+ openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),sub:xMbSub(M,m),fs:xMbFs(M),vals:v,act:'xmbsave',ctx:{r,nik,map:m},ok:'Save',i:'check'})};
+const xMbSub=(M,m)=>esc('Template and '+M.bul+' come from the mapping'+(m&&m.registration_code?' ('+M.bul+' '+m.registration_code+')':'')+'.'+(m&&m.message?' '+m.message:''));
+const xMbFs=M=>'Member*#is_member:sel=Yes,No|Template#code:sel=,'+xMbOpts(M.tpl)+'|'+M.bul+'#registration_code:sel=,'+xMbOpts(M.bu)+'|Member No#member_no|Start of Membership*#start:date|End of Membership#end:date'+(M.reason?'|Reason when not a member#reason_code:sel=,'+xMbOpts(M.reason):'');
 PMOK.xmbsave=(o,Mo)=>{const {r,nik}=Mo.ctx,M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];
+ /* Add: the template and BU / NPP that are left empty come from the mapping of the chosen employee */
+ if(!Mo.ctx.map&&(!o.code||(o.is_member==='Yes'&&!o.registration_code))){xMbMap(M,e).then(m=>{Mo.ctx.map=m;if(!o.code&&m.code)o.code=m.code;if(o.is_member==='Yes'&&!o.registration_code&&m.registration_code)o.registration_code=m.registration_code;PMOK.xmbsave(o,Mo)});return}
+ if(o.end&&o.end<o.start){Mo.err={end:'The End of Membership is before the Start of Membership.'};Mo.vals=o;render();return}
  const data={is_member:o.is_member,code:o.code||'',registration_code:o.registration_code||'',member_no:o.member_no||''};if(M.reason)data.reason_code=o.reason_code||'';
  const newRec=!x||x.is_member!==o.is_member||(x.code||'')!==(o.code||'')||(x.effective_from||'')!==o.start;
  if(x&&newRec&&x.effective_from&&x.effective_from>=o.start&&x.effective_from!==o.start){Mo.err={start:'The Start of Membership must be after '+dfmt(x.effective_from)+' (the membership in force).'};Mo.vals=o;render();return}
- xDo(r,'Saving…',async()=>{if(!x)await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data)});
-  else if(!newRec)await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data});
-  else{await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data)})}
+ const end={effective_to:o.end||''};
+ xDo(r,'Saving…',async()=>{if(!x)await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})});
+  else if(!newRec)await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:Object.assign({},data,(x.effective_to||'')!==(o.end||'')?end:{})});
+  else{await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})})}
   if(typeof XRECS!=='undefined')delete XRECS[nik]},()=>'The membership is saved.')};
 /* Add (UAT 09-12-2026): a membership for an employee chosen with the employee picker, saved as a click on the row would */
-ACT.xmbadd=r=>{const M=XMB[r];openModal({k:'pmf',t:esc('Add · '+M.ti),fs:'Employee*#emp:emp|'+xMbFs(M),vals:{is_member:'Yes',start:TODAY},act:'xmbadd',ctx:{r},ok:'Save',i:'check'})};
+ACT.xmbadd=r=>{const M=XMB[r];openModal({k:'pmf',t:esc('Add · '+M.ti),sub:xMbSub(M,null)+' An empty one is filled from the mapping of the employee on Save.',fs:'Employee*#emp:emp|'+xMbFs(M),vals:{is_member:'Yes',start:TODAY},act:'xmbadd',ctx:{r},ok:'Save',i:'check'})};
 PMOK.xmbadd=(o,Mo)=>{const e=o.emp&&empBy(o.emp);if(!e){Mo.err={emp:'Choose an employee.'};Mo.vals=o;render();return}
- Mo.ctx={r:Mo.ctx.r,nik:e.nik};PMOK.xmbsave(o,Mo)};
+ Mo.ctx={r:Mo.ctx.r,nik:e.nik,map:Mo.ctx.nik===e.nik?Mo.ctx.map:null};PMOK.xmbsave(o,Mo)};
 /* BPJS Kesehatan additional members (UAT 09-12-2026, as the old HRIS): each member in force in a month adds the "Additional
  * Member (%)" of the BPJS Kesehatan Template (default 1%) to the BPJS deduction of the employee in the payroll, on the same
  * base and maximum wage; the employee pays it. "Additional Member Item" empty = with the employee share (D06).

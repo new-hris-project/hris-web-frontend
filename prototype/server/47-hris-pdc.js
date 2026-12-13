@@ -117,7 +117,7 @@ const _go47sed=go;go=function(r){if(r==='/search_employee')XSED.st='';return _go
  * only record is the hire itself (never the example data of port 3100) */
 const XHIST=new Set();
 function xHist(X,e,P){P=P||{};const g=k=>((P[k]||{})[e.nik]||[]).map(z=>Object.assign({},z));X.jobh=g('jobh');
- if(!X.jobh.length)X.jobh=[{pcn:'',tgl:e.tanggal_bergabung,efektif:e.tanggal_bergabung,tipe:'New Hire',jab:e.posisi,lvl:e.tingkat_jabatan,org:e.department,lok:e.lokasi_fisik,etype:e.tipe_karyawan}];
+ if(!X.jobh.length)X.jobh=[{pcn:'',tgl:e.tanggal_bergabung,efektif:e.tanggal_bergabung,tipe:'New Hire',pt:e.nama_perusahaan||'',jab:e.posisi,lvl:e.tingkat_jabatan,org:e.department,lok:e.lokasi_fisik,etype:e.tipe_karyawan,akhir_kontrak:e.kontrak_akhir||''}];
  X.ostat=g('ostat').map(z=>Object.assign(z,{__mig:1})).concat((X.ostat||[]).filter(r=>!r.__mig));X.salary=g('salary');xLokp(X,e)}
 const xLokp=(X,e)=>{const H=X.jobh||[];if(H.length){const L=H.reduce((a,h)=>!a||String(h.efektif)>=String(a.efektif)?h:a,null);if(L&&!L.lokp)L.lokp=e.lokasi_payroll||''}};
 const _srvProfile47h=srvProfile;srvProfile=async function(nik){const out=await _srvProfile47h.apply(this,arguments);const e=(DB[SRVPDC]||[]).find(x=>x.nik===nik);
@@ -131,7 +131,10 @@ function xJobPcn(X,e,L){const P=(L||[]).filter(r=>String(r.nik)===String(e.nik))
   // PCN Date: a migrated PCN has the approval date of the old HRIS, not the day of the migration (the user, 12-12-2026)
   H.push({pcn:no,tgl:String((r.__hist?r.approved_at||r.posted_at:'')||r.created_at||r.tanggal_efektif||'').slice(0,10),efektif:r.tanggal_efektif,tipe:nmOf('/pcn_type',r.tipe_pcn)||r.tipe_pcn||'',jab:r.after?nmOf('/posisi',r.after)||r.after:prev.jab,
    lvl:r.after_level?nmOf('/tingkat_jabatan',r.after_level)||r.after_level:prev.lvl,org:r.after_department?nmOf('/department',r.after_department)||r.after_department:prev.org,
-   lok:r.after_location?nmOf('/lokasi',r.after_location)||r.after_location:prev.lok,etype:r.after_type?nmOf('/tipe_karyawan',r.after_type)||r.after_type:prev.etype,lokp:r.after_payroll_location?nmOf('/lokasi',r.after_payroll_location)||r.after_payroll_location:prev.lokp,ket:r.deskripsi||''})});xLokp(X,e)}
+   lok:r.after_location?nmOf('/lokasi',r.after_location)||r.after_location:prev.lok,
+   // the company of a posted PCN (USER DECISION F, 13-12-2026), and the period of a contract (Contract Start / End) or of an acting (months)
+   pt:r.after_company?nmOf('/perusahaan',r.after_company)||r.after_company:prev.pt||(H.length?'':e.nama_perusahaan||''),et_from:r.kontrak_mulai||'',
+   et_to:r.kontrak_selesai||(+r.acting_bulan>0&&r.tanggal_efektif?(()=>{const d=new Date(String(r.tanggal_efektif).slice(0,10)+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+(+r.acting_bulan));d.setUTCDate(d.getUTCDate()-1);return isNaN(d)?'':d.toISOString().slice(0,10)})():''),etype:r.after_type?nmOf('/tipe_karyawan',r.after_type)||r.after_type:prev.etype,lokp:r.after_payroll_location?nmOf('/lokasi',r.after_payroll_location)||r.after_payroll_location:prev.lokp,ket:r.deskripsi||''})});xLokp(X,e)}
 const xPcnPosted=async q=>(await srvAll('transactions?with_data=1&status=Posted&type=%2Femployee_movement'+(q||''))).map(x=>srvTrx('/employee_movement',x));
 const _xHist47p=xHist;xHist=function(X,e,P){_xHist47p.apply(this,arguments);if(XPCNP.list)xJobPcn(X,e,XPCNP.list)};
 const XPCNP={list:null};

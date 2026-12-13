@@ -75,7 +75,7 @@ const SEC=[
  {g:'background',id:'skill',l:'Special Ability',f:'Skill*#skill|Skill Group#grup:sel=Technical,Language,Sport,Art,Leadership|Grade#grade:sel=A,B,C,D',cols:'skill,grup,grade'},
  {g:'background',id:'exorg',l:'Ex-Organization',f:'Organization*#org|Position#jab|Start Date#mulai:date|End Date#akhir:date',cols:'org,jab,mulai,akhir'},
  {g:'background',id:'jobexp',l:'Job Experience',f:'Company*#pers|Job Title*#jab|Start Date#mulai:date|End Date#akhir:date|First Salary#gaji_awal:money|Last Salary#gaji_akhir:money|Termination Reason#alasan|City#kota|Company Address#alamat:area|Phone#telp',cols:'pers,jab,mulai,akhir,gaji_akhir,alasan'},
- {g:'employment',id:'jobh',l:'Job History',ro:['Personnel Change (PCN)','/employee_movement'],f:'PCN No.#pcn|PCN Date#tgl:date|Effective Date#efektif:date|PCN Type#tipe|Job Title#jab|Job Level#lvl|Organization#org|Work Location#lok|Payroll Location#lokp|Employment Type#etype',cols:'pcn,efektif,tipe,jab,lvl,org,lok'},
+ {g:'employment',id:'jobh',l:'Job History',ro:['Personnel Change (PCN)','/employee_movement'],f:'PCN No.#pcn|PCN Date#tgl:date|Effective Date#efektif:date|End Date#akhir:date|PCN Type#tipe|Company#pt|Job Title#jab|Job Level#lvl|Organization#org|Work Location#lok|Payroll Location#lokp|Employment Type#etype|Employment Type Period#etper',cols:'pcn,efektif,akhir,tipe,pt,jab,lvl,org,lok,etper'},
  {g:'employment',id:'salary',l:'Salary History',ro:['Personal Salary','/trn_personal_salary'],f:'Decision No.#no|Decision Date#tgl:date|Effective Date#efektif:date|Salary Template#tpl|Change Type#tipe|Basic Salary#gaji:money|Status#st',cols:'no,tgl,efektif,tpl,tipe,gaji,st',opt:['All','Current','Not Active']},
  {g:'employment',id:'career',l:'Performance Appraisal',f:'Period*#per|Form Type#form|Result*#hasil:sel=A,B+,B,C,D|Score#nilai:num|Achievement#cap',cols:'per,form,hasil,nilai,cap'},
  {g:'employment',id:'award',l:'Award',ro:['Award','/award_entry'],f:'Award No.#no|Award Date#tgl:date|Award Type#tipe|Award Received#hadiah|Receive Date#terima:date|Status#st|Notes#ket',cols:'no,tgl,tipe,hadiah,st'},
@@ -88,8 +88,16 @@ const SEC=[
 SEC.forEach(s=>{if(s.f){s.F=pform(s.f);s.G=s.cols.split(',').map(k=>s.F.find(f=>f.k===k))}});
 const secById=id=>SEC.find(s=>s.id===id);
 function pmCurSec(route){const P=pst(route),gi=Math.max(0,PGRP.findIndex(g=>g[0]===P.grp)),secs=SEC.filter(s=>s.g===PGRP[gi][0]);return secs.find(s=>s.id===P.sec)||secs[0]}
+/* Job History (USER DECISION F, 13-12-2026): every row ends the day before the next row starts (Lulus Probation effective 01-12-2026:
+ * the row before ends 30-11-2026); the last row ends on the resign date, else it is current. Company is shown; a probation, contract,
+ * acting or intern row shows its employment type with its start – end (the contract dates of the PCN, Acting months, or the row). */
+const jhDay=(iso,n)=>{const d=new Date(String(iso).slice(0,10)+'T00:00:00Z');if(isNaN(d))return '';d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function jobhRows(H,nik){const e=empAny(nik)||{},A=(H||[]).slice().sort((a,b)=>String(a.efektif).localeCompare(String(b.efektif)));
+ return A.map((r,i)=>{const nx=A.slice(i+1).find(x=>String(x.efektif)>String(r.efektif)),akhir=nx?jhDay(nx.efektif,-1):(e.tanggal_resign||''),o=Object.assign({},r,{akhir,pt:r.pt||(i===A.length-1?e.nama_perusahaan||'':'')});
+  const t=[r.etype,r.tipe].join(' ');if(/probation|percobaan|contract|kontrak|pkwt|acting|pjs|plt|intern|magang/i.test(t)||r.et_from||r.et_to){const a=r.et_from||r.efektif,b=r.et_to||r.akhir_kontrak||akhir;
+   o.etper=(r.etype||r.tipe||'')+' · '+dfmt(a)+' – '+(b?dfmt(b):'Present')}return o}).reverse()}
 function secRows(s,nik){const X=pmX(nik);
- if(s.id==='jobh')return X.jobh.slice().sort((a,b)=>String(b.efektif).localeCompare(String(a.efektif)));
+ if(s.id==='jobh')return jobhRows(X.jobh,nik);
  if(s.id==='award')return (DB['/award_entry']||[]).filter(r=>r.nik===nik).map(r=>({no:r.no_award,tgl:r.tanggal_award,tipe:r.nama_award,hadiah:r.hadiah,terima:r.tanggal_terima,st:r.status==='Approved'?'Posted':r.status,ket:r.catatan}));
  if(s.id==='violation')return (DB['/trn_pelanggaran']||[]).filter(r=>r.nik===nik).map(r=>({no:r.nomor_pelanggaran,tgl:r.tanggal_peringatan,mulai:r.tanggal_mulai,akhir:r.tanggal_akhir,st:r.status,ket:r.catatan}));
  if(s.id==='loan')return (DB['/employee_loan']||[]).filter(r=>r.nik===nik).map(r=>({no:'LN-'+pad(r.id),tgl:r.effective_date,tipe:(refFind('/tipe_pinjaman',r.loan_type)||{}).nama||r.loan_type,total:r.total,tenor:r.tenor,cicil:r.amount_per_month,st:r.status}));
@@ -323,8 +331,9 @@ Object.assign(CHG,{
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='pdcq'){pst(el.dataset.r).q=el.value;render()}});
 
 /* ---------- forms: Working Information panel + contract period rules ---------- */
+/* Job Level: the code only (UAT 13-12-2026, Loan Working Information; the name of a level is its code, and it was empty while the list was not loaded) */
 function wipHtml(nik,title){const e=empBy(nik);if(!e)return '';const it=(l,v)=>'<div><span>'+l+'</span><b>'+esc(v||'—')+'</b></div>';
- return '<div class="wip full" aria-live="polite"><div class="wip-h">'+ic('brief',16)+(title||'Working Information')+'<span class="mut small" style="font-weight:500">· '+esc(e.nama)+'</span></div><div class="wip-g">'+it('Company',e.nama_perusahaan)+it('Join Date',dfmt(e.tanggal_bergabung))+it('Termination Date',e.tanggal_resign?dfmt(e.tanggal_resign):'')+(e.tanggal_resign||e.terminasi?it('Termination Reason',e.terminasi||e.kode_terminasi):'')+it('Job Title',e.posisi)+it('Job Level',e.tingkat_jabatan)+it('Organization',e.department)+it('Work Location',e.lokasi_fisik)+it('Payroll Location',e.lokasi_payroll)+it('Employment Type',e.tipe_karyawan)+it('Service Period',svcTxt(e.tanggal_bergabung))+'</div></div>'}
+ return '<div class="wip full" aria-live="polite"><div class="wip-h">'+ic('brief',16)+(title||'Working Information')+'<span class="mut small" style="font-weight:500">· '+esc(e.nama)+'</span></div><div class="wip-g">'+it('Company',e.nama_perusahaan)+it('Join Date',dfmt(e.tanggal_bergabung))+it('Termination Date',e.tanggal_resign?dfmt(e.tanggal_resign):'')+(e.tanggal_resign||e.terminasi?it('Termination Reason',e.terminasi||e.kode_terminasi):'')+it('Job Title',e.posisi)+it('Job Level',e.kode_tingkat_jabatan||e.tingkat_jabatan)+it('Organization',e.department)+it('Work Location',e.lokasi_fisik)+it('Payroll Location',e.lokasi_payroll)+it('Employment Type',e.tipe_karyawan)+it('Service Period',svcTxt(e.tanggal_bergabung))+'</div></div>'}
 const drawerCur=()=>{const D=S.drawer;if(!D)return {};return D.vals||(D.id?rowOf(D.r,D.id):null)||{}};
 const _inp=inp;
 inp=function(f,v,err){const D=S.drawer;

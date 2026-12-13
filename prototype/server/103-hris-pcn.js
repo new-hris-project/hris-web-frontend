@@ -23,6 +23,14 @@ const _optsFor103=optsFor;optsFor=function(f,v){const O=_optsFor103.apply(this,a
  const cur=drawerCur(),e=cur.nik?empBy(cur.nik):null,keep=S_=>S_.size?O.filter(o=>S_.has(String(o[0]))||String(o[0])===String(v||'')):O;
  if(f.k==='after_location'){const co=cur.after_company||(e&&e.kode_perusahaan)||'';return co?keep(new Set(locsOfCompany(co).map(x=>String(x[0])))):O}
  return O};
+/* Re-UAT 13-12-2026: the Organization choices are those of the Work Location (Department by Location, /trn_department), as the
+   server (MovementModule::departmentNotAtLocation); a location without rows in that master does not limit */
+const deptsAt103=loc=>new Set((DB['/trn_department']||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&String(x.kode_lokasi)===String(loc||'')).map(x=>String(x.kode_department)));
+const _optsDep103=optsFor;optsFor=function(f,v){const O=_optsDep103.apply(this,arguments);if(!f||f.k!=='after_department'||!isPCN()||!Array.isArray(O))return O;
+ const cur=drawerCur(),e=cur.nik?empBy(cur.nik):null,D_=deptsAt103(cur.after_location||(e&&e.kode_lokasi_fisik)||'');
+ return D_.size?O.filter(o=>!o[0]||D_.has(String(o[0]))):O};
+document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer.vals||t.name!=='after_location')return;const V_=S.drawer.vals,e=V_.nik?empBy(V_.nik):null;
+ const D_=deptsAt103(t.value||(e&&e.kode_lokasi_fisik)||'');if(V_.after_department&&D_.size&&!D_.has(String(V_.after_department))){V_.after_department='';const n=document.querySelector('#frm [name="after_department"]');if(n)n.value=''}},true);
 /* a choice that no longer belongs to the new parent is cleared */
 document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer.vals||!pcnFollow103())return;const V_=S.drawer.vals,cur=drawerCur(),e=cur.nik?empBy(cur.nik):null;
  if(t.name==='after_company'&&V_.after_location){const L=locsOfCompany(t.value||(e&&e.kode_perusahaan)||'').map(x=>String(x[0]));if(L.length&&!L.includes(String(V_.after_location)))V_.after_location=''}},true);
@@ -45,6 +53,9 @@ const _validate103=validate;validate=function(route,vals){const E=_validate103.a
  if(e&&pcnFollow103()){const co=s('after_company')||String(e.kode_perusahaan||''),loc=s('after_location')||String(e.kode_lokasi_fisik||''),dep=s('after_department')||String(e.kode_department||''),job=s('after')||String(e.kode_posisi||'');
   if((s('after_company')||s('after_location'))&&!E.after_location){const L=locsOfCompany(co).map(x=>String(x[0]));if(L.length&&!L.includes(loc))E.after_location='The work location '+cn103('/lokasi',loc)+' is not a location of '+cn103('/perusahaan',co)+' (Company Detail).'}
   if((s('after_department')||s('after'))&&!E.after){const T=(DB['/trn_posisi']||[]).filter(x=>String(x.kode_department)===dep).map(x=>String(x.kode_posisi));if(T.length&&!T.includes(job))E.after='The job title '+cn103('/posisi',job)+' is not a job title of '+cn103('/department',dep)+' (Job Titles per Organization).'}}
+ /* Re-UAT 13-12-2026: the organization is one of the work location (Department by Location), as the server */
+ if(e&&(s('after_department')||s('after_location'))&&!E.after_department){const loc=s('after_location')||String(e.kode_lokasi_fisik||''),dep=s('after_department')||String(e.kode_department||''),D_=deptsAt103(loc);
+  if(D_.size&&!D_.has(dep))E.after_department='The organization '+cn103('/department',dep)+' is not an organization of work location '+cn103('/lokasi',loc)+' (Department by Location)'+(s('after_department')?'.':': choose the organization at the new work location.')}
  return E};
 pcnCurrent=function(e,k){if(!e)return '—';const m={after_company:['/perusahaan','kode_perusahaan'],after_location:['/lokasi','kode_lokasi_fisik'],after_payroll_location:['/lokasi','kode_lokasi_payroll'],after_department:['/department','kode_department'],after:['/posisi','kode_posisi'],after_level:['/tingkat_jabatan','kode_tingkat_jabatan'],after_type:['/tipe_karyawan','kode_tipe_karyawan']}[k];return m?cn103(m[0],e[m[1]])||'—':'—'};
 const _inp103=inp;inp=function(f,v,err){if(f&&isPCN()){const P=PCNCH.find(x=>x[0]===f.k);

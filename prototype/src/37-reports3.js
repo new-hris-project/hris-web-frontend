@@ -260,18 +260,18 @@ ACT.upxl=(id,b)=>{const route=b.dataset.r,kind=route==='/rpt_upah'?'Upah':'Non U
 /* =====================================================================
    LOAN · Loan Monthly and Employee Receivable Memo
    ===================================================================== */
-const loanInst=l=>+l.amount_per_month||Math.round((+l.total||0)/(+l.tenor||1));
+const loanInst=l=>+l.amount_per_month||Math.round(lnOwn(l)/(+l.tenor||1));
 const loanNo=l=>{const d=l.effective_date||String(l.created_at||'').slice(0,10)||TODAY;return pad(l.id,4)+'/'+(l.loan_type||'')+'/'+d.slice(5,7)+'/'+d.slice(2,4)};
 const loanEnd=l=>{const p=addMon(String(l.effective_date).slice(0,7),Math.max(0,(+l.tenor||1)-1));return p+'-'+String(l.effective_date).slice(8,10)};
 /* paid instalments and balance at the end of period p */
-function loanAt(l,p){const n=Math.max(0,Math.min(+l.tenor||1,monthsBetween(l.effective_date,p)+1)),inst=loanInst(l),tot=+l.total||0,cum=n>=(+l.tenor||1)?tot:Math.min(tot,n*inst),prevCum=n<=1?0:(n-1>=(+l.tenor||1)?tot:Math.min(tot,(n-1)*inst));return {n,cum,out:tot-cum,now:cum-prevCum}}
+function loanAt(l,p){const n=Math.max(0,Math.min(+l.tenor||1,monthsBetween(l.effective_date,p)+1)),inst=loanInst(l),tot=lnOwn(l),cum=n>=(+l.tenor||1)?tot:Math.min(tot,n*inst),prevCum=n<=1?0:(n-1>=(+l.tenor||1)?tot:Math.min(tot,(n-1)*inst));return {n,cum,out:tot-cum,now:cum-prevCum}}
 const postedLoans=()=>(DB['/employee_loan']||[]).filter(l=>l.status==='Posted'&&l.effective_date);
 L('/rpt_loan_monthly',{t:'rloan',ti:'Loan Monthly',c:'',f:''});
 function loanMonthly(P){const p=P.per,R=postedLoans().filter(l=>l.effective_date.slice(0,7)<=p).map(l=>{const e=empAny(l.nik),a=loanAt(l,p);return {l,e,a,co:e.kode_perusahaan||'',org:e.kode_department||'',orgName:e.department||''}}).filter(r=>(r.a.out>0||r.a.now>0)&&(!P.co||r.co===P.co));
  const by=(A,f)=>{const m=new Map();A.forEach(a=>{const k=f(a);if(!m.has(k))m.set(k,[]);m.get(k).push(a)});return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(b[0]))};
  return by(R,r=>r.co).map(([co,A])=>({co,coName:nmOf('/perusahaan',co)||co,types:by(A,r=>r.l.loan_type).map(([t,B])=>({t,tName:nmOf('/tipe_pinjaman',t)||t,orgs:by(B,r=>r.org).map(([o,C])=>({o,oName:C[0].orgName,rows:C}))}))}))}
 const LMF=['Loan Amount','Principle Cummulative','Outstanding','Principal','Interest'];
-const lmVals=A=>[A.reduce((a,r)=>a+(+r.l.total||0),0),A.reduce((a,r)=>a+r.a.cum,0),A.reduce((a,r)=>a+r.a.out,0),A.reduce((a,r)=>a+r.a.now,0),0];
+const lmVals=A=>[A.reduce((a,r)=>a+lnOwn(r.l),0),A.reduce((a,r)=>a+r.a.cum,0),A.reduce((a,r)=>a+r.a.out,0),A.reduce((a,r)=>a+r.a.now,0),0];
 V.rloan=route=>{const P=pst(route),pers=[...new Set([TODAY.slice(0,7)].concat(allPers37()))].sort().reverse();if(!pers.includes(P.per))P.per=pers[0];const D=loanMonthly(P),cur=rptSet().currency||'IDR',all=D.flatMap(c=>c.types.flatMap(t=>t.orgs.flatMap(o=>o.rows)));
  const cos=[...new Set(postedLoans().map(l=>empAny(l.nik).kode_perusahaan).filter(Boolean))].sort().map(k=>[k,nmOf('/perusahaan',k)||k]);
  const tot=(l,A,cls)=>'<tr class="'+(cls||'sub')+'"><td colspan="9"><b>'+esc(l)+'</b></td>'+lmVals(A).map(v=>'<td class="r num"><b>'+rpN(v)+'</b></td>').join('')+'</tr>';let n=0,body='';

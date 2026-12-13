@@ -9,7 +9,7 @@ SRVX[XEDM]=()=>{const P=xp(XED_R);if(P.tab!=='list')P.tab='editor';const h=SRVX[
  return String(h).replace('>Monthly Salary<','>Monthly Salary Editor<').replace(/<button role="tab"[^>]*data-id=""[^>]*>Process<\/button>/,'')};
 V.xedm=r=>SRVX[XEDM](r);
 /* the tab Editor of Monthly Salary opens this menu; Process leaves it */
-{const _t=ACT.xedtab;ACT.xedtab=(id,b)=>{if(S.v===XED_R&&id==='editor'){xp(XED_R).tab='editor';go(XEDM);return}if(S.v===XEDM&&id===''){xp(XED_R).tab='';go(XED_R);return}return _t(id,b)}}
+{const _t=ACT.xpetab;ACT.xpetab=(id,b)=>{if(S.v===XED_R&&id==='editor'){xp(XED_R).tab='editor';go(XEDM);return}if(S.v===XEDM&&id===''){xp(XED_R).tab='';go(XED_R);return}return _t(id,b)}}
 
 /* ---------- New Employee: Manual NIK only when the Employee ID numbering is Manual (the user, 10-12-2026) ----------
  * Automatic = the system makes the ID on posting: the field is locked and a typed ID is refused (the server refuses it too, also by upload). */

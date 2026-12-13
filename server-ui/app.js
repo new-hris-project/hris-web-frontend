@@ -121,12 +121,14 @@
     if (!r.data) { if (!ended(r)) toast(r.message); return; }
     const key = r.data.secret.replace(/(.{4})/g, '$1 ').trim();
     const f = form('tfon', async () => {
-      const code = f.elements.code.value.replace(/\s+/g, '');
+      const pw = f.elements.password.value, code = f.elements.code.value.replace(/\s+/g, '');
       if (!/^\d{6}$/.test(code)) return problem(f, 'Enter the 6 digits of the code.', 'code');
-      const x = await api('POST', 'auth/2fa/enable', { code });
+      if (!pw) return problem(f, 'Enter your password.', 'password');
+      const x = await api('POST', 'auth/2fa/enable', { code, password: pw });
+      f.elements.password.value = '';
       if (x.data) { me.two_factor = true; home(); return toast('Two-step sign-in is on. From now on HRIS asks for the code after your password.'); }
       if (ended(x)) return undefined;
-      return problem(f, x.message, 'code');
+      return problem(f, x.message, x.code === 'WRONG' ? 'password' : 'code');
     },
     el('p', { className: 'msg', role: 'alert' }),
     el('ol', { className: 'rules' },
@@ -136,6 +138,7 @@
     el('p', { className: 'key', style: 'font:600 18px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;word-break:break-all;user-select:all' }, key),
     el('label', { htmlFor: 'code' }, 'Code of the app'),
     el('div', { className: 'field' }, el('input', { id: 'code', name: 'code', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7, required: true })),
+    ...password('password', 'Your password', 'current-password'),
     el('div', { className: 'row' }, el('button', { className: 'btn p', type: 'submit' }, 'Turn on'), el('button', { className: 'btn', type: 'button', onclick: home }, 'Cancel')));
     draw(el('section', { className: 'card' }, brand(), el('h1', {}, 'Turn on two-step sign-in'),
       el('p', { className: 'sub' }, 'Keep this key secret. Whoever has it can make your codes.'), f), 'code');

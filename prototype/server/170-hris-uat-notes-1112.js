@@ -5,7 +5,7 @@
 XPDT.loan='/employee_loan';
 const _pdcSection170=pdcSection;pdcSection=function(route,e,sid,edit){const html=_pdcSection170.apply(this,arguments);
  if(sid!=='loan'||!e)return html;
- const c=XPDTR['/employee_loan|'+e.nik],raw=c?c.rows.filter(r=>r.nik===e.nik):[];
+ const c=XPDTR['/employee_loan|'+e.nik],raw=c?c.rows.filter(r=>r.nik===e.nik&&r.status==='Posted'):[];
  const R=secRows(secById('loan'),e.nik),sel=Math.min(pst(route).row||0,Math.max(0,R.length-1)),r=raw[sel];
  const T=TRX['/employee_loan'];
  if(!r||!T||typeof T.extra!=='function')return html;
