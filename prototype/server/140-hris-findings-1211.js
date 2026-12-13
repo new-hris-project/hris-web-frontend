@@ -24,11 +24,13 @@ function x140Left(T){if(T.dataset.x140||T.closest('.md,.drw,.ctxm,#rptprint')||T
  if(rows.some(r=>{const c=r.cells[n-1];return c.querySelector('input:not([type=checkbox]),select,textarea')||(!c.querySelector('button,a')&&String(c.textContent).trim().length>40)}))return;
  const at=H.cells[0].querySelector('input[type=checkbox]')||rows.every(r=>!String(r.cells[0].textContent).trim()&&r.cells[0].querySelector('input[type=checkbox]'))?1:0;
  [H].concat(rows,T.tFoot?[...T.tFoot.rows].filter(r=>r.cells.length===n):[]).forEach(tr=>tr.insertBefore(tr.cells[n-1],tr.cells[at]));
- H.cells[at].style.width='1%';
- rows.forEach(r=>{const c=r.cells[at];c.style.whiteSpace='nowrap';const bs=[...c.querySelectorAll('button.btn')];if(bs.length<2)return;
+ H.cells[at].style.width='1%';H.cells[at].classList.add('x140a');
+ rows.forEach(r=>{const c=r.cells[at];c.style.whiteSpace='nowrap';c.classList.add('x140a');const bs=[...c.querySelectorAll('button.btn')];if(bs.length<2)return;
   bs.forEach(b=>{const t=String(b.textContent||'').trim();if(!t)return;let s=b.querySelector('svg');const k=X140ICON[t.toLowerCase()];
    if(!s&&k&&IC[k]){b.insertAdjacentHTML('afterbegin',ic(k,15));s=b.querySelector('svg')}if(!s)return;
    [...b.childNodes].forEach(x=>{if(x.nodeType===3)x.remove()});b.title=t;b.setAttribute('aria-label',t);b.classList.add('x140i')})})}
+/* the actions at the left stay on one line with room around them (the user, 13-12-2026: not squeezed) */
+if(!document.getElementById('x140css')){const st=document.createElement('style');st.id='x140css';st.textContent='td.x140a,th.x140a{padding-left:14px!important;padding-right:18px!important;vertical-align:middle}td.x140a .row,td.x140a>div{flex-wrap:nowrap!important;gap:6px!important;display:flex;align-items:center}td.x140a .btn{margin:0!important}';document.head.appendChild(st)}
 {const _ge=gridEnhance;gridEnhance=function(){try{const host=document.querySelector('main');if(host)host.querySelectorAll('.tw > table').forEach(x140Left)}catch(e){console.error(e)}return _ge.apply(this,arguments)}}
 
 /* ---------- 2. Individual Salary Changes and Salary by Criteria ---------- */
