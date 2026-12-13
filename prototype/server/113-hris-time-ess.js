@@ -14,6 +14,11 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
 {const SH='/ess_shift',AC='/ess_attendance_correction_setting',LR='/leave_regulation',ML='/ess_mass_leave',GL='/generate_cuti',LA='/leave_adjust';
  const MINE=[SH,AC,LR,ML];
  L(LR,{t:'xml',ti:'Leave Regulation',c:'',f:''});navAdd30('lv-s',N('Leave Regulation',LR),1);XNEW.push(LR);
+ /* Unpaid Leave Approval (the user, 12-12-2026): a right, not a screen. The Approve button makes the user an approver of the
+    unpaid (potong gaji) days of a leave, after the superior, for the employees of their data scope (any position; one of them
+    is enough). User Group lists it; the sidebar does not. */
+ const UA='/unpaid_leave_approval';
+ L(UA,{ti:'Unpaid Leave Approval',c:'',f:''});navAdd30('lv-s',Object.assign(N('Unpaid Leave Approval (right)',UA),{sbHide:1}));LIVE.add(UA);if(IDX_R[UA])IDX_R[UA].hid=0;
  MINE.forEach(r=>{LIVE.add(r);if(IDX_R[r])IDX_R[r].hid=0});
  if(IDX_R[SH])IDX_R[SH].l='Shift Setting';
  const load=r=>{xp(r).st='';render()};
@@ -313,6 +318,7 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  /* ---------- pages, dialogs ---------- */
  const VIEW={[SH]:shView,[AC]:acView,[LR]:lrView,[ML]:mlView};
  const _page113=page;page=function(){const r=S.v;if(VIEW[r]&&SRV.ready&&S.auth&&canMenu(r))return VIEW[r](r);
+  if(r===UA&&SRV.ready&&S.auth)return ph('Unpaid Leave Approval','A right of User Group, not a screen')+note('Users whose User Group has the <b>Approve</b> button of this menu give the final approval of a leave with unpaid (salary deduction) days, after the superior, for the employees of their data scope (company, location, …). Any position can hold it; one approver is enough. Employees nobody covers cannot take leave beyond their balance and borrowing limit.');
   const out=_page113.apply(this,arguments);
   // Adjust Leave Entitlement (the user, 11-12-2026): Post adds the days to the ESS entitlement of the year (no balance check)
   if(r===LA&&SRV.ready&&typeof out==='string')return out.replace('Add or reduce annual leave entitlement for a leave period (corrections) — posted adjustments update the balance','Add or reduce the annual leave entitlement of a year in ESS (whole days). Posting changes the balance at once, in HRIS and in the mobile app; Unpost takes it back. The year needs its Annual Leave Posting first.');
