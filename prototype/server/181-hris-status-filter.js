@@ -2,7 +2,7 @@
  * A transaction list opens on "All statuses"; the other choices stay (In Progress, Approved, Posted, Cancelled / Rejected,
  * Drafts). Whatever still sets "To process" (Home To-do, after an upload or a save) shows "All statuses" instead. The period
  * still filters every choice; Home To-do clears the period itself. */
-const stAll181=r=>{if(!SRV.types[r])return;const P=pst(r);P.__todo37=1;if(!P.ttab||P.ttab==='Todo')P.ttab='All'};
+let stAll181=r=>{if(!SRV.types[r])return;const P=pst(r);P.__todo37=1;if(!P.ttab||P.ttab==='Todo')P.ttab='All'};
 const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(this,arguments);
  return typeof h==='string'?h.replace(/<option value="Todo"[^>]*>[^<]*<\/option>/g,''):h};
 /* before the paged loader is ready (the first open after a reload), "All statuses" would read every record of the years
@@ -11,7 +11,18 @@ const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(
 const _srvLoad181=srvLoad;srvLoad=async function(route){const P=SRV.types[route]?pst(route):null;
  if(!P||P.ttab!=='All'||xpOn(route))return _srvLoad181.apply(this,arguments);
  P.ttab='Open';try{return await _srvLoad181.apply(this,arguments)}finally{P.ttab='All';XPKEY[route]='';if(XP2[route])XP2[route].key=''}};
-/* a typed period applies at once (the user, 13-12-2026: the dates showed 01-12 to 31-12 but the list still had All statuses
- * (23,996) until View was clicked); a From after To waits for View, which says what is wrong */
-const _trxd181=CHG.trxd;CHG.trxd=el=>{_trxd181(el);const P=pst(el.dataset.r),nv=k=>P['_'+k]!==undefined?P['_'+k]:P[k],a=nv('d1'),z=nv('d2');
- if(/^\d{4}-\d\d-\d\d$/.test(a||'')&&/^\d{4}-\d\d-\d\d$/.test(z||'')&&a<=z&&(a!==P.d1||z!==P.d2))ACT.trxdview(null,el)};
+/* ===== A list shows nothing until View is clicked (the user, 13-12-2026: "jgn tampilkan apa2 kecuali diklik view. terapkan disemua
+ * form") =====
+ * Every transaction list opens empty and reads nothing from the server; View reads the chosen period and status. Opening the list
+ * again (from the menu or another list) asks for View again. A list opened by code that shows its own work (Home To-do, after an
+ * upload or a save: they set "To process") reads at once. Drafts are read at once too. */
+const vw181=r=>{const P=pst(r);return !!P.__viewed||(P.ttab||'All')==='Draft'};
+const _stAll181b=stAll181;stAll181=r=>{if(SRV.types[r]&&pst(r).ttab==='Todo')pst(r).__viewed=1;_stAll181b(r)};
+const _srvLoad181b=srvLoad;srvLoad=async function(route){if(!SRV.types[route]||vw181(route))return _srvLoad181b.apply(this,arguments);
+ stAll181(route);if(vw181(route))return _srvLoad181b.apply(this,arguments);
+ DB[route]=[];SRV.loaded[route]=1;delete SRV.err[route];XPKEY[route]=xPKey(route);if(typeof xpKey2==='function')XP2[route]={key:xpKey2(route),total:0,counts:{}}};
+const _view181=ACT.trxdview;ACT.trxdview=(id,b)=>{const r=b.dataset.r,P=pst(r);P.__viewed=1;XPKEY[r]='';if(XP2[r])XP2[r].key='';_view181(id,b);
+ if(!SRV.wait[r])srvLoad(r).then(()=>{if(S.v===r)render()})};
+const _go181=go;go=function(r){if(r!==S.v&&SRV.types[r]){const P=pst(r);if(P.ttab!=='Todo')delete P.__viewed}return _go181.apply(this,arguments)};
+const _page181b=page;page=function(){const h=_page181b.apply(this,arguments),r=S.v;if(typeof h!=='string'||!SRV.types[r]||vw181(r))return h;
+ return h.replace('<span class="mut small">by transaction date</span>','<span class="mut small">by transaction date</span><b class="small" style="color:var(--warn,#b45309)">Choose the period and status, then click View.</b>')};
