@@ -69,7 +69,6 @@ const _inp130=inp;inp=function(f,v,err){const D=S.drawer;if(!D||D.r!==XVIO||S.mo
  const note='<span class="mut small" role="note" style="display:block;margin-top:4px">'+esc(top.name)+' ('+esc(top.number||'without number')+') is active until '+esc(dfmt(top.end))+': the next violation needs a higher level.</span>',m=h.match(/<\/(label|div)>\s*$/);return m?h.slice(0,m.index)+note+h.slice(m.index):h+note};
 const _val130=validate;validate=function(route,vals,id){const E=_val130.apply(this,arguments)||{};if(route!==XVIO||!vals||!vals.nik||!vals.kode_peringatan)return E;
  const top=vioActive130(vals,id),r=rank130(vals.kode_peringatan);if(top&&r!=null&&r<=top.rank)E.kode_peringatan=top.name+' ('+(top.number||'without number')+') is active until '+dfmt(top.end)+': choose a higher level.';return E};
-}
 /* Violation and Award tabs of the Personal Data Center: a record that is not approved yet reads In Progress, as in the list */
 {const _sr130=secRows;secRows=function(s){const R=_sr130.apply(this,arguments);return s&&['violation','award'].includes(s.id)&&Array.isArray(R)?R.map(r=>r.st==='Open'?Object.assign({},r,{st:'In Progress'}):r):R}}
 /* Re-UAT 13-12-2026: the Last Working Date of a termination fills itself from the Effective Date while it is empty (or still the
@@ -90,3 +89,4 @@ document.addEventListener('change',e=>{const h=e.target;if(!h||h.name!=='tanggal
   return m?html.slice(0,m.index)+note+html.slice(m.index):html+note};
  const _val=validate;validate=function(route,vals,id){const E=_val.apply(this,arguments)||{};if(route!==XVIO||!vals)return E;
   if(cutTp(vals.kode_peringatan)&&!vals.periode_potongan)E.periode_potongan='Choose the first month of the TP deduction.';return E}}
+} /* closes the block opened at the top: the TP Deduction Start part below uses XVIO, VH, vioHint130 (13-12-2026 pentest/QA: it sat outside the block, so every drawer form threw "XVIO is not defined") */
