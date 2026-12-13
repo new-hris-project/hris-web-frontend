@@ -255,7 +255,7 @@
   W.legs.forEach((l,i)=>{const w=winOf(i);let main=W.tk.find(t=>!t.extra&&t.leg===i);
    if(!main)main={leg:i,extra:0,type:W.tkType||defType(),op:null,opText:'',oloc:null,otext:'',dloc:null,dtext:'',date:l.dep,time:'08:00',rdate:'',rtime:'',pax:R_.slice(),desc:'',rentSame:1,busRt:0};
    if(main.date&&(main.date<w.from||main.date>w.to))main.date='';if(!main.date)main.date=l.dep;
-   if(W.route==='round'&&inter(main.type)&&!main.rdate)main.rdate=l.ret||'';if(main.rdate&&(main.rdate<main.date||main.rdate>(l.ret||w.to)))main.rdate='';
+   if(main.rdate&&(main.rdate<main.date||main.rdate>(l.ret||w.to)))main.rdate='';if(W.route==='round'&&inter(main.type)&&!main.rdate)main.rdate=l.ret||'';
    if(main.oloc&&main.oloc!=='other'&&main.oloc.kode_kota&&l.from&&main._of!==l.from.kode)main.oloc=null;if(main.dloc&&main.dloc!=='other'&&l.to&&main._dt!==l.to.kode)main.dloc=null;
    main._of=l.from&&l.from.kode;main._dt=l.to&&l.to.kode;keep.push(main);W.tk.filter(t=>t.extra&&t.leg===i).forEach(t=>keep.push(t))});
   keep.forEach(t=>{t.pax=t.pax.filter(r=>R_.includes(r));if(!t.pax.length)t.pax=R_.slice()});W.tk=keep};
@@ -317,7 +317,7 @@
    if(!tmOk(t.time))return fail(k,isRent(t.type)?'Pick the pickup time':'Pick the departure time');
    if(isRent(t.type)){if(!t.rdate||!tmOk(t.rtime))return fail(k,'Pick the dropoff date and time');if(t.rdate>w.to)return fail(k,'Pick a dropoff date up to '+dShort(w.to));if(at(t.rdate,t.rtime)<=at(t.date,t.time))return fail(k,'The dropoff must be after the pickup')}
    if(t.extra&&isBus(t.type)&&t.busRt){if(!t.rdate||!tmOk(t.rtime))return fail(k,'Pick the return date and time');if(t.rdate>w.to)return fail(k,'Pick a return date up to '+dShort(w.to));if(at(t.rdate,t.rtime)<=at(t.date,t.time))return fail(k,'The return must be after the departure')}
-   if(!t.extra&&W.route==='round'&&inter(t.type)&&!isRent(t.type)){if(!t.rdate||!tmOk(t.rtime))return fail(k,'Pick the return time');if(t.rdate===t.date&&t.rtime<=t.time)return fail(k,'The return time must be after the departure time')}
+   if(!t.extra&&W.route==='round'&&inter(t.type)&&!isRent(t.type)){if(!t.rdate)return fail(k,'Pick the return date');if(!tmOk(t.rtime))return fail(k,'Pick the return time');if(t.rdate===t.date&&t.rtime<=t.time)return fail(k,'The return time must be after the departure time')}
    if(!t.pax.length)return fail(k,'Pick at least one passenger');
    if(!t.extra){const p=W.tk.filter((x,j)=>j<i&&!x.extra).pop();if(p&&p.date===t.date&&p.pax.some(r=>t.pax.includes(r))&&t.time<=p.time){const pl=W.legs[p.leg];return fail(k,'This must depart after the '+(pl&&pl.from?pl.from.nama:'previous')+' ticket on the same day')}}});
   if(!first&&needPass()){const p=W.pass;if(!String(p.no||'').trim())fail('pass','Enter the passport number');else if(!p.exp)fail('pass','Pick the passport expiry date');else if(p.exp<tripEnd())fail('pass','This passport expires before the trip ends')}

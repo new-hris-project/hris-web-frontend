@@ -274,10 +274,10 @@
   let hint='';if(canC()){const c=ctx.cnb;
    hint=ag&&(ag.status||'open')==='open'?['Kandidat sudah setuju; batalkan offering untuk mengubah angka.','var(--mut)']:wait?['Menunggu keputusan VP HR.','var(--mut)']:
     c&&c.status==='confirmed'&&!payConf(c)?['Konfirmasi C&B Form sebagai payroll dulu.','#B45309']:c&&c.status&&!payConf(c)?['C&B Form belum dikonfirmasi HR.','#B45309']:!rd?['Lengkapi isian di atas dulu.','var(--mut)']:''}
-  const canNew=rd&&!cnbPending(ctx)&&!(ag&&(ag.status||'open')==='open')&&!wait;
+  const done=!!ag&&ag.status==='passed';const canNew=rd&&!cnbPending(ctx)&&!(ag&&(ag.status||'open')==='open')&&!wait;
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px"><b style="font-size:13.5px">'+(n?'Versi proposal</b><span class="mut small">'+n+' versi · terbaru di atas</span>':'2 · Buat versi proposal</b>')+
    '<span style="flex:1"></span>'+(hint?'<span class="small" style="color:'+hint[1]+'">'+esc(hint[0])+'</span>':'')+
-   (canC()?B('Internal Equity','rocpie',{sm:1,i:'chart'})+B(n?'Versi baru':'Buat C&B Proposal','rocpnew',{sm:1,p:1,i:'plus',dis:!canNew}):'')+'</div>';
+   (canC()?B('Internal Equity','rocpie',{sm:1,i:'chart'})+(done?'':B(n?'Versi baru':'Buat C&B Proposal','rocpnew',{sm:1,p:1,i:'plus',dis:!canNew})):'')+'</div>';
   if(!n)return h+'<div style="border:1px dashed var(--line);border-radius:10px;padding:16px;text-align:center" class="mut small">'+(rd?'Belum ada versi. Klik "Buat C&amp;B Proposal" untuk mengisi angka proposal.':'Lengkapi isian di atas dulu, lalu buat versi pertama.')+'</div>';
   return h+cps.map((p,i)=>verTile(ctx,p,i===0)).join('')};
  ACT.rocpre=()=>{const ctx=X.ctx();if(ctx){ctx.cpsErr=null;ctx.cps=null;render();loadCps(ctx).then(()=>render())}};
@@ -324,8 +324,8 @@
   const nett=tc!=null||tp!=null?'<div class="of-nett"><span>Nett setahun (proposal)</span><b>'+K.money(tp)+'</b><div class="small">'+(tc!=null&&tp!=null?'<span style="color:'+(tp-tc>=0?'#15803D':'#B91C1C')+'">'+(tp-tc>=0?'+':'−')+K.money(Math.abs(tp-tc))+' dari '+K.money(tc)+'</span>':'<span class="mut">sekarang '+K.money(tc)+'</span>')+'</div></div>':'';
   const block=!!(ag&&(ag.status||'open')==='open')||cnbPending(ctx)||wait,send=latest&&(p.status||'draft')==='draft'&&calc&&valid&&canC();
   let acts=B('View','rocpview',{sm:1,i:'eye',id:p.versi});
-  if(canC())acts+=B('Edit','rocped',{sm:1,i:'edit',id:p.versi,dis:!!p.locked}).replace('<button','<button title="'+esc(p.locked?lockTip(p):'Ubah angka versi ini')+'"');
-  if(recCan('recruitment_cnb_proposal.duplicate'))acts+=B('Duplicate','rocpdup',{sm:1,id:p.versi,p:!!p.locked&&!send,dis:block}).replace('<button','<button title="'+esc(p.locked?lockTip(p):'Buat versi berikutnya dari versi ini')+'"');
+  if(canC()&&!(ag&&ag.status==='passed'))acts+=B('Edit','rocped',{sm:1,i:'edit',id:p.versi,dis:!!p.locked}).replace('<button','<button title="'+esc(p.locked?lockTip(p):'Ubah angka versi ini')+'"');
+  if(recCan('recruitment_cnb_proposal.duplicate')&&!(ag&&ag.status==='passed'))acts+=B('Duplicate','rocpdup',{sm:1,id:p.versi,p:!!p.locked&&!send,dis:block}).replace('<button','<button title="'+esc(p.locked?lockTip(p):'Buat versi berikutnya dari versi ini')+'"');
   if(send)acts+=B('Send to VP HR','rocpsend',{sm:1,p:1,id:p.versi});
   let lines='';if(['submitted','approved','revision_requested'].includes(p.status)){lines+='<div class="small">Dikirim '+esc(K.date(p.submitted_at,1))+' oleh '+esc(p.submitted_by_nama||p.submitted_by||'-')+(p.catatan_kirim?': "'+esc(p.catatan_kirim)+'"':'')+'</div>';
    if(p.status!=='submitted')lines+='<div class="small">'+(p.status==='approved'?'Disetujui':'Dikembalikan')+' '+esc(K.date(p.decided_at,1))+' oleh '+esc(p.decided_by_nama||p.decided_by||'-')+(p.catatan_keputusan?': "'+esc(p.catatan_keputusan)+'"':'')+'</div>';

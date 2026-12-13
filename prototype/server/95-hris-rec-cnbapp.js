@@ -55,7 +55,7 @@
   const rows=P.rows||[];
   const body=P.busy&&!rows.length?'<div class="card empty" role="status">Memuat…</div>':!rows.length?'<div class="card empty" style="font-size:13px;color:#64748B">'+EMPTY[P.tab]+'</div>':
    rows.map(x=>'<button type="button" class="ca-row" data-act="caopen" data-id="'+x.id+'">'+av(x.nama,40)+
-    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,x.tanggal_bergabung?'join '+K.date(x.tanggal_bergabung):'join belum ditentukan']))+'</span><small>'+esc(when(x))+'</small></div>'+
+    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,(x.tanggal_bergabung||x.tanggal_berlaku)?'join '+K.date(x.tanggal_bergabung||x.tanggal_berlaku):'join belum ditentukan']))+'</span><small>'+esc(when(x))+'</small></div>'+
     '<div class="t"><span>Take home pay / bulan</span><b>'+M(x.thp_proposal)+'</b>'+listChg(x)+'</div>'+ic('chevronRight',16)+'</button>').join('');
   return head+tabs+search+body};
  ACT.catab=k=>{const P=st();if(P.tab===k)return;P.tab=k;P.rows=[];load();render()};
@@ -77,7 +77,7 @@
   return '<div class="ca-card"><div style="display:flex;gap:14px;align-items:center">'+av(k.nama||k.kode,48)+'<div style="min-width:0">'+
    '<div style="font-size:16px;font-weight:700;color:#0F172A">'+esc(k.posisi||'-')+'</div>'+
    '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.department,k.lokasi_fisik,k.tipe_karyawan]))+'</div>'+
-   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,k.tanggal_bergabung?'join '+K.date(k.tanggal_bergabung):'join belum ditentukan']))+'</div>'+
+   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,(k.tanggal_bergabung||k.tanggal_berlaku)?'join '+K.date(k.tanggal_bergabung||k.tanggal_berlaku):'join belum ditentukan']))+'</div>'+
    (now?'<div style="font-size:12px;color:#64748B">Sekarang: '+esc(now)+'</div>':'')+'</div></div>'+
    '<div class="ca-kpi"><div><span>Take home pay sekarang</span><b>'+M(cur)+'</b><small style="color:#64748B">'+(typed?'isian kandidat':'jumlah komponen sekarang')+'</small></div>'+
    '<div class="hi"><span>Take home pay proposal</span><b>'+M(mo.proposal)+'</b>'+chg(mo.proposal,cur,'sekarang')+'</div>'+

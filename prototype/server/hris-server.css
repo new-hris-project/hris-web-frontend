@@ -16,7 +16,7 @@ nav.sbx>.sbl>.rl.on,nav.sbx .sbfav .rl.on{--cd:#4F46E5}
 /* submenu groups in the same look as the menus: normal letters, no wide spacing (the user, 04-12-2026) */
 nav.sbx .sbg{font-size:14px;font-weight:600;letter-spacing:normal;text-transform:none;color:#3B4152;padding:9px 10px 4px}nav.sbx .rpe{color:#6B7183}
 /* NEW flag of a feature that the user still has to test (the user, 04-12-2026) */
-.xnew{font-size:9px;font-weight:800;letter-spacing:.04em;color:#fff;background:#E11D48;border-radius:4px;padding:1px 4px;margin-left:6px;vertical-align:1px}
+.xnew,.ni .tag,.mlink .tag,.rl em{display:none!important}
 /* ===== One look for every screen (the user, 05-12-2026): the approved standard list page; see 65-hris-look.js ===== */
 .card.tbar{margin-bottom:16px!important;gap:10px!important}
 .tbar .sin{height:34px}.tbar .sin input{height:32px}

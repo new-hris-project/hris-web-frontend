@@ -261,7 +261,7 @@ const RPROC={R:'/recruitment_process'};
    tahun_pengalaman:fr||yrs==null||Number.isNaN(yrs)?0:yrs};
   if(!fr){if(!oth)body.kode_posisi=t('kode_posisi');else body.posisi_pengalaman=t('posisi_pengalaman');if(t('perusahaan_terakhir'))body.perusahaan_terakhir=t('perusahaan_terakhir')}
   m.busy=true;render();(async()=>{try{body._files={cv:await recFile64(m.cv)};const j=await rpApi('POST','candidates/manual',body);if(MI!==m)return;MI=null;S.modal=null;toast(esc(j.message||'Data saved successfully'));
-    const a=(j.data||{}).account;st().st='';if(a){ACC=a;S.modal={k:'rpacc'}}render()}catch(e){if(MI!==m)return;m.busy=false;m.err=e.message;render()}})()};
+    const a=(j.data||{}).account;st().st='';if(a){ACC=a;S.modal={k:'rpacc'}}render()}catch(e){if(MI!==m)return;m.busy=false;m.err=e.message;render();setTimeout(()=>{const x=document.querySelector('.md .err[role=alert]');if(x&&x.scrollIntoView)x.scrollIntoView({block:'center',behavior:'smooth'})},50)}})()};
  /* the Portal 2 account, shown once */
  let ACC=null;
  {const _m86c=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rpacc'||!ACC)return _m86c();const a=ACC;

@@ -77,11 +77,12 @@
  const check=v=>{const E={},req=(k,v0,l)=>{if(!String(v0??'').trim())E[k]=l+' is required'};
   req('nik_staff',v.nik_staff,'Mentee');req('nik_leader',v.nik_leader,'Mentor');if(v.nik_staff&&v.nik_staff===v.nik_leader)E.nik_leader='The mentor must be another employee than the mentee';req('tgl_mulai',v.tgl_mulai,'Start date');
   if(!v.tgl_selesai)E.tgl_selesai='End date is required';else if(v.tgl_mulai&&v.tgl_selesai<v.tgl_mulai)E.tgl_selesai='End date must be on or after start date';
+  if(!v.targets.length)E.targets='Add at least one development target';
   v.targets.forEach((t,i)=>{const p='t'+i+'.';req(p+'kode_kompetensi',t.kode_kompetensi,'Kompetensi');req(p+'kode_development',t.kode_development,'Development type');req(p+'target',t.target,'Target');req(p+'uom',t.uom,'UOM');req(p+'nik_pic',t.nik_pic,'PIC');req(p+'periode',t.periode,'Periode');
    const q=parseFloat(t.quantity);if(String(t.quantity).trim()===''||isNaN(q))E[p+'quantity']='Quantity is required';else if(q<=0)E[p+'quantity']='Quantity must be greater than 0';
    if(!t.due_date)E[p+'due_date']='Due date is required';else if(v.tgl_mulai&&t.due_date<v.tgl_mulai)E[p+'due_date']='Due date must be on or after '+v.tgl_mulai;else if(v.tgl_selesai&&t.due_date>v.tgl_selesai)E[p+'due_date']='Due date must be on or before '+v.tgl_selesai});
   return E};
- ACT.dvfok=()=>{syncForm();const M=FM(),v=M.v;M.fe=check(v);M.err=Object.keys(M.fe).length?'Check the fields marked in red.':'';if(M.err){render();return}
+ ACT.dvfok=()=>{syncForm();const M=FM(),v=M.v;M.fe=check(v);M.err=M.fe.targets||(Object.keys(M.fe).length?'Check the fields marked in red.':'');if(M.err){render();return}
   const body={nik_leader:v.nik_leader,nik_staff:v.nik_staff,tipe_idp:v.tipe_idp,tgl_mulai:v.tgl_mulai,tgl_selesai:v.tgl_selesai,keterangan_idp:v.keterangan_idp||'',
    idp_targets:v.targets.map(t=>({id:t.id||'',kode_kompetensi:t.kode_kompetensi,target:t.target,quantity:+t.quantity,uom:t.uom,due_date:t.due_date,kode_development:t.kode_development,nik_pic:t.nik_pic,keterangan_target:t.keterangan_target||'',periode:t.periode,allow_mentor:!!t.allow_mentor,allow_mentee:!!t.allow_mentee,allow_pic:!!t.allow_pic}))};
   srvWork('Saving…',async()=>{try{const j=v.id?await devApi('PUT','idp/'+enc(v.id),body):await devApi('POST','idp',body);toast(j.message||'Data saved successfully');xp(IDP).form=null;LOADERS[IDP]()}catch(e){M.err=e.message;render()}})};
@@ -227,7 +228,7 @@
     fld(p+'kode_development','Development Type *','<select data-chg="dvts" data-i="'+i+'" data-k="kode_development"'+dis+'><option value="">Select...</option>'+M.D.map(d=>'<option value="'+esc(d.kode_development)+'"'+(t.kode_development===d.kode_development?' selected':'')+'>'+esc(d.nama_development)+'</option>').join('')+'</select>')+
     fld(p+'periode','Periode *','<select data-chg="dvts" data-i="'+i+'" data-k="periode"'+dis+'>'+PERIODS.map(o=>'<option value="'+o+'"'+(t.periode===o?' selected':'')+'>'+o[0].toUpperCase()+o.slice(1)+'</option>').join('')+'</select>')+
     ti('due_date','Due Date *','date',(v.tgl_mulai?' min="'+esc(v.tgl_mulai)+'"':'')+(v.tgl_selesai?' max="'+esc(v.tgl_selesai)+'"':''))+
-    ti('target','Target *','text',' placeholder="What must be achieved"','s2')+ti('quantity','Quantity *','number',' min="0" step="any"')+ti('uom','UOM *','text',' placeholder="e.ip-g. kali"')+
+    ti('target','Target *','text',' placeholder="What must be achieved"','s2')+ti('quantity','Quantity *','number',' min="0" step="any"')+ti('uom','UOM *','text',' placeholder="e.g. kali"')+
     fld(p+'nik_pic','PIC *',person('dvpic',i,t.nik_pic,t.nama_pic,'Choose the PIC'),'s2')+ti('keterangan_target','Keterangan Target','text','','s2')+
     '<div class="ip-f ip-sa"><span>Actual input by (who fills in the progress in mobile ESS)</span><div class="ip-chips">'+tog('allow_mentor','Mentor')+tog('allow_mentee','Mentee')+tog('allow_pic','PIC')+'</div></div></div></div>'}).join('');
   const targets='<div class="ip-sec"><div class="ip-sh"><span class="ip-num">2</span><div style="flex:1"><h3>Development Targets <span class="mut" style="font-weight:500">('+v.targets.length+')</span></h3><p class="mut small">Each target is followed up in mobile ESS My Task</p></div>'+B('Add Target','dvtadd',{p:1,sm:1,i:'plus'})+'</div>'+
