@@ -38,3 +38,8 @@ Latar: rekan menandai temuan pentest #8, #11, #12, #16 untuk folder `prototype/`
 - Global baru di bundel frontend: `window.safeBlob(parts,type)` (tipe MIME yang aman untuk dibuka di tab) dan fungsi `toastHtml(m)` di `src/04-engine.js`.
 - Perilaku baru `toast(m)`: `m` boleh memuat hanya tag `b,i,strong,em,br,code`; tag/atribut lain dibuang. Kode baru yang menaruh teks dari server ke `toast()` tetap sebaiknya memakai `esc()`.
 - Tampilan tidak berubah untuk pesan yang sah. Skema DB tidak berubah.
+
+## Tambahan 13-12-2026 malam (izin pengguna: kerjakan yang benar)
+- **K3 dikerjakan:** `esc()` (`src/02-spec.js`) kini juga meng-escape `'` menjadi `&#39;`. Dicek: tidak ada atribut berkutip tunggal yang diisi `esc()` di `src`/`server`; teks yang tampil sama (entitas didekode browser). Dites: IDP dimuat normal, `esc("a'b\"<")` = `a&#39;b&quot;&lt;`.
+- Teks asli temuan #8/#11/#12/#16 tidak tersedia; K1-K4 (toast, blob, esc, eval/JS) sudah mencakup pola umumnya. Bila ada butir lain di teks aslinya, kirim agar bisa dicek.
+- Skema DB dan API tidak berubah.

@@ -20,7 +20,7 @@ const fmtN=n=>(Math.round((+n||0)*100)/100).toLocaleString('id-ID');
 const dfmt=d=>{if(!d)return '';const s=String(d),p=s.slice(0,10).split('-');if(p.length<3||isNaN(+p[0]))return s;return pad(p[2],2)+' '+MON[+p[1]-1]+' '+p[0]+(s.length>10?' '+s.slice(11,16):'')};
 const pfmt=p=>{if(!p)return '';const x=String(p).split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+x[1]-1]+' '+x[0]};
 const pad=(n,l)=>String(n).padStart(l||4,'0');
-const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 let RNG=7;const rnd=()=>{RNG=(RNG*9301+49297)%233280;return RNG/233280};
 const AUTO={'Created':'created_at','Updated':'updated_at','Created By':'created_by','Updated By':'updated_by','Created At':'created_at'};
 const slug=l=>AUTO[l]||l.toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
