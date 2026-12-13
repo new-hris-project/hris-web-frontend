@@ -663,7 +663,7 @@ if(V.si37){const _vl3=vList;vList=function(route){if(route!=='/komponen_gaji')re
    Components: one line per item, a formula of salary items (T01 = I01+I02+I16+I99), a rule (T04 = 2*I01) or Editable (B01 = Editable:
    the bonus uploaded in Other Income & Deduction of the month, paid here and not by the monthly payroll). Length of service: months=times.
    The old single-item fields stay for setups without components. */
-{const c=CFG['/thr_setup'];if(c){addF('/thr_setup','Type#jenis:sel=THR,Bonus|Components#komponen:area|Length of Service#los|Reference Date (service counted from)#ref_date:sel=Join Date,Start Date|Minimum Days of Service#min_days:num|Max Days after Leaving (still paid)#term_days:num|Excluded Business Groups (codes, comma)#excl_group');
+{const c=CFG['/thr_setup'];if(c){addF('/thr_setup','Type#jenis:sel=THR,Bonus|Components#komponen:area|Length of Service#los|Reference Date (service counted from)#ref_date:sel=Join Date,Start Date|Minimum Days of Service#min_days:num|Max Days after Leaving (still paid)#term_days:num|Applies To#scope_by:sel=All employees,Company,Work Location,Business Group|Applies To Codes (codes of the chosen master, comma; e.g. Business Group codes)#scope_codes:area');
  const old={komponen:'Components (one per line: T01 = I01+I02+I16+I99 / T04 = 2 x I01 / B01 = Editable)',jenis:'Type',los:'Length of Service (months=times, e.g. 12=1; 60=2)',min_mos:'Minimum Service (months)',basis:'Base (old way, without Components)',kali:'Multiplier (old way)',kode_komponen_gaji:'Salary Item (old way)',add_code:'Additional Item (old way)',add_basis:'Additional Item Base (old way)',add_kali:'Additional Item Multiplier (old way)'};
  c.F.forEach(f=>{if(old[f.k])f.l=old[f.k]});c._D=null}}
 
