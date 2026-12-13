@@ -149,14 +149,14 @@ PMOK.thrgen=(o,M)=>{const r=M.ctx.r,P=xp(r),emp=String(o.emp||'').split(/[,\s]+/
 
 /* ----- Member List (Blue's Allowance Group "Group Member By" + Member List; the user, 10-12-2026) -----
    Member Type Criteria: choose the criteria, then tick the combinations of their values that get this THR. */
-const THRCR=[['Company','/perusahaan'],['Organization','/department'],['Job Level','/tingkat_jabatan'],['Job Title','/posisi'],['Location','/lokasi'],['Employment Type','/tipe_karyawan'],['Religion','/agama']];
+const THRCR=[['Company','/perusahaan'],['Organization','/department'],['Job Level','/tingkat_jabatan'],['Job Title','/posisi'],['Location','/lokasi'],['Employment Type','/tipe_karyawan'],['Religion','/agama'],['Business Group','/group_bisnis']];
 const THRCMAX=3000;
 const thrCombos=by=>{let out=[[]];for(const k of by){const m=(THRCR.find(c=>c[0]===k)||[])[1],V=refRows(m).filter(r=>r.kode&&r.aktif!=='Inactive').map(r=>[String(r.kode),r.nama||'']);
  out=out.flatMap(a=>V.map(v=>a.concat([v])));if(out.length>THRCMAX)return null}return out};
 function thrMem(P){const x=P.rows.find(z=>z.id===P.nm),d=x?x.data:{},may=x&&x.status==='Open'&&(XMOD[XTHR]||{buttons:[]}).buttons.includes('Edit');
  const pick='<label class="row small" style="gap:6px">THR Name <select data-chg="thrnm" aria-label="THR Name" style="width:auto">'+P.rows.map(z=>'<option value="'+z.id+'"'+(z.id===P.nm?' selected':'')+'>'+esc(z.data.kode+' - '+(z.data.nama||''))+' ('+esc(z.status)+')</option>').join('')+'</select></label>';
  if(!x)return thrCard('Member List','Make a THR Name first.','','');
- if(d.member!=='Criteria')return thrCard('Member List','The Member Type of '+esc(d.kode)+' is '+esc(d.member||'All Employee')+'. Choose Member Type Criteria in the THR Name tab to tick the members by Company, Organization, Job Level, Job Title, Location, Employment Type or Religion.',pick,'');
+ if(d.member!=='Criteria')return thrCard('Member List','The Member Type of '+esc(d.kode)+' is '+esc(d.member||'All Employee')+'. Choose Member Type Criteria in the THR Name tab to tick the members by Company, Organization, Job Level, Job Title, Location, Employment Type, Religion or Business Group.',pick,'');
  if(P.mfor!==x.id){P.mfor=x.id;P.mby=String(d.member_by||'').split(',').map(v=>v.trim()).filter(Boolean);P.msel=new Set(thrJs(d.members).map(v=>String(v).toUpperCase()));P.mq=''}
  const by=THRCR.map(c=>c[0]).filter(k=>P.mby.includes(k)),C=by.length?thrCombos(by):[],q=String(P.mq||'').toLowerCase();
  const crit='<div class="cks" role="group" aria-label="Group Member By" style="margin:0 0 10px">'+THRCR.map(([k])=>'<label><input type="checkbox" data-chg="thrmby" value="'+esc(k)+'"'+(by.includes(k)?' checked':'')+(may?'':' disabled')+'> '+esc(k)+'</label>').join('')+'</div>';
