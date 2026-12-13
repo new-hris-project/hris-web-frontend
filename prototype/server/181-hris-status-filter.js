@@ -11,3 +11,7 @@ const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(
 const _srvLoad181=srvLoad;srvLoad=async function(route){const P=SRV.types[route]?pst(route):null;
  if(!P||P.ttab!=='All'||xpOn(route))return _srvLoad181.apply(this,arguments);
  P.ttab='Open';try{return await _srvLoad181.apply(this,arguments)}finally{P.ttab='All';XPKEY[route]='';if(XP2[route])XP2[route].key=''}};
+/* a typed period applies at once (the user, 13-12-2026: the dates showed 01-12 to 31-12 but the list still had All statuses
+ * (23,996) until View was clicked); a From after To waits for View, which says what is wrong */
+const _trxd181=CHG.trxd;CHG.trxd=el=>{_trxd181(el);const P=pst(el.dataset.r),nv=k=>P['_'+k]!==undefined?P['_'+k]:P[k],a=nv('d1'),z=nv('d2');
+ if(/^\d{4}-\d\d-\d\d$/.test(a||'')&&/^\d{4}-\d\d-\d\d$/.test(z||'')&&a<=z&&(a!==P.d1||z!==P.d2))ACT.trxdview(null,el)};
