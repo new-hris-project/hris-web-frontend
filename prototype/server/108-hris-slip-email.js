@@ -14,7 +14,7 @@ const failView=P=>{loadFail(P);const pages=Math.max(1,Math.ceil(SM.total/25));
   '<table class="tbl"><thead><tr><th>Employee ID</th><th>Name</th><th>Month</th><th>Reason</th><th>Time</th></tr></thead><tbody>'+SM.rows.map(r=>'<tr><td>'+esc(r.employee_no)+'</td><td>'+esc(r.full_name)+'</td><td>'+esc(perLabel(r.period))+'</td><td>'+esc(r.reason)+'</td><td>'+esc(String(r.sent_at||'').slice(0,16))+'</td></tr>').join('')+'</tbody></table>';
  return '<section class="card" style="padding:12px"><div class="tbar" style="gap:10px"><label class="sin">'+ic('srch',16)+'<input id="slmq" value="'+esc(SM.q)+'" placeholder="Search employee..." aria-label="Search employee"></label><span class="mut small">'+SM.total+' failed</span>'+
   B('Refresh','slmref',{sm:1})+'</div>'+body+(pages>1?'<div class="row" style="gap:8px;margin-top:8px">'+B('Previous','slmpg',{sm:1,id:SM.page-1,dis:SM.page<2})+'<span class="small">Page '+SM.page+' / '+pages+'</span>'+B('Next','slmpg',{sm:1,id:SM.page+1,dis:SM.page>=pages})+'</div>':'')+'</section>'};
-const _v=V.slip;V.slip=function(route){const P=pst(SL);let h=_v.apply(this,arguments);const n=(P.sel||[]).length;
+const _v=V.slip;V.slip=function(route){const P=pst(SL);if(P.sel&&!Array.isArray(P.sel))P.sel=[...P.sel];let h=_v.apply(this,arguments);const n=(P.sel||[]).length;
  const btn=B((SM.busy?'Sending… ':'Send to Email ')+'('+n+')','slmail',{i:'send',dis:!n||SM.busy||!SRV.ready});
  h=h.replace(/<button[^>]*data-act="slprint"/,m=>btn+m);
  const at=h.indexOf('<div class="card tbar"');if(at<0)return h;
