@@ -99,7 +99,7 @@ async function srvProfile(nik){const e=DB[SRVPDC].find(x=>x.nik===nik);if(!e||SR
  catch(err){SRV.emp[nik]=err.message}render()}
 
 /* ---------- rights: as the server gave them ---------- */
-const srvOn=r=>!!(SRV.types[r]||(SRV.cols[r]&&SRV.cols[r].full&&CFG[r]&&CFG[r].t==='list')||(r===SRVPDC&&(SRV.me.menus===null||SRV.me.menus[SRVPDC])));
+const srvOn=r=>!!(SRV.types[r]||(SRV.cols[r]&&SRV.cols[r].full&&CFG[r]&&CFG[r].t==='list')||(r===SRVPDC&&SRV.me&&(SRV.me.menus===null||SRV.me.menus[SRVPDC])));
 const _canMenuSrv=canMenu;canMenu=function(r,u){return srvOn(r)||_canMenuSrv(r,u)};
 const _canBtnSrv=canBtn;canBtn=function(r,b,u){const c=SRV.types[r]||SRV.cols[r];if(!c)return r!==SRVPDC&&_canBtnSrv(r,b,u);if(b==='Delete'||(SRVVIEW.includes(r)&&b!=='Export'))return false;if(b==='Upload')return c.buttons.includes('Add');return b==='Export'?_canBtnSrv(r,b,u):c.buttons.includes(b)};
 function srvUser(){const m=SRV.me,adm=m.menus===null;CURU=m.user_id;DB.um={groups:[{kode:m.group.code,nama:m.group.name,type:adm?'Administrator':'Ordinary',member:'User',trustee:'All',crit:{org:false,jl:false,loc:false,dep:false},core:true,companies:[],menus:m.menus||{},data:{loc:[],jl:[],org:[]},status:'Active'}],
