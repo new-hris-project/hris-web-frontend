@@ -8,13 +8,16 @@ L(XTE,{t:'xte',ti:'THR Editor',c:'',f:''});LIVE.add(XTE);
 {const path=IDX[XTE_THR],grp=path&&path[path.length-2];if(grp&&grp.k&&!grp.k.some(x=>x.r===XTE)){const n=I('THR Editor',XTE,'PP',null,'Payroll Process'),i=grp.k.findIndex(x=>x.r===XTE_THR);grp.k.splice(i<0?grp.k.length:i+1,0,n);n.top=path[0];IDX[n.r]=path.slice(0,-1).concat([n]);IDX_R[n.r]=n;LEAVES.push(n)}}
 {const _cm=canMenu;canMenu=function(r){return r===XTE?canMenu(XTE_THR):_cm.apply(this,arguments)}}
 const xteThrItem=c=>{const k=xedItem(c);return k.sistem==='THR'&&k.iod!=='Deduction'};
-async function xteLoad(P){P.runs=await sapi('GET','payroll/runs?type=THR');P.per=P.per||(P.runs[0]?P.runs[0].period:xToday().slice(0,7));
- const A=P.runs.filter(x=>x.period===P.per);if(!A.some(x=>x.id===P.run))P.run=A.length?A[0].id:0;
+/* first the type (THR Natal, THR Idul Fitri, THR, Bonus …: the THR runs by their code), then a period recorded for that type (the user, 13-12-2026) */
+async function xteLoad(P){P.runs=await sapi('GET','payroll/runs?type=THR');P.setup=P.setup||(await sapi('GET','modules/records?collection=%2Fthr_setup&limit=200').catch(()=>({rows:[]}))).rows;const codes=[...new Set(P.runs.map(x=>x.code||''))];if(!codes.includes(P.code))P.code=codes[0]||'';
+ const per=P.runs.filter(x=>(x.code||'')===P.code).map(x=>x.period);if(!per.includes(P.per))P.per=per[0]||'';
+ const A=P.runs.filter(x=>x.period===P.per&&(x.code||'')===P.code);if(!A.some(x=>x.id===P.run))P.run=A.length?A[0].id:0;
  P.res=P.run&&P.q?await sapi('GET','payroll/runs/'+P.run+'/results?limit=25&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')):{total:0,rows:[]}}
 SRVX[XTE]=r=>{const P=xp(XTE);if(!xLoad(XTE,xteLoad))return xWait(XTE,'THR Editor');
- const A=P.runs.filter(x=>x.period===P.per),run=A.find(x=>x.id===P.run);
- const head='<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xteper" value="'+esc(P.per)+'" style="width:170px"></label>'+
-  '<label class="row small" style="gap:6px">THR<select data-chg="xterun" style="width:auto">'+(A.length?A.map(x=>'<option value="'+x.id+'"'+(x.id===P.run?' selected':'')+'>'+esc((x.code||'THR')+' · '+x.status)+'</option>').join(''):'<option value="0">No THR in this month</option>')+'</select></label>'+
+ const A=P.runs.filter(x=>x.period===P.per&&(x.code||'')===P.code),run=A.find(x=>x.id===P.run),codes=[...new Set(P.runs.map(x=>x.code||''))],pers=[...new Set(P.runs.filter(x=>(x.code||'')===P.code).map(x=>x.period))];
+ const tname=c=>{const z=(P.setup||[]).find(x=>(x.data||x).kode===c);return c+(z?' · '+((z.data||z).nama||''):'')};
+ const head='<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Type<select data-chg="xtecode" style="width:auto">'+(codes.length?codes.map(c=>'<option value="'+esc(c)+'"'+(c===P.code?' selected':'')+'>'+esc(tname(c))+'</option>').join(''):'<option value="">No THR or Bonus yet</option>')+'</select></label>'+
+  '<label class="row small" style="gap:6px">Period<select data-chg="xteper" style="width:auto"'+(pers.length?'':' disabled')+'>'+pers.map(p=>'<option value="'+esc(p)+'"'+(p===P.per?' selected':'')+'>'+esc(pfmt(p))+'</option>').join('')+'</select></label>'+
   (run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted</span>':'')+'</div>'+
   '<div class="row" style="gap:6px"><input data-chg="xteq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee"'+(run?'':' disabled title="No THR in this month"')+' style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XTE})+'</div></div>';
  if(!run)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+'<div class="card empty">No THR is generated in this month.</div>';
@@ -25,6 +28,7 @@ SRVX[XTE]=r=>{const P=xp(XTE);if(!xLoad(XTE,xteLoad))return xWait(XTE,'THR Edito
  return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+(P.ed?xteCard(P,run):'<div class="card empty" style="margin-bottom:16px">Choose an employee to see and edit the THR.</div>')+
   '<section class="card" style="overflow:hidden">'+list+'<div class="tbar">'+B('Previous','xtepg',{sm:1,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+pages+' · '+(P.res.total||0)+' employees</span>'+B('Next','xtepg',{sm:1,id:P.pg+1,dis:P.pg>=pages})+'</div></section>'};
 V.xte=r=>SRVX[XTE](r);
+CHG.xtecode=el=>{const P=xp(XTE);P.code=el.value;P.per='';P.run=0;P.pg=1;P.ed=null;xAgain(XTE)};
 CHG.xteper=el=>{const P=xp(XTE);P.per=el.value;P.run=0;P.pg=1;P.ed=null;xAgain(XTE)};
 CHG.xterun=el=>{const P=xp(XTE);P.run=+el.value;P.pg=1;P.ed=null;xAgain(XTE)};
 CHG.xteq=el=>{const P=xp(XTE);P.q=el.value.trim();P.pg=1;P.ed=null;xAgain(XTE)};
