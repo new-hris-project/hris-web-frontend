@@ -6,7 +6,7 @@ const XPST={Todo:['Open','Approved'],All:[''],Open:['Open'],Approved:['Approved'
 /* the period applies on every status tab, New Employee too (by join date; the user, 13-12-2026: a November hire showed in a
    December period); a To-do row of Home clears the period itself (ACT.gotodo) */
 const xPKey=route=>{const P=pst(route),t=P.ttab||'Todo';return [t,P.d1||'',P.d2||''].join('|')};
-const _srvLoad48=srvLoad;srvLoad=async function(route){if(typeof XPTRY!=="undefined")XPTRY[route]=xPKey(route);if(!SRV.types[route])return _srvLoad48.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
+const _srvLoad48=srvLoad;srvLoad=async function(route){if(!SRV.types[route])return _srvLoad48.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
  const key=xPKey(route),[tab,d1,d2]=key.split('|'),S_=XPST[tab]||[''];
  return SRV.wait[route]=(async()=>{try{let rows=[];
    for(const st of S_){const q=st?'&status='+st:'';
