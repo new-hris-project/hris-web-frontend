@@ -21,7 +21,7 @@ SRVX[XTE]=r=>{const P=xp(XTE);if(!xLoad(XTE,xteLoad))return xWait(XTE,'THR Edito
   (run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted</span>':'')+'</div>'+
   '<div class="row" style="gap:6px"><input data-chg="xteq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee"'+(run?'':' disabled title="No THR in this month"')+' style="max-width:260px">'+B('Reload','xagain',{sm:1,id:XTE})+'</div></div>';
  if(!run)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+'<div class="card empty">No THR is generated in this month.</div>';
- if(!P.q)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+(P.ed?xteCard(P,run):'<div class="card empty">Type the employee ID or name in Search employee and press Enter.</div>');
+ if(!P.q||P.ed)return ph('THR Editor','See the THR of one employee and change the amount of a THR item.')+head+(P.ed?xteCard(P,run):'<div class="card empty">Choose the employee in the Employee box.</div>');
  if(!P.ed&&P.res.rows&&P.res.rows.length===1&&P._auto!==P.q){P._auto=P.q;setTimeout(()=>ACT.xteopen(P.res.rows[0].id),0)}
  const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Net',1],['Status']],(P.res.rows||[]).map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td><button class="icb" data-act="xteopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'));
  const pages=Math.max(1,Math.ceil((P.res.total||0)/25));
@@ -75,3 +75,19 @@ const xteJob=d=>{const n=(c,v)=>v?esc(v)+(nmOf(c,v)?' · '+esc(nmOf(c,v)):''):'<
  return '<div class="mut small" style="margin-top:10px">As recorded by this payroll</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px;margin-top:4px">'+f.map(x=>'<div class="small"><span class="mut">'+x[0]+'</span><br>'+x[1]+'</div>').join('')+'</div>'};
 {const _a=xteCard;xteCard=function(P,run){return _a(P,run).replace('</div></div>','</div></div>'+xteJob(P.ed.d))}}
 {const _b=xedCard;xedCard=function(P,run){return _b(P,run).replace('</div></div>','</div></div>'+xteJob(P.ed.d))}}
+
+/* ---------- employee combo box in both editors (the user, 13-12-2026: "bukan freetext tp list atau combo box yg bs diketik") ----------
+ * Typing lists the employees of the chosen period (the results of its run) as "ID · Name"; choosing one loads that employee. */
+const XECB={};
+const xcbBox=(r,run)=>{const c=XECB[r]||{v:'',o:[]};return '<input list="xcbl'+r.replace(/\W/g,'')+'" data-cb="'+esc(r)+'" value="'+esc(c.v)+'" placeholder="Type employee ID or name…" aria-label="Employee" autocomplete="off" style="width:320px;max-width:100%"'+(run?'':' disabled title="No payroll in this period"')+'>'+
+ '<datalist id="xcbl'+r.replace(/\W/g,'')+'">'+c.o.map(x=>'<option value="'+esc(x.employee_no+' · '+x.full_name)+'"></option>').join('')+'</datalist>'};
+{const sw=(h,r,run)=>String(h).replace(/<input data-chg="(xpeq|xteq)"[^>]*>/,xcbBox(r,run));
+ const _x=xedHead;xedHead=function(P,run){return sw(_x.apply(this,arguments),XED_R,run)};
+ const _t=SRVX[XTE];SRVX[XTE]=r=>{const P=xp(XTE);return sw(_t(r),XTE,P.runs&&P.runs.find(x=>x.id===P.run))};V.xte=r=>SRVX[XTE](r)}
+document.addEventListener('input',ev=>{const el=ev.target;if(!el||!el.dataset||!el.dataset.cb)return;const r=el.dataset.cb,P=xp(r),c=XECB[r]=XECB[r]||{v:'',o:[]},v=el.value;c.v=v;
+ const hit=c.o.find(x=>x.employee_no+' · '+x.full_name===v);if(hit){P.q=hit.employee_no;(r===XTE?ACT.xteopen:ACT.xpeopen)(hit.id);return}
+ clearTimeout(c.t);const q=v.trim();if(q.length<2||!P.run)return;
+ c.t=setTimeout(()=>sapi('GET','payroll/runs/'+P.run+'/results?limit=20&page=1&search='+encodeURIComponent(q)).then(x=>{if(c.v!==v)return;c.o=x.rows||[];
+  const dl=document.getElementById('xcbl'+r.replace(/\W/g,''));if(dl)dl.innerHTML=c.o.map(y=>'<option value="'+esc(y.employee_no+' · '+y.full_name)+'"></option>').join('')},()=>{}),250)});
+/* a new period or type clears the box */
+['xpper','xteper','xtecode'].forEach(k=>{const _c=CHG[k];if(_c)CHG[k]=function(el){const r=k==='xpper'?XED_R:XTE;XECB[r]={v:'',o:[]};return _c.apply(this,arguments)}});
