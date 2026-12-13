@@ -6,7 +6,7 @@ const XPST={Todo:['Open','Approved'],All:[''],Open:['Open'],Approved:['Approved'
 /* the period applies on every status tab, New Employee too (by join date; the user, 13-12-2026: a November hire showed in a
    December period); a To-do row of Home clears the period itself (ACT.gotodo) */
 const xPKey=route=>{const P=pst(route),t=P.ttab||'Todo';return [t,P.d1||'',P.d2||''].join('|')};
-const _srvLoad48=srvLoad;srvLoad=async function(route){if(!SRV.types[route])return _srvLoad48.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
+const _srvLoad48=srvLoad;srvLoad=async function(route){if(typeof XPTRY!=="undefined")XPTRY[route]=xPKey(route);if(!SRV.types[route])return _srvLoad48.apply(this,arguments);if(SRV.wait[route])return SRV.wait[route];
  const key=xPKey(route),[tab,d1,d2]=key.split('|'),S_=XPST[tab]||[''];
  return SRV.wait[route]=(async()=>{try{let rows=[];
    for(const st of S_){const q=st?'&status='+st:'';
@@ -15,7 +15,10 @@ const _srvLoad48=srvLoad;srvLoad=async function(route){if(!SRV.types[route])retu
    DB[route]=rows;srvKeep(route);XPKEY[route]=key;delete SRV.err[route];if(route===SKR||route===NEW)XSAL.d={}}
   catch(e){SRV.err[route]=e.message}finally{SRV.loaded[route]=1;SRV.lastLoad[route]=Date.now();delete SRV.wait[route]}})()};
 /* a changed filter reads the server again */
-const _page48=page;page=function(){const r=S.v;if(SRV.ready&&S.auth&&SRV.types[r]&&SRV.loaded[r]&&!SRV.wait[r]&&!S.drawer&&XPKEY[r]!==undefined&&XPKEY[r]!==xPKey(r)){srvLoad(r).then(()=>{if(S.v===r)render()});return srvWait(r)}
+/* a filter whose reading failed is read once, then the list shows the error instead of reading again and again (the user, 13-12-2026:
+   Individual Salary Changes stayed on "Loading data from the server") */
+const XPTRY={};
+const _page48=page;page=function(){const r=S.v;if(SRV.ready&&S.auth&&SRV.types[r]&&SRV.loaded[r]&&!SRV.wait[r]&&!S.drawer&&XPKEY[r]!==undefined&&XPKEY[r]!==xPKey(r)&&XPTRY[r]!==xPKey(r)){XPTRY[r]=xPKey(r);srvLoad(r).then(()=>{if(SRV.err[r])console.error('HRIS list '+r+': '+SRV.err[r]);if(S.v===r)render()});return srvWait(r)}
  const h=_page48.apply(this,arguments);if(!SRV.ready||!SRV.types[r]||typeof h!=='string')return h;
  /* every status stays in the filter; only the shown status has a count, the others are not read */
  const P=pst(r),cur=P.ttab||'Todo',lab={Todo:'To process',All:'All statuses',Open:tLab(r,'In Progress'),Approved:'Approved',Posted:tLab(r,'Posted'),Closed:'Cancelled / Rejected'};
