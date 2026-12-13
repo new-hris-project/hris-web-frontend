@@ -62,3 +62,12 @@ ACT.xtesave=()=>{const P=xp(XTE),E=P.ed,d=E.d,run=P.runs.find(x=>x.id===P.run);i
   try{const g=await sapi('POST','payroll/generate',{type:'THR',code:run.code,period:P.per,companies:[d.company_code],employees:[String(d.employee_no)]});(g.errors||[]).forEach(x=>err.push(x.message))}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
   return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);P.ed=null;xAgain(XTE);if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.');if(row)setTimeout(()=>ACT.xteopen(row.id),50)}}).then(f=>f&&f())};
+
+/* ---------- the employee as recorded by that payroll (the user, 13-12-2026: "bukan data current tp data yg disimpan setiap proses") ----------
+ * Both editors show the join date, job and place that the result of the chosen month recorded, not today's employee data. */
+const xteJob=d=>{const n=(c,v)=>v?esc(v)+(nmOf(c,v)?' · '+esc(nmOf(c,v)):''):'<span class="mut">-</span>',f=[['Join Date',d.join_date?esc(dfmt?dfmt(d.join_date):d.join_date):'<span class="mut">-</span>'],['Resign Date',d.resign_date?esc(dfmt?dfmt(d.resign_date):d.resign_date):'<span class="mut">-</span>'],
+ ['Company',n('/perusahaan',d.company_code)],['Organization',n('/department',d.department_code)],['Job Title',n('/posisi',d.job_title_code)],['Job Level',n('/tingkat_jabatan',d.job_level_code)],
+ ['Work Location',n('/lokasi',d.location_code)],['Payroll Location',n('/lokasi',d.payroll_location_code)],['Employee Type',n('/tipe_karyawan',d.employee_type_code)]];
+ return '<div class="mut small" style="margin-top:10px">As recorded by this payroll</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px;margin-top:4px">'+f.map(x=>'<div class="small"><span class="mut">'+x[0]+'</span><br>'+x[1]+'</div>').join('')+'</div>'};
+{const _a=xteCard;xteCard=function(P,run){return _a(P,run).replace('</div></div>','</div></div>'+xteJob(P.ed.d))}}
+{const _b=xedCard;xedCard=function(P,run){return _b(P,run).replace('</div></div>','</div></div>'+xteJob(P.ed.d))}}
