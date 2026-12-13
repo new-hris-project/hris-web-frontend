@@ -76,7 +76,7 @@
  V.xmp=r=>SRVX[XMP](r);
  CHG.xmpq=el=>{const P=xp(XMP);P.q=el.value.trim();P.st='';render()};
  const mpForm=(vals,err)=>openModal({k:'pmf',t:'New Bukti Potong – Mantan Pegawai',w:720,sub:'Only an employee who left before the tax period. Process shows the PPh 21 before it is saved.',
-  fs:'Employee ID*#nik|Tax Period (YYYY-MM)*#periode|Date*#tanggal:date|Salary Item*#kode:sel='+mItems().map(k=>(k.kode+' – '+String(k.nama||'')).replace(/[,|#*>:]/g,' ').trim()).join(',')+'|Income (Rp)*#upah:num|Tax Object Code (as in Coretax)*#kode_objek|Description#deskripsi:area',
+  fs:'Employee*#nik:emp=all|Tax Period (YYYY-MM)*#periode|Date*#tanggal:date|Salary Item*#kode:sel='+mItems().map(k=>(k.kode+' – '+String(k.nama||'')).replace(/[,|#*>:]/g,' ').trim()).join(',')+'|Income (Rp)*#upah:num|Tax Object Code (as in Coretax)*#kode_objek|Description#deskripsi:area',
   vals,err,act:'xmpsave',ok:'Process',i:'play'});
  ACT.xmpnew=()=>{const last=(xp(XMP).d&&xp(XMP).d.rows||[]).map(x=>(x.data||{}).kode_objek).find(Boolean)||'';mpForm({periode:month0(),tanggal:TODAY,kode_objek:last})};
  PMOK.xmpsave_v=o=>{const E={};if(!/^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(String(o.periode||'').trim()))E.periode='A month as YYYY-MM, e.g. 2026-12.';
