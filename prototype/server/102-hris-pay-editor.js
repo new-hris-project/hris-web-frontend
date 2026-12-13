@@ -9,7 +9,7 @@ const XED_R='/payroll_process',XED_DESC='Monthly Salary Editor';
 const xedItem=c=>(DB['/komponen_gaji']||[]).find(x=>x.kode===c)||{};
 const xedEditable=c=>{const k=xedItem(c);return k.metode==='Editable'&&!k.sistem};
 const xedTabs=P=>'<div class="tabs" role="tablist" style="margin:0 0 14px">'+[['','Process'],['editor','Editor'],['list','List']].map(t=>'<button role="tab" aria-selected="'+((P.tab||'')===t[0])+'" class="'+((P.tab||'')===t[0]?'on':'')+'" data-act="xpetab" data-id="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
-ACT.xpetab=id=>{const P=xp(XED_R);P.tab=id;P.ed=null;P.ls=null;render()};
+ACT.xpetab=id=>{const P=xp(XED_R),need=!id&&P.cand==null&&P.tab;P.tab=id;P.ed=null;P.ls=null;if(need)P.st='';render()};
 const xedPager=(P,total,ps)=>{ps=ps||25;const pages=Math.max(1,Math.ceil(total/ps));return '<div class="tbar">'+B('Previous','xpepg',{sm:1,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+pages+' · '+total+' employees</span>'+B('Next','xpepg',{sm:1,id:P.pg+1,dis:P.pg>=pages})+'</div>'};
 ACT.xpepg=id=>{const P=xp(XED_R);P.pg=+id;P.ed=null;P.ls=null;xAgain(XED_R)};
 const xedHead=(P,run)=>'<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xpper" data-r="'+XED_R+'" value="'+esc(P.per)+'" style="width:170px"></label>'+(run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted</span>':'<span class="mut small">Not generated yet: generate it on the Process tab</span>')+'</div>'+

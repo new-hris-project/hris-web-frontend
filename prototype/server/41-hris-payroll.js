@@ -24,7 +24,7 @@ CHG.xusf=el=>{xp(el.dataset.r).usf=el.value};CHG.xgsf=el=>{xp(el.dataset.r).gsf=
 const xlSf=()=>{const P=xp('/labor_cost_setup');if(P.sf===undefined)P.sf='Active';return P.sf};
 async function xPayLoad(r,P){const [type]=XPAY[r];P.runs=await sapi('GET','payroll/runs?type='+type);if(type==='THR')P.setup=(await sapi('GET','modules/records?collection=%2Fthr_setup&status=Active&limit=200').catch(()=>({rows:[]}))).rows;
  P.per=P.per||(P.runs[0]?P.runs[0].period:xToday().slice(0,7));const A=P.runs.filter(x=>x.period===P.per);if(!A.some(x=>x.id===P.run))P.run=A.length?A[0].id:0;
- P._cp=type==='Salary'?sapi('GET','payroll/candidates?period='+P.per):null;if(P._cp)P._cp.catch(()=>{});
+ P._cp=type==='Salary'&&!(r==='/payroll_process'&&P.tab)?sapi('GET','payroll/candidates?period='+P.per):null;if(P._cp)P._cp.catch(()=>{});
  P.res=P.run?await sapi('GET','payroll/runs/'+P.run+'/results?limit='+(P.ps||25)+'&page='+P.pg+(P.q?'&search='+encodeURIComponent(P.q):'')+(P.f?'&status='+P.f:'')):{total:0,rows:[]}}
 /* Prepare transfer needs every employee generated in this run posted (USER DECISION A, 13-12-2026); a disabled button says why */
 function xTrHint(h,run,open,all,may){const why=run.is_historical?'Recorded payroll history has no transfer.':!open?'This payroll is '+run.status+'.':!run.employees?'No employee is generated in this run.':!all?(run.employees-run.posted)+' of the '+run.employees+' employee(s) generated in this run are not posted yet. Post them first.':!may?'You have no access to Post.':'';
@@ -250,6 +250,8 @@ PMOK.uppdfgo=(o,M)=>{const r=M.ctx.r,P=pst(r),kind=xUpKind(r),was=P.tab;S.modal=
  * Processed = the results; Message Error = who failed in the last Generate and why. Generate is off when nobody is left;
  * after posting, Salary Analysis opens the month for checking. ---------- */
 const _xPayLoad41t=xPayLoad;xPayLoad=async function(r,P){await _xPayLoad41t.apply(this,arguments);if(XPAY[r][0]!=='Salary')return;
+ /* the Editor and List tabs need no candidates: loading them for every employee made a month change slow (the user, 13-12-2026) */
+ if(P.tab){P.cand=null;return}
  try{P.cand=await (P._cp||sapi('GET','payroll/candidates?period='+P.per))}catch(e){P.cand=null}P._cp=null;P.csel=P.csel||new Set();P.errs=P.errs||[]};
 const _xPay41t=xPay;xPay=function(r){let h=_xPay41t.apply(this,arguments);const P=xp(r);if(XPAY[r][0]!=='Salary'||P.st!=='ok')return h;
  const run=P.runs.find(x=>x.id===P.run),C=P.cand||[],nE=(P.errs||[]).length,vt=P.vt||(run&&run.employees?'proc':'gen');P.vt=vt;
