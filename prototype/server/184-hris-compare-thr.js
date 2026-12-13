@@ -10,8 +10,8 @@ const xcbKind=P=>P.kind==='THR & Bonus'?'THR & Bonus':'Salary';
   add('D04',pph);add('Total Income THP',inc);add('Total Deduction THP',pph);add('THP',inc-pph)}));
  p.h=M;p.nm={};p.tns=[...names].filter(Boolean).sort()}}
 {const _v=SRVX[XCB];SRVX[XCB]=function(r){const P=xp(r),kind=xcbKind(P);let h=_v.apply(this,arguments);
- const sel='<label class="row small" style="gap:6px">Compare<select data-chg="xcbkind" aria-label="What to compare">'+['Salary','THR & Bonus'].map(k=>'<option'+(k===kind?' selected':'')+'>'+k+'</option>').join('')+'</select></label>'+
-  (kind==='THR & Bonus'?'<label class="row small" style="gap:6px">THR / Bonus<select data-chg="xcbtn" aria-label="THR or Bonus name"><option value="">All</option>'+(P.tns||[]).map(n=>'<option'+(n===P.tn?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'');
+ const sel='<label class="row small" style="gap:6px">Compare<select data-chg="xcbkind" aria-label="What to compare">'+['Salary','THR & Bonus'].map(k=>'<option value="'+esc(k)+'"'+(k===kind?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label>'+
+  (kind==='THR & Bonus'?'<label class="row small" style="gap:6px">THR / Bonus<select data-chg="xcbtn" aria-label="THR or Bonus name"><option value="">All</option>'+(P.tns||[]).map(n=>'<option value="'+esc(n)+'"'+(n===P.tn?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'');
  h=h.replace('<label class="row small" style="gap:6px">Month<input type="month" data-chg="xcbper"',sel+'<label class="row small" style="gap:6px">Month<input type="month" data-chg="xcbper"');
  if(kind==='THR & Bonus')h=h.replace('Compare the slips of HRIS (also before Post) with an Excel file of the manual or previous payroll system','Compare the THR / Bonus of HRIS (also before Post) with an Excel file of the manual or previous payroll system (THR Analysis)')
   .replace('(salary analysis: one row per employee, a column Employee ID and item columns such as "I01 - Gaji Pokok" and THP)','(THR Analysis: one row per employee, a column Employee ID and item columns such as "T01 - THR", "T04 - Bantuan THR", "D04 - PPh-21" and THP)');
