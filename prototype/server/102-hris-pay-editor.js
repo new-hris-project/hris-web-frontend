@@ -46,6 +46,8 @@ const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version,r
 /* Save calculates this employee again and keeps the result Processed: no ungenerate (the user, 14-12-2026); a posted salary must be unposted first */
 const xedRecalc=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
  await sapi('POST','payroll/runs/'+P.run+'/recalculate',{version:R.version,employees:[+d.employee_id]})};
+/* open again once the page is loaded again (the user, 14-12-2026: the editor did not show the new salary) */
+const xedWhenLoaded=(f,n)=>{n=n||0;const P=xp(XED_R);if(P.st==='ok'||n>100)return f();setTimeout(()=>xedWhenLoaded(f,n+1),100)};
 ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
  const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
@@ -59,7 +61,7 @@ ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s
   srvBusy('Calculating '+d.full_name+'…');
   try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
-  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);P.ed=null;xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.');if(row)setTimeout(()=>ACT.xpeopen(row.id),50)}}).then(f=>f&&f())};
+  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);P.ed=null;xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.');if(row)setTimeout(()=>xedWhenLoaded(()=>ACT.xpeopen(row.id)),50)}}).then(f=>f&&f())};
 
 /* ---------- List ---------- */
 function xedList(P,run){
