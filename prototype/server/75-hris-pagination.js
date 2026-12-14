@@ -225,3 +225,9 @@ xAccLoad=async function(){const t=pst(XACC).tab||0,L_=await srvAll('modules/reco
  * employee now marks the pages as old, so the list reads its page, counts and total again when it is shown. */
 const _sapi75c=sapi;sapi=async function(method,path){const d=await _sapi75c.apply(this,arguments);
  if(method!=='GET'&&/^(transactions|new-employees)(\/|$|\?)/.test(String(path)))Object.keys(XP2).forEach(r=>{XP2[r].key=''});return d};
+
+/* Personal Data Center opens with the Active employees, sorted by Employee ID (the user, 14-12-2026); Clear filters keeps Active */
+{const def=()=>{const P=pst(SRVPDC);if(!P.pf)P.pf={status:'Active'};const G=gridSt(SRVPDC,'pdc');if(!P.__xdef){P.__xdef=1;if(!G.s&&!(G.g||[]).length){G.s='Employee ID';G.d=1}}};
+ const q0=xeQuery;xeQuery=()=>{def();return q0()};
+ const v0=V.pdc;V.pdc=route=>{if(route===SRVPDC)def();return v0(route)};
+ const c0=ACT.pdcfclr;ACT.pdcfclr=(id,b)=>{const r=c0(id,b);if(b&&b.dataset.r===SRVPDC){pst(SRVPDC).pf={status:'Active'};render()}return r}}
