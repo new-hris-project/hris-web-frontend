@@ -77,7 +77,7 @@
  /* ---------- Display PPh-21 Detail: one employee, the months of a year by the PPh items (as Display PPh Detail of the old HRIS) ---------- */
  L(XPD,{t:'xpd',ti:'Display PPh-21 Detail',c:'',f:''});LIVE.add(XPD);navAdd30('tax-a',N('Display PPh-21 Detail',XPD));
  ACT.xpdopen=id=>{const [no,y]=String(id).split('|'),P=xp(XPD);P.no=no;P.y=y||TODAY.slice(0,4);P.st='';go(XPD)};
- const ROWS=[['','Months worked',m=>m.k,'c'],['','Source',m=>m.source||'Payroll','t'],['','PENGHASILAN BRUTO',null,'h']].concat(PPI.slice(0,6).map(([k,l])=>[k,l,m=>m.it[k]]),[
+ const ROWS=[['','Months worked',m=>m.k,'c'],['','Source',m=>m.source||'Payroll','t'],['','KPP of the month',m=>m.kpp?m.kpp+(m.kpp_name?' · '+m.kpp_name:''):'','k'],['','PENGHASILAN BRUTO',null,'h']].concat(PPI.slice(0,6).map(([k,l])=>[k,l,m=>m.it[k]]),[
   ['','Total Regular Item 01-06',m=>m.reg,'b'],['','Difference to the bruto of the payroll',m=>n(m.diff)?m.diff:'','d'],['07',PPI[6][1],m=>m.it['07']],['08','Jumlah Penghasilan Bruto (1 s.d. 7)',m=>m.total,'b'],['10','Iuran Pensiun / JHT / JP (employee)',m=>m.it['10']],
   ['','PENGURANGAN (final month)',null,'h'],['09','Biaya Jabatan',m=>m.final?m.final.bj:''],['10','Iuran Pensiun',m=>m.final?m.final.iur:''],['11','Jumlah Pengurangan (9 + 10)',m=>m.final?n(m.final.bj)+n(m.final.iur):'','b'],
   ['','PENGHITUNGAN PPh PASAL 21 (final month)',null,'h'],['12','Penghasilan Netto (8 - 11)',m=>m.final?m.final.neto:''],['13','Penghasilan Netto Masa Sebelumnya',m=>m.final?m.final.prevNeto:''],['14','Penghasilan Netto untuk PPh 21',m=>m.final?m.final.netoTax:''],
@@ -85,7 +85,7 @@
   ['','PPh 21 TER paid Jan to the month before',m=>m.final?m.final.terPaid:''],['19','PPh 21 Terutang (this month)',m=>m.pph,'b'],['','PPh 21 Cumulative',m=>m.cum,'b'],
   ['','TER & PAYROLL',null,'h'],['','PTKP',m=>m.ptkp,'t'],['','TER Category',m=>m.cat?'TER '+m.cat:'','t'],['','TER Rate',m=>m.status&&!m.final?fmtN(+m.rate)+'%':'','t'],['','PPh 21 TER of the month',m=>m.final?m.terMonthly:m.pph],
   ['','Tunjangan PPh (payroll)',m=>m.it['02']],['','PPh 21 Bonus & THR (THR / Bonus run)',m=>m.pphIrr],['','KPP',m=>m.kpp,'t'],['','Method',m=>methodOf(m),'t'],['','Status',m=>m.status||'THR only','t']]);
- const cellV=(v,k)=>k==='t'||k==='c'?esc(v==null?'':String(v)):v===''||v==null?'':rpN(Math.round(n(v)));
+ const cellV=(v,k)=>k==='t'||k==='c'||k==='k'?esc(v==null?'':String(v)):v===''||v==null?'':rpN(Math.round(n(v)));
  SRVX[XPD]=r=>{const P=xp(r);P.y=P.y||TODAY.slice(0,4);const sub='The PPh 21 of one employee per month by the PPh items of the 1721-A1, from the saved payroll and the Approved PPh-21 Income Master (marked Income Master). Choose an employee, or click one in Display PPh-21 Monthly or Annual.';
   const pick='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Employee<input data-chg="xpdemp" list="xpdl" value="'+esc(P.no||'')+'" placeholder="NIK or name" style="min-width:260px"></label><datalist id="xpdl">'+(DB[SRVPDC]||[]).slice(0,6000).map(x=>'<option value="'+esc(x.nik)+'">'+esc(x.nama)+'</option>').join('')+'</datalist>'+
    '<label class="row small" style="gap:6px">Year<select data-chg="xpdy">'+[0,1,2].map(d=>String(+TODAY.slice(0,4)-d)).map(y=>'<option'+(y===P.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label>'+
@@ -93,20 +93,22 @@
   if(!P.no)return ph('Display PPh-21 Detail',sub)+pick+'<div class="card empty">Choose an employee.</div>';
   if(!xLoad(r,async p=>{p.d=await sapi('GET','pph/detail?employee='+encodeURIComponent(p.no)+'&year='+p.y)}))return ph('Display PPh-21 Detail',sub)+pick+(P.st==='err'?'<div class="banner" role="alert">'+esc(P.err||'')+'</div>':'<div class="card empty">Loading from the server…</div>');
   const d=P.d,i=d.info||{},M=xpdMonths(d);
-  const top='<section class="card" style="padding:14px 18px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px">'+[['Employee',d.employee.no+' - '+d.employee.name],['Company',i.company_code||d.employee.company||''],['Method',i.method||''],['PPh Template',(i.template||'')+(i.template_name&&i.template_name!==i.template?' · '+i.template_name:'')],['KPP',(i.kpp||'')+(i.kpp_name?' · '+i.kpp_name:'')],['Company NPWP',i.company_npwp||''],['NPWP',i.npwp||''],['PTKP',i.ptkp||''],['Join / termination',dfmt(d.employee.join||'')+(d.employee.resign?' – '+dfmt(d.employee.resign):'')]].map(x=>'<div><div class="mut small">'+x[0]+'</div><b>'+esc(x[1]||'–')+'</b></div>').join('')+'</section>';
+  const top='<section class="card" style="padding:14px 18px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px">'+[['Employee',d.employee.no+' - '+d.employee.name],['Company',i.company_code||d.employee.company||''],['Method',i.method||''],['PPh Template',(i.template||'')+(i.template_name&&i.template_name!==i.template?' · '+i.template_name:'')],[i.kpp_multi?'KPP (current)':'KPP',(i.kpp||'')+(i.kpp_name?' · '+i.kpp_name:'')],['Company NPWP',i.company_npwp||''],['NPWP',i.npwp||''],['PTKP',i.ptkp||''],['Join / termination',dfmt(d.employee.join||'')+(d.employee.resign?' – '+dfmt(d.employee.resign):'')]].map(x=>'<div><div class="mut small">'+x[0]+'</div><b>'+esc(x[1]||'–')+'</b></div>').join('')+'</section>';
   if(!M.length)return ph('Display PPh-21 Detail',sub)+pick+top+'<div class="card empty">No salary of this employee in '+esc(P.y)+'.</div>';
-  const show=ROWS.filter(x=>x[3]!=='d'||M.some(m=>x[2](m)!==''));let t;
+  const show=xpdShow(d,M);let t;
   if((P.v||'h')==='h')t='<table class="sa-t"><thead><tr><th>No.</th><th>PPh Item</th>'+M.map(m=>'<th class="r">'+esc(m.p.slice(5))+(m.source==='Income Master'?'<div class="chip" title="PPh-21 Income Master, not payroll" style="font-size:10px">Income Master</div>':'')+'</th>').join('')+'</tr></thead><tbody>'+show.map(x=>x[3]==='h'?'<tr><td></td><td colspan="'+(M.length+1)+'" style="font-weight:700">'+esc(x[1])+'</td></tr>':
    '<tr'+(x[3]==='b'?' style="font-weight:600"':'')+'><td>'+esc(x[0])+'</td><td class="nowrap">'+esc(x[1])+'</td>'+M.map(m=>'<td class="r nowrap">'+cellV(x[2](m),x[3])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   else{const C=show.filter(x=>x[3]!=='h');t='<table class="sa-t"><thead><tr><th>Month</th>'+C.map(x=>'<th class="r" title="'+esc(x[1])+'">'+esc((x[0]?x[0]+' ':'')+x[1])+'</th>').join('')+'</tr></thead><tbody>'+M.map(m=>'<tr><td class="nowrap">'+esc(pfmt(m.p))+(m.source==='Income Master'?'<div class="chip" title="PPh-21 Income Master, not payroll" style="font-size:10px">Income Master</div>':'')+'</td>'+C.map(x=>'<td class="r nowrap">'+cellV(x[2](m),x[3])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
   return ph('Display PPh-21 Detail',sub)+pick+top+'<section class="card" style="overflow:hidden"><div class="tw sa-w">'+t+'</div></section>'};
+ /* the KPP of each month near the top only when the year has more than one KPP (UAT A11); then the KPP row below is not repeated */
+ function xpdShow(d,M){const multi=!!(d.info&&d.info.kpp_multi);return ROWS.filter(x=>(x[3]!=='d'||M.some(m=>x[2](m)!==''))&&(x[3]!=='k'||multi)&&!(multi&&x[1]==='KPP'))}
  function xpdMonths(d){let cum=0;return (d.months||[]).map((m,k)=>{cum+=n(m.pph);return Object.assign({},m,{k:m.final&&m.final.n?k+1+' / '+m.final.n:k+1,cum})})}
  CHG.xpdemp=el=>{const P=xp(XPD),v=String(el.value||'').trim().split(' ')[0];if(!v||v===P.no)return;P.no=v;P.st='';render()};
  CHG.xpdy=el=>{const P=xp(XPD);P.y=el.value;P.st='';render()};
  ACT.xpdview=id=>{xp(XPD).v=id;render()};
  ACT.xpdrel=()=>{xp(XPD).st='';render()};
- ACT.xpdxl=()=>{const P=xp(XPD),d=P.d;if(!d)return;const M=xpdMonths(d),show=ROWS.filter(x=>x[3]!=='d'||M.some(m=>x[2](m)!=='')),hd=v=>({v,s:XS.hd}),val=(x,m)=>{const v=x[2](m);return x[3]==='t'||x[3]==='c'?String(v==null?'':v):v===''||v==null?'':Math.round(n(v))};
-  const rows=[[{v:'Display PPh-21 Detail '+P.y,s:XS.title}],['Employee',d.employee.no+' - '+d.employee.name],['KPP',(d.info.kpp||'')+' '+(d.info.kpp_name||'')],['Method',d.info.method||''],[],['No.','PPh Item'].concat(M.map(m=>m.p)).map(hd)];
+ ACT.xpdxl=()=>{const P=xp(XPD),d=P.d;if(!d)return;const M=xpdMonths(d),show=xpdShow(d,M),hd=v=>({v,s:XS.hd}),val=(x,m)=>{const v=x[2](m);return x[3]==='t'||x[3]==='c'||x[3]==='k'?String(v==null?'':v):v===''||v==null?'':Math.round(n(v))};
+  const rows=[[{v:'Display PPh-21 Detail '+P.y,s:XS.title}],['Employee',d.employee.no+' - '+d.employee.name],[d.info.kpp_multi?'KPP (current)':'KPP',(d.info.kpp||'')+' '+(d.info.kpp_name||'')],['Method',d.info.method||''],[],['No.','PPh Item'].concat(M.map(m=>m.p)).map(hd)];
   show.forEach(x=>rows.push(x[3]==='h'?[{v:'',s:XS.tot},{v:x[1],s:XS.tot}]:[x[0],x[1]].concat(M.map(m=>val(x,m)))));
   saveXlsx('Display PPh-21 Detail '+d.employee.no+' '+P.y,xlsxBook([{name:'PPh Detail',rows,opt:{freezeRow:6}}]))};
 

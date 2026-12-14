@@ -17,9 +17,9 @@ const PT='/pcn_type',PCN_LV=['Free','Higher level','Higher golongan','Lower leve
  const ci=c.C.findIndex(x=>/created/i.test(x.l));c.C.splice(ci<0?c.C.length:ci,0,{l:'Rules',k:'rules_txt'});
  const calc0=c.calc;c.calc=r=>{if(calc0)calc0(r);r.rules_txt=pcnRuleTxt37(r)}})();
 function pcnRuleTxt37(r){const o=[];if(r.r_system==='Yes')o.push('System type');if(r.r_level&&r.r_level!=='Free')o.push('Level: '+r.r_level+(r.r_acting==='Yes'?' or Acting':''));if(r.r_company&&r.r_company!=='Free')o.push('Company: '+r.r_company);
- if(r.r_nochange)o.push('No change: '+String(r.r_nochange).split(',').map(k=>(PCNCH.find(x=>x[0]===k)||[,k])[1]).join(', '));if(r.r_from)o.push('Only for '+String(r.r_from).split(',').map(k=>nmOf('/tipe_karyawan',k)||k).join(' / '));
+ const nc37=String(r.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level');if(nc37.length)o.push('No change: '+nc37.map(k=>(PCNCH.find(x=>x[0]===k)||[,k])[1]).join(', '));if(r.r_from)o.push('Only for '+String(r.r_from).split(',').map(k=>nmOf('/tipe_karyawan',k)||k).join(' / '));
  if(r.r_to)o.push('Becomes '+(nmOf('/tipe_karyawan',r.r_to)||r.r_to));if(r.r_contract==='Yes')o.push('Contract extension');return o.join(' · ')||'Free'}
-const pcnT37=n=>(DB[PT]||[]).find(t=>t.nama===n||t.kode===n)||{};
+const pcnT37=n=>{const A=DB[PT]||[];return A.find(t=>t.kode===n)||A.find(t=>t.nama===n)||{}};
 const _inp37pt=inp;inp=function(f,v,err){if(S.drawer&&S.drawer.r===PT&&!S.modal){
   if(f.k==='r_nochange')return ckGroup('r_nochange',v,PCNCH.filter(x=>x[0]!=='after_company'&&x[0]!=='after_level'),'Items that may not be changed by this PCN type (company and job level have their own rules).');
   if(f.k==='r_from')return ckGroup('r_from',v,refRows('/tipe_karyawan').map(x=>[x.kode,x.nama]),'Leave all unticked = any employment type.')}
@@ -64,7 +64,7 @@ const _validate37pc=validate;validate=function(route,vals,id){const E=_validate3
  if(lv==='Higher level'){okL=r1>r0;why='a higher job level'}else if(lv==='Higher golongan'){okL=g1>g0;why='a higher golongan (now '+g0+')'}else if(lv==='Lower level'){okL=r1<r0&&r1>=0;why='a lower job level'}else if(lv==='Lower golongan'){okL=g1<g0;why='a lower golongan (now '+g0+')'}else if(lv==='No change'){okL=!vals.after_level||vals.after_level===L0;why='no job level change'}
  if(!okL&&!(t.r_acting==='Yes'&&act))E.after_level=nm+' needs '+why+(t.r_acting==='Yes'?', or a change to Acting':'')+'.';
  const co=t.r_company||'Free';if(co==='Must change'&&(!vals.after_company||vals.after_company===e.kode_perusahaan))E.after_company=nm+' needs another company.';if(co==='No change'&&vals.after_company&&vals.after_company!==e.kode_perusahaan)E.after_company=nm+' may not change the company.';
- String(t.r_nochange||'').split(',').filter(Boolean).forEach(k=>{if(vals[k])E[k]=(PCNCH.find(x=>x[0]===k)||[,k])[1]+' may not be changed by '+nm+'.'});
+ String(t.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level').forEach(k=>{if(vals[k])E[k]=(PCNCH.find(x=>x[0]===k)||[,k])[1]+' may not be changed by '+nm+'.'});
  if(t.r_contract==='Yes'){if(!(+vals.kontrak_bulan>0))E.kontrak_bulan='Fill the extension in months.';else{vals.kontrak_mulai=ctrStart37(e,vals.tanggal_efektif);vals.kontrak_selesai=dAdd(mAdd(vals.kontrak_mulai,+vals.kontrak_bulan),-1)}}
  if(E.after==='Fill at least one proposed change'&&(t.r_contract==='Yes'||t.r_to))delete E.after;
  return E};

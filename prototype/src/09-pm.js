@@ -79,7 +79,7 @@ const SEC=[
  {g:'employment',id:'salary',l:'Salary History',ro:['Personal Salary','/trn_personal_salary'],f:'Decision No.#no|Decision Date#tgl:date|Effective Date#efektif:date|Salary Template#tpl|Change Type#tipe|Basic Salary#gaji:money|Status#st',cols:'no,tgl,efektif,tpl,tipe,gaji,st',opt:['All','Current','Not Active']},
  {g:'employment',id:'career',l:'Performance Appraisal',f:'Period*#per|Form Type#form|Result*#hasil:sel=A,B+,B,C,D|Score#nilai:num|Achievement#cap',cols:'per,form,hasil,nilai,cap'},
  {g:'employment',id:'award',l:'Award',ro:['Award','/award_entry'],f:'Award No.#no|Award Date#tgl:date|Award Type#tipe|Award Received#hadiah|Receive Date#terima:date|Status#st|Notes#ket',cols:'no,tgl,tipe,hadiah,st'},
- {g:'employment',id:'violation',l:'Violation',ro:['Violation','/trn_pelanggaran'],f:'Violation No.#no|Warning Date#tgl:date|Start Date#mulai:date|Expired Date#akhir:date|Status#st|Notes#ket',cols:'no,tgl,mulai,akhir,st'},
+ {g:'employment',id:'violation',l:'Violation',ro:['Violation','/trn_pelanggaran'],f:'Violation No.#no|Violation Type#jenis|Warning Level#tingkat|Warning Date#tgl:date|Start Date#mulai:date|Expired Date#akhir:date|Status#st|Notes#ket',cols:'no,jenis,tingkat,tgl,mulai,akhir,st'},
  {g:'benefits',id:'leave',l:'Leave',ro:['Generate Leave Balance','/generate_cuti'],f:'Leave Period#per|Start Date#mulai:date|Expired Date#exp:date|Rights#hak:num|Additional#tambah:num|Last Debt#hutang:num|Realized#pakai:num|Paid#bayar:num|Expired#hangus:num|Balance#sisa:num',cols:'per,mulai,exp,hak,tambah,pakai,hangus,sisa'},
  {g:'benefits',id:'med',l:'Medical Claim',ro:['Medical Claim Process','/ess_medical_claim'],f:'Claim No.#no|Claim Date#tgl:date|Medical Type#tipe|Patient#pasien|Total Claim#total:money|Paid by Company#comp:money|Paid by Employee#emp:money|Payroll Date#payroll:date|Status#st',cols:'no,tgl,tipe,pasien,total,comp,st'},
  {g:'benefits',id:'benefit',l:'Benefit',f:'Benefit*#nama|Asset#aset|Assignment Date#tgl:date|Scheme#skema|Note#ket',cols:'nama,aset,tgl,skema,ket'},
@@ -94,12 +94,13 @@ function pmCurSec(route){const P=pst(route),gi=Math.max(0,PGRP.findIndex(g=>g[0]
 const jhDay=(iso,n)=>{const d=new Date(String(iso).slice(0,10)+'T00:00:00Z');if(isNaN(d))return '';d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 function jobhRows(H,nik){const e=empAny(nik)||{},A=(H||[]).slice().sort((a,b)=>String(a.efektif).localeCompare(String(b.efektif)));
  return A.map((r,i)=>{const nx=A.slice(i+1).find(x=>String(x.efektif)>String(r.efektif)),akhir=nx?jhDay(nx.efektif,-1):(e.tanggal_resign||''),o=Object.assign({},r,{akhir,pt:r.pt||(i===A.length-1?e.nama_perusahaan||'':'')});
-  const t=[r.etype,r.tipe].join(' ');if(/probation|percobaan|contract|kontrak|pkwt|acting|pjs|plt|intern|magang/i.test(t)||r.et_from||r.et_to){const a=r.et_from||r.efektif,b=r.et_to||r.akhir_kontrak||akhir;
+  const t=[r.etype,r.tipe].join(' ');if(/probation|percobaan|contract|kontrak|pkwt|acting|pjs|plt|intern|magang/i.test(t)||r.et_from||r.et_to){const a=r.et_from||r.efektif,b=r.et_to||r.akhir_kontrak||(i===A.length-1?e.kontrak_akhir||e.kontrak_selesai||e.contract_end||'':'')||akhir;
    o.etper=(r.etype||r.tipe||'')+' · '+dfmt(a)+' – '+(b?dfmt(b):'Present')}return o}).reverse()}
 function secRows(s,nik){const X=pmX(nik);
  if(s.id==='jobh')return jobhRows(X.jobh,nik);
  if(s.id==='award')return (DB['/award_entry']||[]).filter(r=>r.nik===nik).map(r=>({no:r.no_award,tgl:r.tanggal_award,tipe:r.nama_award,hadiah:r.hadiah,terima:r.tanggal_terima,st:r.status==='Approved'?'Posted':r.status,ket:r.catatan}));
- if(s.id==='violation')return (DB['/trn_pelanggaran']||[]).filter(r=>r.nik===nik).map(r=>({no:r.nomor_pelanggaran,tgl:r.tanggal_peringatan,mulai:r.tanggal_mulai,akhir:r.tanggal_akhir,st:r.status,ket:r.catatan}));
+ if(s.id==='violation'&&typeof SRV!=='undefined'&&SRV.ready&&typeof srvLoad==='function')['/pelanggaran','/tingkat_peringatan'].forEach(m=>{if(!(DB[m]||[]).length&&!(SRV.loaded||{})[m]&&!(secRows.vio||{})[m]){(secRows.vio=secRows.vio||{})[m]=1;srvLoad(m).then(()=>render(),()=>{})}});
+ if(s.id==='violation')return (DB['/trn_pelanggaran']||[]).filter(r=>r.nik===nik).map(r=>({no:r.nomor_pelanggaran,jenis:r.kode_pelanggaran?(nmOf('/pelanggaran',r.kode_pelanggaran)||r.nama_pelanggaran||r.kode_pelanggaran):(r.nama_pelanggaran||''),tingkat:r.kode_peringatan?(nmOf('/tingkat_peringatan',r.kode_peringatan)||r.nama_peringatan||r.kode_peringatan):(r.nama_peringatan||''),tgl:r.tanggal_peringatan,mulai:r.tanggal_mulai,akhir:r.tanggal_akhir,st:r.status,ket:r.catatan}));
  if(s.id==='loan')return (DB['/employee_loan']||[]).filter(r=>r.nik===nik).map(r=>({no:'LN-'+pad(r.id),tgl:r.effective_date,tipe:(refFind('/tipe_pinjaman',r.loan_type)||{}).nama||r.loan_type,total:r.total,tenor:r.tenor,cicil:r.amount_per_month,st:r.status}));
  if(s.id==='salary')return X.salary.slice().reverse();
  return X[s.id]||[]}

@@ -36,7 +36,7 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer
  if(t.name==='after_company'&&V_.after_location){const L=locsOfCompany(t.value||(e&&e.kode_perusahaan)||'').map(x=>String(x[0]));if(L.length&&!L.includes(String(V_.after_location)))V_.after_location=''}},true);
 
 /* ---------- 6. what the PCN type may not change ---------- */
-function pcnLock103(t,k){if(!t||!t.nama)return '';const L=String(t.r_nochange||'').split(',').filter(Boolean).filter(x=>!(x==='after_type'&&t.r_to));
+function pcnLock103(t,k){if(!t||!t.nama)return '';const L=String(t.r_nochange||'').split(',').filter(Boolean).filter(x=>!(x==='after_type'&&t.r_to)&&x!=='after_company'&&x!=='after_level');/* Company Rule and Job Level Rule decide those two (a stale tick is ignored, as the server) */
  if(L.includes(k)||(k==='after_company'&&t.r_company==='No change')||(k==='after_level'&&t.r_level==='No change'&&t.r_acting!=='Yes'))return 'Not changed by '+t.nama+'.';return ''}
 const _pcnRule103=pcnRule;pcnRule=function(n){const r=_pcnRule103.apply(this,arguments),t=pcnT37(n),types=(r.types||[]).slice();
  /* the employment type after posting is offered also for a type without other rules (Lulus Probation) */
@@ -86,10 +86,18 @@ function pcnFxHtml103(x){if(!x)return '<p class="mut small" style="margin:0">Rea
  if(!R.length)return '<p class="mut small" style="margin:0">'+(x.posted?'This posting changed no KPP or BU BPJS.':'Nothing else changes: no KPP, BU BPJS, Salary by Criteria or Salary by Schedule change.')+'</p>'+W;
  return '<div class="tw"><table><thead><tr><th>'+(x.posted?'Changed by this posting':'Also changed when posted')+'</th><th>Now</th><th>After posting</th><th>From</th></tr></thead><tbody>'+R.map(r=>'<tr class="chg"><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+r[2]+'</td><td>'+esc(r[3])+'</td></tr>').join('')+'</tbody></table></div>'+W}
 const fxFields103=['tipe_pcn','tanggal_efektif','tanggal_awal_lokasi_fisik','after_company','after_location','after_payroll_location','after_department','after','after_level','after_type'];
-function pcnFxForm103(){const cur=drawerCur();if(!SRV.ready||!cur.nik||!cur.tipe_pcn)return '';const d={};fxFields103.forEach(k=>d[k]=cur[k]==null?'':String(cur[k]));
- if(!fxFields103.slice(3).some(k=>d[k]))return '';const key='f'+cur.nik+JSON.stringify(d);
- if(!(key in PFX103)){PFX103[key]=null;sapi('POST','transactions/effects',{type:XPCN,employee_no:String(cur.nik),data:d}).then(x=>x,e=>({err:e.message})).then(x=>{PFX103[key]=x;const el=document.getElementById('pcnfx103');if(el&&isPCN())el.innerHTML=pcnFxBox103(PFX103[key])})}
+/* UAT 14-12-2026: the preview follows every PCN field that feeds it (not only the location), and only the answer of the current
+ * inputs is shown: a late answer of an older request is kept in the cache but never overwrites the newer preview. */
+let fxKey103='';
+function pcnFxForm103(cur0){const cur=cur0||drawerCur();if(!SRV.ready||!cur.nik||!cur.tipe_pcn){fxKey103='';return ''}const d={};fxFields103.forEach(k=>d[k]=cur[k]==null?'':String(cur[k]));
+ if(!fxFields103.slice(3).some(k=>d[k])){fxKey103='';return ''}const key='f'+cur.nik+JSON.stringify(d);fxKey103=key;
+ if(!(key in PFX103)){PFX103[key]=null;sapi('POST','transactions/effects',{type:XPCN,employee_no:String(cur.nik),data:d}).then(x=>x,e=>({err:e.message})).then(x=>{PFX103[key]=x;if(key!==fxKey103)return;const el=document.getElementById('pcnfx103');if(el&&isPCN())el.innerHTML=pcnFxBox103(PFX103[key])})}
  return pcnFxBox103(PFX103[key])}
+let fxT103=0;
+function pcnFxRefresh103(ev){const t=ev.target;if(!t||!t.name||!fxFields103.includes(t.name)||!t.closest||!t.closest('#frm')||!isPCN()||!S.drawer)return;
+ clearTimeout(fxT103);fxT103=setTimeout(()=>{const el=document.getElementById('pcnfx103');if(!el||!isPCN()||!S.drawer)return;let f={};try{f=readForm()}catch(_){}
+  el.innerHTML=pcnFxForm103(Object.assign({},drawerCur(),f))},350)}
+document.addEventListener('change',pcnFxRefresh103);document.addEventListener('input',pcnFxRefresh103);
 const pcnFxBox103=x=>'<div class="card" style="padding:12px 14px;margin-top:4px"><div class="pch">'+ic('info',16)+' What the posting also changes</div>'+pcnFxHtml103(x)+'</div>';
 function pcnFxLoad103(r){const k='i'+r.id+'|'+(r.__v||'')+'|'+r.status;if(k in PFX103)return PFX103[k];PFX103[k]=null;
  sapi('POST','transactions/effects',{type:XPCN,id:+r.id}).then(x=>x,e=>({err:e.message})).then(x=>{PFX103[k]=x;PFX103['i'+r.id]=x;const el=document.getElementById('pcnfxd103');if(el){if(r.status==='Posted'&&x&&x.before)render();else el.innerHTML=pcnFxHtml103(x)}});return null}

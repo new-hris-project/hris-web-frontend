@@ -118,9 +118,19 @@ CHG.xedst=el=>{const P=xp(XED);P.es=el.value;P.pg=1;render()};
 ACT.xedxl=()=>{const P=xp(XED),cur=P.cur||{},rec=(k,e)=>(cur[k]||{})[e.nik];offerCsv('PPh-21 Employee Define',toCsv(['Employee ID','Name','Company','Status','PTKP','NPWP','PPh Method','KPP','Start Date','End Date','Foreign','Gender'],(DB[SRVPDC]||[]).map(e=>{const p=rec('PTKP',e),t=rec('PPH_TEMPLATE',e),k=rec('KPP',e),en=[p,t,k].find(x=>x&&x.effective_to);return [e.nik,e.nama,e.kode_perusahaan||'',e.status,p?p.code:'',e.npwp||'',t?t.code:'',k?k.code:'',p?p.effective_from||'':'',en?en.effective_to:'',e.tenaga_asing?'Yes':'',e.jenis_kelamin||'']})))};
 const xEdOpts=kind=>(DB[XEDK[kind]]||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive').map(x=>String(x.kode!=null?x.kode:x.jenis_ptkp!=null?x.jenis_ptkp:'').replace(/[,|#]/g,' ')).filter((c,i,a)=>c&&a.indexOf(c)===i).join(',');
 ACT.xedopen=nik=>{const e=empBy(nik),cur=xp(XED).cur||{},v={};if(!e)return;['PTKP','PPH_TEMPLATE','KPP'].forEach(k=>{const x=(cur[k]||{})[nik];v[k.toLowerCase()]=x?x.code:''});v.link=((cur.LINK_PAYROLL||{})[nik]||{}).code==='Yes'?'Yes':'No';v.start=TODAY;v.pph_end=(((cur.PPH_TEMPLATE||{})[nik]||{}).effective_to)||'';
+ /* UAT 14-12-2026: NPWP and the KPP in force are shown read-only in the form (the text in b: was not drawn by the pmf modal) */
+ const info='<b>NPWP:</b> '+esc(e.npwp||'not filled')+' <span class="mut">(changed in Personal Data Center)</span><br><b>KPP Current:</b> '+esc(v.kpp?xEdName('KPP',v.kpp):'none')+' <span class="mut">(changes only through a PCN, a New Employee or the KPP mapping)</span>';
+ /* UAT 14-12-2026: an inactive employee keeps the values; only the PPh Method End Date can change (the server refuses the rest) */
+ if(e.status&&e.status!=='Active'){const tpl=(cur.PPH_TEMPLATE||{})[nik],ro=info+'<br><b>PTKP:</b> '+esc(v.ptkp||'—')+'<br><b>PPh Method (Template):</b> '+esc(v.pph_template?xEdName('PPH_TEMPLATE',v.pph_template):'—')+'<br><b>Link to Payroll:</b> '+esc(v.link)+(e.ktp_npwp?'<br><b>KTP as NPWP:</b> '+esc(e.ktp_npwp):'');
+  if(!tpl){openModal({k:'info',t:esc(e.nik+' - '+e.nama),b:'<p class="small">'+ro+'</p><p class="err small">This employee is inactive and has no PPh method. Nothing can be changed.</p>'});return}
+  openModal({k:'pmf',t:esc(e.nik+' - '+e.nama),sub:ro+'<br><span class="err">This employee is inactive. Only the PPh Method End Date can be changed.</span>',fs:'PPh Method End Date#pph_end:date',vals:{pph_end:v.pph_end},act:'xedsave',ctx:{nik,inactive:1},ok:'Save',i:'check'});return}
  openModal({k:'pmf',t:esc(e.nik+' - '+e.nama),fs:'PTKP*#ptkp:sel='+xEdOpts('PTKP')+'|PPh Method (Template)*#pph_template:sel='+xEdOpts('PPH_TEMPLATE')+'|PPh Method End Date#pph_end:date|Link to Payroll#link:bool|Start Date*#start:date',vals:v,act:'xedsave',ctx:{nik},ok:'Save',i:'check',
-  b:'NPWP: '+(e.npwp||'not filled')+' (changed in Personal Data Center). KPP: '+(v.kpp?xEdName('KPP',v.kpp):'none')+' (changes only through a PCN, a New Employee or the KPP mapping). Link to Payroll ticked: the bruto, BPJS and PPh of the months of the PPh-21 Income Master come from it, not from the salary process. A changed item starts on the Start Date; its record before ends the day before. PPh Method End Date: set by a termination; a later date in the same year extends the tax period of a leaver (the final PPh 21 is made in that month, e.g. with a THR paid after leaving).'})};
+  sub:info+'<br><span class="mut">Link to Payroll ticked: the bruto, BPJS and PPh of the months of the PPh-21 Income Master come from it, not from the salary process. A changed item starts on the Start Date; its record before ends the day before. PPh Method End Date: set by a termination; a later date in the same year extends the tax period of a leaver (the final PPh 21 is made in that month, e.g. with a THR paid after leaving).</span>'})};
 PMOK.xedsave=(o,M)=>{const nik=M.ctx.nik,e=empBy(nik),cur=xp(XED).cur||{},jobs=[];
+ if(M.ctx.inactive){const tpl=(cur.PPH_TEMPLATE||{})[nik],end=o.pph_end||'';if(!tpl||end===(tpl.effective_to||'')){S.modal=null;render();toast('Nothing changed.');return}
+  if(end&&end<tpl.effective_from){M.err={pph_end:'The end date is before the start of the PPh method ('+dfmt(tpl.effective_from)+').'};M.vals=o;render();return}
+  xDo(XED,'Saving…',async()=>{const R=await sapi('PUT','employees/'+e.id+'/records/PPH_TEMPLATE/'+tpl.id,{version:tpl.version,is_active:true,data:{effective_to:end||null}});if(typeof XRECS!=='undefined')delete XRECS[nik];return R},
+   R=>(R&&R.message)||'Saved: PPh Method end date. Waiting for approval in Personal Data Change.');return}
  [['PTKP','ptkp'],['PPH_TEMPLATE','pph_template']].forEach(([k,f])=>{const x=(cur[k]||{})[nik];if(x&&x.code===o[f])return;jobs.push([k,o[f],x])});
  // only the end date of the PPh method in force changes (the user, 14-12-2026: a leaver paid a THR in the next month keeps his tax period to that month)
  const tpl=(cur.PPH_TEMPLATE||{})[nik],end=o.pph_end||'',endOnly=tpl&&tpl.code===o.pph_template&&end!==(tpl.effective_to||'');
@@ -265,6 +275,11 @@ ACT.xmbxl=r=>{const M=XMB[r],P=xp(r),cur=P.cur||{},H=['Employee ID','Name','Comp
 /* the template and the BU / NPP by the mapping of the server (as a New Employee gets them, UAT 13-12-2026) */
 const xMbMap=(M,e)=>sapi('GET','employees/'+e.id+'/records/'+M.kind+'/mapping').catch(err=>({message:err.message}));
 ACT.xmbopen=async id=>{const [r,nik]=String(id).split('|'),M=XMB[r],e=empBy(nik),x=(xp(r).cur||{})[nik];if(!e)return;
+ /* UAT 14-12-2026: an inactive employee or an ended membership is shown, not changed (the server refuses an inactive employee) */
+ const off=e.status&&e.status!=='Active',ended=x&&x.effective_to&&x.effective_to<TODAY;
+ if(off||ended){const row=(l,val)=>'<tr><td class="mut">'+esc(l)+'</td><td>'+esc(val||'—')+'</td></tr>';
+  openModal({k:'info',t:esc('View · '+e.nik+' - '+e.nama),b:'<p class="err small">'+(off?'This employee is inactive. The membership cannot be changed.':'This membership has ended. It cannot be changed.')+'</p>'+
+   (x?'<table class="small">'+row('Member',x.is_member)+row('Template',xMbNm(M.tpl,x.code))+row(M.bul,xMbNm(M.bu,x.registration_code))+row('Member No',x.member_no)+row('Start of Membership',x.effective_from?dfmt(x.effective_from):'')+row('End of Membership',x.effective_to?dfmt(x.effective_to):'')+(M.reason?row('Reason when not a member',xMbNm(M.reason,x.reason_code)):'')+'</table>':'<p class="mut small">No membership in force.</p>')});return}
  const v=x?{is_member:x.is_member||'Yes',code:x.code||'',registration_code:x.registration_code||'',member_no:x.member_no||'',start:x.effective_from||TODAY,end:x.effective_to||'',reason_code:x.reason_code||''}:{is_member:'Yes',start:TODAY};
  /* an empty template or BU / NPP is filled from the mapping */
  const m=await xMbMap(M,e);if(!v.code&&m.code)v.code=m.code;if(!v.registration_code&&m.registration_code&&v.is_member==='Yes')v.registration_code=m.registration_code;
@@ -279,13 +294,13 @@ PMOK.xmbsave=(o,Mo)=>{const {r,nik}=Mo.ctx,M=XMB[r],e=empBy(nik),x=(xp(r).cur||{
  const newRec=!x||x.is_member!==o.is_member||(x.code||'')!==(o.code||'')||(x.effective_from||'')!==o.start;
  if(x&&newRec&&x.effective_from&&x.effective_from>=o.start&&x.effective_from!==o.start){Mo.err={start:'The Start of Membership must be after '+dfmt(x.effective_from)+' (the membership in force).'};Mo.vals=o;render();return}
  const end={effective_to:o.end||''};
- xDo(r,'Saving…',async()=>{if(!x)await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})});
-  else if(!newRec)await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:Object.assign({},data,(x.effective_to||'')!==(o.end||'')?end:{})});
-  else{await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})})}
-  if(typeof XRECS!=='undefined')delete XRECS[nik]},()=>'The membership is saved.')};
+ xDo(r,'Saving…',async()=>{let R;if(!x)R=await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})});
+  else if(!newRec)R=await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:Object.assign({},data,(x.effective_to||'')!==(o.end||'')?end:{})});
+  else{await sapi('PUT','employees/'+e.id+'/records/'+M.kind+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});R=await sapi('POST','employees/'+e.id+'/records/'+M.kind,{data:Object.assign({effective_from:o.start},data,o.end?end:{})})}
+  if(typeof XRECS!=='undefined')delete XRECS[nik];return R},R=>(R&&R.message)||'Waiting for approval in Personal Data Change.')};
 /* Add (UAT 09-12-2026): a membership for an employee chosen with the employee picker, saved as a click on the row would */
 ACT.xmbadd=r=>{const M=XMB[r];openModal({k:'pmf',t:esc('Add · '+M.ti),sub:xMbSub(M,null)+' An empty one is filled from the mapping of the employee on Save.',fs:'Employee*#emp:emp|'+xMbFs(M),vals:{is_member:'Yes',start:TODAY},act:'xmbadd',ctx:{r},ok:'Save',i:'check'})};
-PMOK.xmbadd=(o,Mo)=>{const e=o.emp&&empBy(o.emp);if(!e){Mo.err={emp:'Choose an employee.'};Mo.vals=o;render();return}
+PMOK.xmbadd=(o,Mo)=>{const e=o.emp&&empBy(o.emp);if(!e){Mo.err={emp:'Choose an employee.'};Mo.vals=o;render();return}if(e.status&&e.status!=='Active'){Mo.err={emp:'This employee is inactive. The membership cannot be changed.'};Mo.vals=o;render();return}
  Mo.ctx={r:Mo.ctx.r,nik:e.nik,map:Mo.ctx.nik===e.nik?Mo.ctx.map:null};PMOK.xmbsave(o,Mo)};
 /* BPJS Kesehatan additional members (UAT 09-12-2026, as the old HRIS): each member in force in a month adds the "Additional
  * Member (%)" of the BPJS Kesehatan Template (default 1%) to the BPJS deduction of the employee in the payroll, on the same
@@ -300,25 +315,31 @@ const xMfFamL=nik=>((XMFD[nik]||{}).fam||[]).map(f=>xMfClean(f.nama)+' - '+xMfCl
 ACT.xmfopen=async nik=>{const e=empBy(nik);if(!e)return;
  try{if(!SRV.loaded['/family_relation'])await srvLoad('/family_relation');
   const L=await sapi('GET','employees/'+e.id+'/bpjs-family');let fam=[];
-  try{const d=await sapi('GET','employees/'+e.id);fam=((d.details||{}).family||[]).map(x=>x.data||{}).filter(x=>x.nama)}catch(_){/* no right to the personal data: the name is typed */}
+  try{const d=await sapi('GET','employees/'+e.id);fam=((d.details||{}).family||[]).filter(x=>x.is_active!==false).map(x=>Object.assign({},x.data||{},{__id:x.id})).filter(x=>x.nama)}catch(_){/* no right to the personal data: the name is typed */}
   XMFD[nik]={L,fam};xMfShow(nik)}catch(err){srvInfo('Not loaded',[err.message])}};
-function xMfShow(nik){const e=empBy(nik),D=XMFD[nik];
+/* UAT 14-12-2026: a new member waits as a Personal Data Change; the server lists it with pending = true and the request number */
+function xMfShow(nik){const e=empBy(nik),D=XMFD[nik],posted=D.L.filter(x=>!x.pending),wait=D.L.filter(x=>x.pending);
  openModal({k:'info',w:820,t:esc('Additional Members · '+e.nik+' - '+e.nama),b:'<p class="mut small">Family members above the ones covered with the employee. Each member in force in a month adds the Additional Member (%) of the BPJS Kesehatan Template (default 1%) to the BPJS Kesehatan deduction of the employee in the payroll, on the same base and maximum wage. The employee pays it.</p>'+
-  '<div class="row" style="margin:8px 0">'+B('Add Member','xmfadd',{sm:1,p:1,i:'plus',id:nik})+'</div>'+
-  xTable([['Name'],['Relation'],['Start'],['End'],['In force today'],['Note'],['']],D.L.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(xMfRel(x.relation_code))+'</td><td class="nowrap">'+esc(dfmt(x.effective_from))+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td><td>'+(x.effective_from<=TODAY&&(!x.effective_to||x.effective_to>=TODAY)?'Yes':'No')+'</td><td>'+esc(x.note||'')+'</td><td class="nowrap">'+B('Edit','xmfedit',{sm:1,id:nik+'|'+x.id})+' '+B('Remove','xmfdel',{sm:1,d:1,id:nik+'|'+x.id})+'</td></tr>'),'No additional member.')})}
+  '<div class="row" style="margin:8px 0;gap:8px">'+B('Add Member','xmfadd',{sm:1,p:1,i:'plus',id:nik})+'<span class="chip">'+posted.length+' member(s)</span>'+(wait.length?'<span class="chip c-wa">'+wait.length+' waiting for approval</span>':'')+'</div>'+
+  xTable([['Name'],['Relation'],['Start'],['End'],['In force today'],['Note'],['']],D.L.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(xMfRel(x.relation_code))+'</td><td class="nowrap">'+esc(x.effective_from?dfmt(x.effective_from):'')+'</td><td class="nowrap">'+esc(x.effective_to?dfmt(x.effective_to):'')+'</td><td>'+(x.pending?'No':(x.effective_from<=TODAY&&(!x.effective_to||x.effective_to>=TODAY)?'Yes':'No'))+'</td><td>'+esc(x.note||'')+'</td><td class="nowrap">'+(x.pending?'<span class="chip c-wa">Waiting for approval ('+esc(x.request_number||'')+')</span>':B('Edit','xmfedit',{sm:1,id:nik+'|'+x.id})+' '+B('Remove','xmfdel',{sm:1,d:1,id:nik+'|'+x.id}))+'</td></tr>'),'No additional member.')})}
+/* UAT 14-12-2026: with "From family data" the Name and Relation are cleared and locked: the server takes them from the family row */
+{const _mh50=modalHtml;modalHtml=function(){const h=_mh50.apply(this,arguments),M=S.modal;if(!M||M.act!=='xmfsave'||!(M.vals||{}).fam)return h;
+  return h.replace(/(<input id="f_name"[^>]*?)>/,'$1 disabled placeholder="From the family data">').replace('<select id="f_rel"','<select id="f_rel" disabled')};
+ document.addEventListener('change',ev=>{const M=S.modal;if(!M||M.act!=='xmfsave'||!ev.target||ev.target.id!=='f_fam')return;const o=pmfRead().o;o.name='';o.rel='';M.vals=o;M.err={};render()},true)}
 function xMfForm(nik,x){const rels=(DB['/family_relation']||[]).filter(r=>r.status!=='Inactive'&&r.aktif!=='Inactive').map(r=>xMfClean(r.nama)),fam=xMfFamL(nik);
- openModal({k:'pmf',t:esc((x?'Edit':'Add')+' Additional Member · '+nik),fs:(x||!fam.length?'':'From family data#fam:sel=,'+fam.join(',')+'|')+'Name (or from family data)#name|Relation (or from family data)#rel:sel=,'+rels.join(',')+'|Start*#start:date|End#end:date|Note#note',
+ openModal({k:'pmf',t:esc((x?'Edit':'Add')+' Additional Member · '+nik),fs:(x||!fam.length?'':'From family data#fam:sel=,'+fam.join(',')+'|')+'Name#name|Relation#rel:sel=,'+rels.join(',')+'|Start*#start:date|End#end:date|Note#note',
   vals:x?{name:x.name,rel:xMfClean(xMfRel(x.relation_code)),start:x.effective_from,end:x.effective_to||'',note:x.note||''}:{start:TODAY.slice(0,8)+'01'},act:'xmfsave',ctx:{nik,x},ok:'Save',i:'check'})}
 ACT.xmfadd=nik=>xMfForm(nik,null);
 ACT.xmfedit=id=>{const [nik,mid]=String(id).split('|'),x=((XMFD[nik]||{}).L||[]).find(z=>String(z.id)===mid);if(x)xMfForm(nik,x)};
 PMOK.xmfsave=(o,Mo)=>{const {nik,x}=Mo.ctx,e=empBy(nik),D=XMFD[nik];let name=(o.name||'').trim(),rel=o.rel||'';
- if(o.fam){const f=D.fam[xMfFamL(nik).indexOf(o.fam)];if(f){name=name||String(f.nama).trim();rel=rel||xMfClean(xMfFamRel(f.rel))}}
+ /* from the family data: the server fills the name and relation from the row (family_id) */
+ let fid=null;if(o.fam){const f=D.fam[xMfFamL(nik).indexOf(o.fam)];if(f&&f.__id){fid=f.__id;name='';rel=''}else if(f){name=String(f.nama).trim();rel=xMfClean(xMfFamRel(f.rel))}}
  const rm=(DB['/family_relation']||[]).find(r=>xMfClean(r.nama)===rel),err={};
- if(!name)err.name='Fill the name or choose a member from the family data.';if(!rm)err.rel='Choose the relation.';if(o.end&&o.end<o.start)err.end='The end is before the start.';
+ if(!fid&&!name)err.name='Fill the name or choose a member from the family data.';if(!fid&&!rm)err.rel='Choose the relation.';if(o.end&&o.end<o.start)err.end='The end is before the start.';
  if(Object.keys(err).length){Mo.err=err;Mo.vals=o;render();return}
- const data={name,relation_code:String(rm.kode),effective_from:o.start,effective_to:o.end||'',note:o.note||''};
+ const data=Object.assign(fid?{family_id:fid}:{name,relation_code:String(rm.kode)},{effective_from:o.start,effective_to:o.end||'',note:o.note||''});
  xDo('/employee_bpjs_kesehatan','Saving…',()=>x?sapi('PUT','employees/'+e.id+'/bpjs-family/'+x.id,{version:x.version,is_active:true,data}):sapi('POST','employees/'+e.id+'/bpjs-family',{data}),
-  ()=>{setTimeout(()=>ACT.xmfopen(nik),400);return 'The additional member is saved.'})};
+  R=>{setTimeout(()=>ACT.xmfopen(nik),400);return (R&&R.message)||'Waiting for approval in Personal Data Change.'})};
 ACT.xmfdel=id=>{const [nik,mid]=String(id).split('|'),e=empBy(nik),x=((XMFD[nik]||{}).L||[]).find(z=>String(z.id)===mid);if(!x||!e)return;
  if(!confirm('Remove '+x.name+'? The member then counts in no month, also when a month is calculated again. To stop from a month, fill the End instead.'))return;
  xDo('/employee_bpjs_kesehatan','Removing…',()=>sapi('PUT','employees/'+e.id+'/bpjs-family/'+x.id,{version:x.version,is_active:false,data:{}}),()=>{setTimeout(()=>ACT.xmfopen(nik),400);return 'The member is removed.'})};
@@ -335,11 +356,11 @@ Object.assign(POLDEF.pph,{bj_months:'From the join month'});
  * Personal Data Center › PPh 21 shows it under NPWP; PPh-21 Employee Define changes it. A change waits as a Personal Data
  * Change, as the NPWP (PUT employees/{id}). */
 {const _tax=pdcTax37;pdcTax37=function(e){const h=_tax.apply(this,arguments),v=e.ktp_npwp||'';return h.replace(/(<dt>NPWP<\/dt><dd>[\s\S]*?<\/dd>)/,'$1<dt>KTP as NPWP</dt><dd>'+(v?esc(v):'<span class="mut">—</span>')+'</dd>')};
- const _open=ACT.xedopen;ACT.xedopen=function(nik){const e=empBy(nik);if(!e)return;const go_=()=>{_open.call(this,nik);const M=S.modal;if(!M||M.act!=='xedsave')return;
+ const _open=ACT.xedopen;ACT.xedopen=function(nik){const e=empBy(nik);if(!e)return;const go_=()=>{_open.call(this,nik);const M=S.modal;if(!M||M.act!=='xedsave'||M.ctx.inactive)return;
    M.fs=M.fs.replace('|Link to Payroll#link:bool','|KTP as NPWP#ktp:bool|Link to Payroll#link:bool');M.vals.ktp=e.ktp_npwp==='Yes'?'Yes':'No';M.ctx.ktp0=M.vals.ktp;render()};
   if(e.ktp_npwp)return go_();srvWork('Loading…',async()=>{const d=await sapi('GET','employees/'+e.id);e.ktp_npwp=d.employee.ktp_as_npwp==='Yes'?'Yes':'No';return go_}).then(f=>f&&f())};
  const _save=PMOK.xedsave;PMOK.xedsave=function(o,M){const e=empBy(M.ctx.nik),want=(o.ktp===true||o.ktp==='Yes'||o.ktp==='true'||o.ktp==='1')?'Yes':'No';
-  if(!e||want===M.ctx.ktp0)return _save.apply(this,arguments);
+  if(!e||M.ctx.inactive||want===M.ctx.ktp0)return _save.apply(this,arguments);
   const rest=()=>{const L=(xp(XED).cur||{}),changed=[['PTKP','ptkp'],['PPH_TEMPLATE','pph_template']].some(([k,f])=>{const x=(L[k]||{})[e.nik];return !(x&&x.code===o[f])})||(((L.PPH_TEMPLATE||{})[e.nik]||{}).effective_to||'')!==(o.pph_end||'')||((((L.LINK_PAYROLL||{})[e.nik]||{}).code==='Yes')?'Yes':'No')!==((o.link===true||o.link==='Yes'||o.link==='true'||o.link==='1')?'Yes':'No');return changed};
   srvWork('Saving…',async()=>{try{const d=await sapi('GET','employees/'+e.id);await sapi('PUT','employees/'+e.id,{version:d.employee.version,data:{ktp_as_npwp:want}});e.ktp_npwp=want}
    catch(x){return ()=>{M.err={ktp:x.message};M.vals=o;render()}}
