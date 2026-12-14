@@ -18,12 +18,12 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
  document.querySelectorAll('#umel .um-eo').forEach(b=>{const note=(b.querySelector('span')||{}).textContent||'',m=/ — already user .*$/.exec(note);b.classList.add('es-o');b.innerHTML=esRow(esEmp(b.dataset.umpick),b.dataset.umpick,'',m?esc(m[0].slice(3)):'')})});
 
 /* 3. every employee box that used a browser datalist: the same list, drawn by HRIS */
-{let cur=null,dd=null,idx=0,rows=[],quiet=false;
- const opts=inp=>{const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
+{let cur=null,dd=null,idx=0,rows=[],quiet=false,moved=false;
+ const opts=inp=>{if(inp.dataset.esf==='1')return EMP().filter(e=>e&&e.nik).map(e=>({v:String(e.nik),l:e.nama||''}));const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
  const isEmp=L=>L.length>0&&L.slice(0,5).every(o=>/^\d{6,}/.test(o.v));
  const close=()=>{if(dd){dd.remove();dd=null}cur=null};
  const place=()=>{if(!dd||!cur)return;const r=cur.getBoundingClientRect();dd.style.left=Math.max(4,r.left)+'px';dd.style.top=(r.bottom+4)+'px';dd.style.width=Math.min(Math.max(r.width,560),innerWidth-8)+'px';dd.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,560),innerWidth-8)-4))+'px'};
- const draw=()=>{if(!cur)return;const q=cur.value.toLowerCase().trim(),T=q.split(/\s+/).filter(Boolean),L=opts(cur);
+ const draw=()=>{if(!cur)return;if(cur.dataset.esf==='1'&&cur.value.trim().length<2){if(dd){dd.remove();dd=null}return}const q=cur.value.toLowerCase().trim(),T=q.split(/\s+/).filter(Boolean),L=opts(cur);
   const all=L.map(o=>{const no=(/^\d+/.exec(o.v)||[''])[0],e=esEmp(no),name=e&&e.nama||o.v.replace(/^\d+\s*[-·]\s*/,'')||o.l;return {o,no,e,name,s:(o.v+' '+o.l+' '+(e?[e.nama,e.posisi,e.lokasi_fisik,e.department,e.nama_perusahaan].join(' '):'')).toLowerCase()}});
   const hit=all.filter(x=>T.every(t=>x.s.includes(t)));rows=hit.slice(0,8);idx=Math.min(idx,Math.max(0,rows.length-1));
   if(!dd){dd=document.createElement('div');dd.className='sugg es-dd';dd.setAttribute('role','listbox');document.body.appendChild(dd)}
@@ -31,13 +31,13 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
    (hit.length>rows.length?'<div class="mut small es-f">Showing '+rows.length+' of '+hit.length.toLocaleString('id-ID')+' — keep typing to narrow down</div>':'')
    :'<div class="empty">'+(L.length?'No employee found.':'Type the employee ID or name.')+'</div>';place()};
  const choose=i=>{const x=rows[i],el=cur;if(!x||!el)return;el.value=x.o.v;close();quiet=true;try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}finally{quiet=false}};
- const start=el=>{if(quiet||!el||el.tagName!=='INPUT'||!(el.getAttribute('list')||el.dataset.eslist))return;const L=opts(el);if(!el.dataset.eslist&&!isEmp(L)&&!/employee/i.test(el.placeholder+' '+(el.getAttribute('aria-label')||'')))return;
+ const start=el=>{if(quiet||!el||el.tagName!=='INPUT')return;if(!el.getAttribute('list')&&!el.dataset.eslist){if(!(el.dataset.chg&&/search[^]*employee/i.test(el.placeholder||'')))return;el.dataset.esf='1';el.setAttribute('autocomplete','off');cur=el;idx=0;moved=false;draw();return}const L=opts(el);if(!el.dataset.eslist&&!isEmp(L)&&!/employee/i.test(el.placeholder+' '+(el.getAttribute('aria-label')||'')))return;
   if(el.getAttribute('list')){el.dataset.eslist=el.getAttribute('list');el.removeAttribute('list')}el.setAttribute('autocomplete','off');cur=el;idx=0;draw()};
  document.addEventListener('focusin',ev=>start(ev.target));
- document.addEventListener('input',ev=>{if(ev.target===cur){idx=0;draw()}else start(ev.target)});
+ document.addEventListener('input',ev=>{if(ev.target===cur){idx=0;moved=false;draw()}else start(ev.target)});
  document.addEventListener('keydown',ev=>{if(ev.target!==cur||!dd)return;
-  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();idx=(idx+(ev.key==='ArrowDown'?1:-1)+rows.length)%Math.max(1,rows.length);draw()}
-  else if(ev.key==='Enter'&&rows.length){ev.preventDefault();ev.stopPropagation();choose(idx)}else if(ev.key==='Escape'){ev.stopPropagation();close()}},true);
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();moved=true;idx=(idx+(ev.key==='ArrowDown'?1:-1)+rows.length)%Math.max(1,rows.length);draw()}
+  else if(ev.key==='Enter'&&cur.dataset.esf==='1'&&!moved){close()}else if(ev.key==='Enter'&&rows.length){ev.preventDefault();ev.stopPropagation();choose(idx)}else if(ev.key==='Escape'){ev.stopPropagation();close()}},true);
  document.addEventListener('mousedown',ev=>{const b=ev.target.closest&&ev.target.closest('.es-dd .es-o');if(b){ev.preventDefault();choose(+b.dataset.esi);return}if(dd&&!(ev.target.closest&&ev.target.closest('.es-dd'))&&ev.target!==cur)close()});
  document.addEventListener('focusout',ev=>{if(ev.target===cur)setTimeout(()=>{if(document.activeElement!==cur)close()},150)});
  window.addEventListener('scroll',place,true);window.addEventListener('resize',place);
@@ -47,5 +47,5 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
 {const st=document.createElement('style');st.textContent=
  '.es-t{flex:1;min-width:0;line-height:1.35}.es-t b{font-weight:600}.es-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%}'+
  '.ep-o .es-t,.um-eo.es-o .es-t{display:block}.um-eo.es-o{flex-direction:row;align-items:center;gap:10px}.um-eo.es-o span.es-t{font-size:13px;color:inherit}'+
- '.sbox.pdc-s{width:min(560px,100%)}.pdc-s .sugg{min-width:560px;left:auto}.ep-lb{min-width:min(560px,90vw)}.es-dd{position:fixed;z-index:1000;max-height:420px}.es-dd .es-o.on{background:var(--bg)}.es-f{padding:6px 10px;border-top:1px solid var(--line2)}';
+ '.sbox.pdc-s{width:min(560px,100%)}.pdc-s .sugg{min-width:560px;left:auto}.ep-lb{min-width:min(560px,90vw)}input[data-chg][placeholder^=\"Search employee\"]{width:420px!important;max-width:100%!important}.es-dd{position:fixed;z-index:1000;max-height:420px}.es-dd .es-o.on{background:var(--bg)}.es-f{padding:6px 10px;border-top:1px solid var(--line2)}';
  document.head.appendChild(st)}
