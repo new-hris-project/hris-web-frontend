@@ -22,7 +22,7 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
  const opts=inp=>{const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
  const isEmp=L=>L.length>0&&L.slice(0,5).every(o=>/^\d{6,}/.test(o.v));
  const close=()=>{if(dd){dd.remove();dd=null}cur=null};
- const place=()=>{if(!dd||!cur)return;const r=cur.getBoundingClientRect();dd.style.left=Math.max(4,r.left)+'px';dd.style.top=(r.bottom+4)+'px';dd.style.width=Math.max(r.width,380)+'px'};
+ const place=()=>{if(!dd||!cur)return;const r=cur.getBoundingClientRect();dd.style.left=Math.max(4,r.left)+'px';dd.style.top=(r.bottom+4)+'px';dd.style.width=Math.min(Math.max(r.width,560),innerWidth-8)+'px';dd.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,560),innerWidth-8)-4))+'px'};
  const draw=()=>{if(!cur)return;const q=cur.value.toLowerCase().trim(),T=q.split(/\s+/).filter(Boolean),L=opts(cur);
   const all=L.map(o=>{const no=(/^\d+/.exec(o.v)||[''])[0],e=esEmp(no),name=e&&e.nama||o.v.replace(/^\d+\s*[-·]\s*/,'')||o.l;return {o,no,e,name,s:(o.v+' '+o.l+' '+(e?[e.nama,e.posisi,e.lokasi_fisik,e.department,e.nama_perusahaan].join(' '):'')).toLowerCase()}});
   const hit=all.filter(x=>T.every(t=>x.s.includes(t)));rows=hit.slice(0,8);idx=Math.min(idx,Math.max(0,rows.length-1));
@@ -47,5 +47,5 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
 {const st=document.createElement('style');st.textContent=
  '.es-t{flex:1;min-width:0;line-height:1.35}.es-t b{font-weight:600}.es-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%}'+
  '.ep-o .es-t,.um-eo.es-o .es-t{display:block}.um-eo.es-o{flex-direction:row;align-items:center;gap:10px}.um-eo.es-o span.es-t{font-size:13px;color:inherit}'+
- '.es-dd{position:fixed;z-index:1000;max-height:380px}.es-dd .es-o.on{background:var(--bg)}.es-f{padding:6px 10px;border-top:1px solid var(--line2)}';
+ '.sbox.pdc-s{width:min(560px,100%)}.pdc-s .sugg{min-width:560px;left:auto}.ep-lb{min-width:min(560px,90vw)}.es-dd{position:fixed;z-index:1000;max-height:420px}.es-dd .es-o.on{background:var(--bg)}.es-f{padding:6px 10px;border-top:1px solid var(--line2)}';
  document.head.appendChild(st)}
