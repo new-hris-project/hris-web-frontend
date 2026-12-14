@@ -49,7 +49,7 @@ const xedRecalc=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'
 /* open again once the page is loaded again (the user, 14-12-2026: the editor did not show the new salary) */
 const xedWhenLoaded=(f,n)=>{n=n||0;const P=xp(XED_R);if(P.st==='ok'||n>100)return f();setTimeout(()=>xedWhenLoaded(f,n+1),100)};
 ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
- const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
+ const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=c===((typeof pol==='function'&&pol('pay').tp_code)||'I31')?E.v[c]:E.v[c]-other; /* the uploaded performance allowance replaces the calculated one: the amount given is the amount (the user, 14-12-2026) */
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
  if(bad.length)return srvInfo('Not saved',bad);
  srvWork('Saving…',async()=>{const err=[];
