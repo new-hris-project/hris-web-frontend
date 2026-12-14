@@ -330,3 +330,17 @@ Object.assign(POLDEF.pph,{bj_months:'From the join month'});
 /* Policies: a third posting option "No approval": a saved record is approved and posted at once (the user, 03-12-2026) */
 (function(){(POLPAGES||[]).forEach(pg=>(pg.tabs||[]).forEach(t=>{if(typeof t.f!=='string')return;t.f=t.f.replace(/(#post_[a-z]+:sel=)([^|]*)/g,(m,a,o)=>{const x=/Disburse/.test(o)?'No approval (disburse on save)':'No approval (post on save)';return o.includes(x)?m:a+o+','+x});
  if(/#post_/.test(t.f)&&t.use&&!/No approval/.test(t.use))t.use+='. No approval: what is saved or uploaded is posted at once; a wrong record is taken back with Unpost and Cancel'}))})();
+
+/* ---------- KTP as NPWP (the user, 14-12-2026: migrated from trn_pph_status.ktp_as_npwp) ----------
+ * Personal Data Center › PPh 21 shows it under NPWP; PPh-21 Employee Define changes it. A change waits as a Personal Data
+ * Change, as the NPWP (PUT employees/{id}). */
+{const _tax=pdcTax37;pdcTax37=function(e){const h=_tax.apply(this,arguments),v=e.ktp_npwp||'';return h.replace(/(<dt>NPWP<\/dt><dd>[\s\S]*?<\/dd>)/,'$1<dt>KTP as NPWP</dt><dd>'+(v?esc(v):'<span class="mut">—</span>')+'</dd>')};
+ const _open=ACT.xedopen;ACT.xedopen=function(nik){const e=empBy(nik);if(!e)return;const go_=()=>{_open.call(this,nik);const M=S.modal;if(!M||M.act!=='xedsave')return;
+   M.fs=M.fs.replace('|Link to Payroll#link:bool','|KTP as NPWP#ktp:bool|Link to Payroll#link:bool');M.vals.ktp=e.ktp_npwp==='Yes'?'Yes':'No';M.ctx.ktp0=M.vals.ktp;render()};
+  if(e.ktp_npwp)return go_();srvWork('Loading…',async()=>{const d=await sapi('GET','employees/'+e.id);e.ktp_npwp=d.employee.ktp_as_npwp==='Yes'?'Yes':'No';return go_}).then(f=>f&&f())};
+ const _save=PMOK.xedsave;PMOK.xedsave=function(o,M){const e=empBy(M.ctx.nik),want=(o.ktp===true||o.ktp==='Yes'||o.ktp==='true'||o.ktp==='1')?'Yes':'No';
+  if(!e||want===M.ctx.ktp0)return _save.apply(this,arguments);
+  const rest=()=>{const L=(xp(XED).cur||{}),changed=[['PTKP','ptkp'],['PPH_TEMPLATE','pph_template']].some(([k,f])=>{const x=(L[k]||{})[e.nik];return !(x&&x.code===o[f])})||(((L.PPH_TEMPLATE||{})[e.nik]||{}).effective_to||'')!==(o.pph_end||'')||((((L.LINK_PAYROLL||{})[e.nik]||{}).code==='Yes')?'Yes':'No')!==((o.link===true||o.link==='Yes'||o.link==='true'||o.link==='1')?'Yes':'No');return changed};
+  srvWork('Saving…',async()=>{try{const d=await sapi('GET','employees/'+e.id);await sapi('PUT','employees/'+e.id,{version:d.employee.version,data:{ktp_as_npwp:want}});e.ktp_npwp=want}
+   catch(x){return ()=>{M.err={ktp:x.message};M.vals=o;render()}}
+   return ()=>{if(rest()){M.ctx.ktp0=want;_save.call(this,o,M)}else{S.modal=null;xp(XED).st='';render();toast('Saved: KTP as NPWP. Waiting for approval in Personal Data Change.')}}}).then(f=>f&&f())}}

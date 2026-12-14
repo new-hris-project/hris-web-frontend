@@ -88,7 +88,7 @@ async function srvProfile(nik){const e=DB[SRVPDC].find(x=>x.nik===nik);if(!e||SR
  try{const d=await sapi('GET','employees/'+e.id),x=d.employee,N=(r,k)=>nmOf(r,x[k])||((d.names||{})[r]||{})[x[k]]||'';
   Object.assign(e,srvEmp(x),{jenis_kelamin:x.gender||'',tanggal_lahir:x.birth_date||'',tempat_lahir:x.birth_place||'',kode_status_pernikahan:x.marital_status_code||'',status_pernikahan:N('/status_pernikahan','marital_status_code'),kode_agama:x.religion_code||'',agama:N('/agama','religion_code'),
    kode_etnis:x.ethnicity_code||'',kewarganegaraan:N('/negara','nationality_code'),golongan_darah:x.blood_type||'',email_kantor:x.work_email||'',email_pribadi:x.personal_email||'',no_telp_1:x.phone_1||'',no_telp_2:x.phone_2||'',telp_rumah:x.home_phone||'',alamat_ktp:x.id_card_address||'',
-   alamat_domisili:x.domicile_address||'',kode_pos:x.postal_code||'',npwp:x.tax_number||'',cost_center:x.cost_center_code||'',homebase:x.homebase_code||'',poh:x.point_of_hire_code||'',kode_terminasi:x.termination_code||'',nik_lama:x.previous_employee_no||''});
+   alamat_domisili:x.domicile_address||'',kode_pos:x.postal_code||'',npwp:x.tax_number||'',ktp_npwp:x.ktp_as_npwp==='Yes'?'Yes':'No',cost_center:x.cost_center_code||'',homebase:x.homebase_code||'',poh:x.point_of_hire_code||'',kode_terminasi:x.termination_code||'',nik_lama:x.previous_employee_no||''});
   if(x.base_salary!=null&&x.base_salary!=='')e.upah=+x.base_salary;
   const X=pmX(nik),M=XPSM;Object.keys(M).forEach(s=>{X[M[s]]=((d.details||{})[s]||[]).map(z=>Object.assign({},z.data))});
   /* other status: the rows of the migration (read from profiles, marked __mig) stay before the rows saved here */
