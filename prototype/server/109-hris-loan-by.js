@@ -22,12 +22,16 @@ addF('/employee_loan','Calculation#loan_by:sel=By Tenor,By Amount','total');
   const subTxt=sh<100&&T>0?'<div class="small" style="margin:4px 0">Loan Amount '+rp(T)+' less Company Subsidy '+rp(T-t)+' ('+fmtN(100-sh)+'%, Loan Type) = <b>Employee Loan '+rp(t)+'</b>. Only the employee loan is deducted.</div>':'';
   if(!(t>0&&n>0&&amt>0)){box.innerHTML=subTxt+'<div class="mut small">'+(by==='By Amount'&&amt>t&&t>0?'The installment cannot be more than the Employee Loan.':'Fill in the Loan Amount and the '+(by==='By Amount'?'Installment':'Tenor')+' to see the installments.')+'</div>';return}
   if(n>360){box.innerHTML='<div class="mut small">More than 360 installments: check the amounts.</div>';return}
-  const s=ym(g('f_effective_date'));let left=t,rows='';
-  for(let i=1;i<=n;i++){const due=i===n?left:Math.min(amt,left);left-=due;
+  /* UAT B2 (user, 14-12-2026): each installment in columns: Company (the subsidy part of the installment), Employee (deducted
+     from the salary) and Total. The subsidy (Loan Amount - Employee Loan) is spread over the same installments, the last one the rest. */
+  const C=Math.max(0,T-t),cam=Math.floor(C/n);
+  const s=ym(g('f_effective_date'));let left=t,cleft=C,rows='',sE=0,sC=0;
+  for(let i=1;i<=n;i++){const due=i===n?left:Math.min(amt,left),cdue=i===n?cleft:Math.min(cam,cleft);left-=due;cleft-=cdue;sE+=due;sC+=cdue;
    const per=s?(()=>{const k=s[0]*12+s[1]-1+i-1;return MN[k%12]+' '+Math.floor(k/12)})():'Month '+i;
-   rows+='<tr><td class="num">'+i+'</td><td>'+per+'</td><td class="num">'+rp(due)+'</td><td class="num">'+rp(left)+'</td></tr>'}
+   rows+='<tr><td class="num">'+i+'</td><td>'+per+'</td><td class="num">'+rp(cdue)+'</td><td class="num">'+rp(due)+'</td><td class="num">'+rp(due+cdue)+'</td><td class="num">'+rp(left)+'</td></tr>'}
   box.innerHTML=subTxt+'<div style="font-weight:600;margin:4px 0">Installments · '+n+' × '+rp(amt)+(t-amt*(n-1)!==amt?' (last '+rp(t-amt*(n-1))+')':'')+'</div>'+
-   '<div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="tbl" style="width:100%"><thead><tr><th class="num">No</th><th>Period</th><th class="num">Installment</th><th class="num">Remaining</th></tr></thead><tbody>'+rows+'</tbody></table></div>'};
+   '<div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px"><table class="tbl" style="width:100%"><thead><tr><th class="num">Installment</th><th>Period</th><th class="num">Company</th><th class="num">Employee</th><th class="num">Total</th><th class="num" title="Employee Loan still to pay">Remaining</th></tr></thead><tbody>'+rows+'</tbody>'+
+   '<tfoot><tr style="font-weight:700"><td colspan="2">Total</td><td class="num">'+rp(sC)+'</td><td class="num">'+rp(sE)+'</td><td class="num">'+rp(sC+sE)+'</td><td></td></tr></tfoot></table></div>'};
  const _h=e=>{const id=e.target&&e.target.id;if(['f_total','f_tenor','f_amount_per_month','f_loan_by','f_effective_date','f_loan_type'].includes(id))lnPerMonth()};
  document.addEventListener('input',_h);document.addEventListener('change',_h)}
 

@@ -48,8 +48,21 @@
   const tr=d=>'<tr><td>'+esc(d.employee_no)+'</td><td>'+esc(d.name||'')+'</td><td>'+esc(dfmt(d.date))+'</td><td>'+wd(d.date)+'</td>'+
    '<td>'+(d.shift?esc(d.shift+' - '+(d.shift_name||''))+(d.shift_source==='Location'?' <span class="mut small">(location)</span>':''):'<span class="mut small">No shift</span>')+'</td>'+
    '<td>'+esc(d.shift_in||'')+'</td><td>'+esc(d.shift_out||'')+'</td><td>'+esc(d.in||'')+'</td><td>'+esc(d.out||'')+'</td><td>'+chip(d.status,d.status_name,codes)+(d.holiday?'<div class="mut small">'+esc(d.holiday)+'</div>':'')+'</td><td class="r">'+(d.late?d.late:'')+'</td></tr>';
-  return ph(title,sub)+essNote(x)+filt+'<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">'+(P.status?x.total+' day(s)':(x.employees||0)+' employee(s) · '+x.total+' day(s)')+'</b></div>'+
+  return ph(title,sub)+essNote(x)+filt+'<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">'+(P.status?x.total+' day(s)':(x.employees||0)+' employee(s) · '+x.total+' day(s)')+'</b>'+(xBtn(r,'Export')&&x.total?B(P.xl?'Saving…':'Save to Excel','tmarxl',{sm:1,i:'download',id:r,dis:P.xl}):'')+'</div>'+
    xTable([['Employee ID'],['Name'],['Date'],['Day'],['Shift'],['Shift In'],['Shift Out'],['Actual In'],['Actual Out'],['Status'],['Late (min)',1]],(x.rows||[]).map(tr),'No attendance in this period.')+'</section>'+pager(r,P)};
+
+ /* Save to Excel (UAT B6, 14-12-2026): every page of the current filter (period, status, search), read 1000 rows a page;
+    only with the Export right of the menu */
+ ACT.tmarxl=async id=>{const r=id||AR,P=xp(r);if(P.xl||!xBtn(r,'Export'))return;P.xl=1;render();
+  try{const base='time/attendance?from='+P.from+'&to='+P.to+(P.q?'&search='+enc(P.q):'')+(P.status?'&status='+enc(P.status):'')+'&limit=1000';
+   const all=[];let pg=1,pages=1;do{const d=await sapi('GET',base+'&page='+pg);pages=Math.max(1,+d.pages||1);all.push(...(d.rows||[]));pg++}while(pg<=pages);
+   const hd=v=>({v,s:XS.hd}),rows=[[{v:'Attendance Report '+dfmt(P.from)+' - '+dfmt(P.to)+(P.status?' · '+P.status:'')+(P.q?' · '+P.q:''),s:XS.title}],[],
+    ['Employee ID','Name','Date','Day','Shift','Shift In','Shift Out','Actual In','Actual Out','Status','Holiday','Late (min)'].map(hd)];
+   all.forEach(d=>rows.push([String(d.employee_no||''),d.name||'',dfmt(d.date),wd(d.date),d.shift?d.shift+' - '+(d.shift_name||'')+(d.shift_source==='Location'?' (location)':''):'No shift',
+    d.shift_in||'',d.shift_out||'',d.in||'',d.out||'',d.status_name||d.status||'',d.holiday||'',d.late?+d.late:'']));
+   await saveXlsx('Attendance Report '+P.from+' '+P.to,xlsxBook([{name:'Attendance',rows,opt:{freezeRow:3,widths:[14,30,12,6,24,9,9,10,10,18,22,10]}}]));
+   toast(all.length.toLocaleString('id-ID')+' row(s) saved to Excel.')}
+  catch(e){toast(err(e),'err')}finally{P.xl=0;render()}};
 
  /* ---------- Work Schedule ---------- */
  SRVX[WS]=r=>{const P=xp(r);if(!P.m)P.m=month();const title='Work Schedule',sub='The shift of an employee per day, as the ESS app uses it. Change Shift sets another shift for a date range.';
