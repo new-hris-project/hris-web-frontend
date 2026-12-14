@@ -32,9 +32,18 @@ RLT.forEach(([r,t,d,c,f])=>{L(r,{ti:'Letterhead & District',su:t+': '+d,add:'Add
 /* the letterhead logo: an image picked here, reduced to 256 px, kept in the record as a data URI (no inline handler: CSP) */
 {const _inp=inp;inp=function(f,v,err){if(f.k==='logo'&&S.drawer&&S.drawer.r==='/kop_surat'){
   return '<div class="lbl"><span>Logo</span><input type="hidden" id="f_logo" name="logo" value="'+esc(v||'')+'"><div class="row" style="gap:12px;align-items:center"><span class="co-logo" data-rlh-logo-box>'+(v?'<img src="'+esc(v)+'" alt="Letterhead logo">':ic('building',22))+'</span>'+
-   '<label class="btn sm">'+ic('up',14)+' Choose image<input type="file" accept="image/*" data-rlh-logo style="display:none"></label>'+(v?'<button type="button" class="lnk small" data-rlh-logo-clear>Remove</button>':'')+'</div><span class="mut small">PNG or JPG; it is reduced to 256 px. Without a logo the letter shows none.</span></div>'}
+   '<label class="btn sm">'+ic('up',14)+' Choose image<input type="file" accept="image/*" data-rlh-logo style="display:none"></label>'+(v?'<button type="button" class="lnk small" data-rlh-logo-clear>Remove</button>':'')+'</div><span class="mut small">PNG or JPG; it is reduced to 256 px. Without a logo the letter shows none.</span>'+(err?'<span class="err" role="alert">Logo: '+err+'</span>':'')+'</div>'}
  return _inp.apply(this,arguments)};
  document.addEventListener('change',e=>{const el=e.target;if(!el||!el.matches||!el.matches('input[data-rlh-logo]'))return;const f=el.files&&el.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,256/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
    const d=c.toDataURL('image/png'),h=document.getElementById('f_logo');if(h)h.value=d;const b=el.closest('.lbl').querySelector('[data-rlh-logo-box]');if(b)b.innerHTML='<img src="'+d+'" alt="Letterhead logo">'};im.src=rd.result};rd.readAsDataURL(f)});
  document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-rlh-logo-clear]');if(!b)return;const h=document.getElementById('f_logo');if(h)h.value='';const x=b.closest('.lbl').querySelector('[data-rlh-logo-box]');if(x)x.innerHTML=ic('building',22)})}}
+/* the logo in the view panel too (the user, 14-12-2026): the panel lists the table columns only, so the logo was seen only after Edit */
+{const _dh=drawerHtml;drawerHtml=function(){const D=S.drawer;
+ /* the server's error of the logo names its field in the banner too (the logo has no text box to mark) */
+ if(D&&D.r==='/kop_surat'&&D.err&&D.err.logo&&D.gerr===D.err.logo)D.gerr='Logo: '+D.err.logo;
+ const h=_dh.apply(this,arguments);
+ if(!D||D.r!=='/kop_surat'||!D.id||D.edit||D.err||D.vals)return h;const r=rowOf(D.r,D.id);if(!r)return h;
+ const v=String(r.logo||''),i=h.indexOf('</dl>');if(i<0)return h;
+ const dd=/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)?'<span class="co-logo" style="width:auto;min-width:56px;max-width:160px;padding:4px"><img src="'+esc(v)+'" alt="Letterhead logo"></span>':'<span class="mut">—</span>';
+ return h.slice(0,i)+'<dt>Logo</dt><dd>'+dd+'</dd>'+h.slice(i)}}
