@@ -210,7 +210,11 @@
     start();
     if (me.must_change_password) changePassword(true);
     else if (new URLSearchParams(location.search).has('account')) home();
-    else location.replace('/hris');
+    else {
+      // a new sign-in starts with every menu closed (the user, 14-12-2026); a refresh inside HRIS keeps them
+      try { localStorage.removeItem('hris.sb.open'); } catch (e) { /* no storage */ }
+      location.replace('/hris');
+    }
   }
 
   async function signOut() {

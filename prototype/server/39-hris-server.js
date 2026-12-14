@@ -205,7 +205,7 @@ ACT.impgo=function(){const M=S.modal;if(!M||SRV.busy)return;const route=M.r;if(!
 /* ---------- session ---------- */
 const _profSrv=profDD;profDD=function(){return _profSrv.apply(this,arguments).replace(/<button class="mi" data-act="(reset|myprof)">[\s\S]*?<\/button>/g,'')};
 ACT.pwd=()=>location.assign('/?account=1');ACT.reset=srvNot;
-ACT.logout=async()=>{try{await sapi('POST','auth/logout')}catch(e){if(SRV.me)toast('You are still signed in. '+esc(e.message),'err');return}location.replace('/')};ACT.umswitch=ACT.logout;
+ACT.logout=async()=>{try{await sapi('POST','auth/logout')}catch(e){if(SRV.me)toast('You are still signed in. '+esc(e.message),'err');return}/* the next sign-in starts with every menu closed (the user, 14-12-2026) */try{localStorage.removeItem('hris.sb.open')}catch(e){}location.replace('/')};ACT.umswitch=ACT.logout;
 const srvShared=()=>{try{return +window.localStorage.getItem(SRVKEY)||0}catch(e){return 0}};
 function srvActive(){if(!SRV.me)return;const now=Date.now();if(now-SRV.last<1000)return;if(SRV.last&&now-Math.max(SRV.last,srvShared())>=SRV.me.idle_minutes*60000){srvIdle();return}
  SRV.last=now;try{window.localStorage.setItem(SRVKEY,String(now))}catch(e){}
