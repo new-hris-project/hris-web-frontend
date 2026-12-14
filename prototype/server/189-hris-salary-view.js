@@ -58,3 +58,19 @@ ACT.xsvview=id=>xsvOpen(id);
 {const _o=ACT.xpeopen;ACT.xpeopen=(id,b)=>S.v===XEDM?xsvOpen(id):_o(id,b)}
 {const _a=ACT.xagain;ACT.xagain=(id,b)=>{if(S.v===XEDM&&(id===XED_R||(b&&b.dataset&&b.dataset.id===XED_R)))return xedHome();return _a(id,b)}}
 {let last='';const _r=render;render=function(){if(S.v===XEDM&&last!==XEDM){const P=xp(XED_R);P.ed=null;P.q='';P._auto=null;if(typeof XECB!=='undefined')XECB[XED_R]={v:'',o:[]}}last=S.v;return _r.apply(this,arguments)}}
+
+/* ---------- one Working Information card in both editors and the popup (the user, 14-12-2026: the card and "As recorded by this payroll"
+ * showed the same twice). The card keeps the look of Working Information and shows what the result of the chosen month recorded
+ * (the user, 13-12-2026: the data saved by each process, not today's). ---------- */
+const xedWip=(d,per)=>{const nm=(c,v)=>v?(nmOf(c,v)||v):'',it=(l,v)=>'<div><span>'+l+'</span><b>'+esc(v||'—')+'</b></div>';
+ let sp='';if(d.join_date){const a=new Date(d.join_date),e=d.resign_date&&(!per||d.resign_date.slice(0,7)<=per)?new Date(d.resign_date):(per?new Date(+per.slice(0,4),+per.slice(5,7),0):new Date());
+  let m=(e.getFullYear()-a.getFullYear())*12+e.getMonth()-a.getMonth()-(e.getDate()<a.getDate()?1:0);if(m<0)m=0;sp=Math.floor(m/12)+' yr '+(m%12)+' mo'}
+ return '<div class="wip" aria-live="polite"><div class="wip-h">'+ic('brief',16)+'Working Information<span class="mut small" style="font-weight:500">· '+esc(d.full_name||'')+(per?' · as recorded by the payroll of '+esc(per):'')+'</span></div><div class="wip-g">'+
+  it('Company',nm('/perusahaan',d.company_code))+it('Join Date',d.join_date?dfmt(d.join_date):'')+it('Termination Date',d.resign_date?dfmt(d.resign_date):'')+it('Job Title',nm('/posisi',d.job_title_code))+
+  it('Job Level',d.job_level_code?d.job_level_code+(nmOf('/tingkat_jabatan',d.job_level_code)?' · '+nmOf('/tingkat_jabatan',d.job_level_code):''):'')+it('Organization',nm('/department',d.department_code))+it('Work Location',nm('/lokasi',d.location_code))+
+  it('Payroll Location',nm('/lokasi',d.payroll_location_code))+it('Employment Type',nm('/tipe_karyawan',d.employee_type_code))+it('Service Period',sp)+'</div></div>'};
+{const one=(h,d,per)=>{let s=String(h);const w=typeof wipHtml==='function'?wipHtml(String(d.employee_no)).replace('class="wip full"','class="wip"'):'';
+  s=s.split(xteJob(d)).join('');if(w&&s.includes(w))return s.split(w).join(xedWip(d,per));return s};
+ const _e=xedCard;xedCard=function(P,run){return one(_e.apply(this,arguments),P.ed.d,P.per)};
+ const _t=xteCard;xteCard=function(P,run){return one(_t.apply(this,arguments),P.ed.d,P.per)};
+ const _b=xsvBody;xsvBody=function(){const E=XSV.e;return E?one(_b.apply(this,arguments),E.d,xp(XED_R).per):''}}
