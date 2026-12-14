@@ -27,11 +27,11 @@ function xsvBody(){const E=XSV.e;if(!E)return '';const d=E.d,P=xp(XED_R),run=(P.
   (left.length?'<div class="row" style="gap:6px;margin-top:10px"><select data-chg="xsvadd" aria-label="Add an Editable item" style="width:auto"><option value="">+ Add an Editable item…</option>'+left.map(x=>'<option value="'+esc(x.kode)+'">'+esc(x.kode+' '+x.nama+' ('+x.iod+')')+'</option>').join('')+'</select></div>':'')+
   '<div class="row" style="gap:12px;margin-top:16px;flex-wrap:wrap;justify-content:flex-end">'+card('Total THP Upah',thpU)+card('Total THP Non Upah',thpN)+card('Total All',thpU+thpN,1)+'</div>'+
   (chg?'<div class="mut small" style="text-align:right;margin-top:4px">PPh 21 and the totals are calculated again on Save.</div>':'')+
-  '<div class="row" style="gap:6px;justify-content:flex-end;margin-top:14px">'+(edit?B('Save','xsvsave',{p:1,i:'check',dis:!chg})+B('Cancel','xsvcancel',{i:'undo'}):(can?B('Edit','xsvedit',{p:1,i:'edit'}):''))+'</div>'}
+  '<div class="row" style="gap:6px;justify-content:flex-end;margin-top:14px">'+(edit?B('Save','xsvsave',{p:1,i:'check',dis:!chg})+B('Cancel','xsvcancel',{i:'undo'}):(can&&!E.ro?B('Edit','xsvedit',{p:1,i:'edit'}):''))+'</div>'}
 const xsvShow=()=>{const E=XSV.e;S.modal={k:'info',t:esc(E.d.full_name)+' · Monthly Salary Editor',w:Math.min(1400,Math.round(window.innerWidth*0.94)),b:xsvBody(),xsv:1};render()};
-const xsvOpen=id=>{const P=xp(XED_R);return srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
+const xsvOpen=(id,ro)=>{const P=xp(XED_R);return srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
   const t=await sapi('GET','transactions?with_data=1&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
-  return ()=>{XSV.e={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},edit:false};xsvShow()}}).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
+  return ()=>{XSV.e={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},edit:false,ro:!!ro};xsvShow()}}).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
 {const _x=ACT.xslip;ACT.xslip=(id,b)=>{const r=b&&b.dataset.r;if(r===XED_R&&!(XPAY[r]&&XPAY[r][0]==='THR'))return xsvOpen(id);return _x(id,b)}}
 ACT.xsvedit=()=>{XSV.e.edit=true;xsvShow()};
 ACT.xsvcancel=()=>{XSV.e.edit=false;XSV.e.v={};xsvShow()};
@@ -51,3 +51,8 @@ ACT.xsvsave=()=>{const P=xp(XED_R),E=XSV.e,d=E.d,amt=c=>{const x=d.slip.find(s=>
   try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
   return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else{toast('Saved and calculated again (PPh 21 included).');if(row)setTimeout(()=>xedWhenLoaded(()=>xsvOpen(row.id)),50)}}}).then(f=>f&&f())};
+
+/* Monthly Salary Editor: the eye shows the salary only (no Edit); Reload and opening the menu go back to the main page (the user, 14-12-2026) */
+ACT.xsvview=id=>xsvOpen(id,true);
+{const _a=ACT.xagain;ACT.xagain=(id,b)=>{if(S.v===XEDM&&(id===XED_R||(b&&b.dataset&&b.dataset.id===XED_R)))return xedHome();return _a(id,b)}}
+{let last='';const _r=render;render=function(){if(S.v===XEDM&&last!==XEDM){const P=xp(XED_R);P.ed=null;P.q='';P._auto=null;if(typeof XECB!=='undefined')XECB[XED_R]={v:'',o:[]}}last=S.v;return _r.apply(this,arguments)}}

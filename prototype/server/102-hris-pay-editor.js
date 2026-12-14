@@ -18,10 +18,10 @@ CHG.xpeq=el=>{const P=xp(XED_R);P.q=el.value.trim();P.pg=1;P.ed=null;P.ls=null;x
 
 /* ---------- Editor ---------- */
 function xedEditor(P,run){
- if(!P.q||P.ed)return P.ed?xedCard(P,run):'<div class="card empty">Choose the employee in the Employee box.</div>';
- if(!P.ed&&P.res.rows&&P.res.rows.length===1&&P._auto!==P.q){P._auto=P.q;setTimeout(()=>ACT.xpeopen(P.res.rows[0].id),0)}
- const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Take home pay',1],['Status']],P.res.rows.map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td><button class="icb" data-act="xpeopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600;cursor:pointer" data-act="xpeopen" data-id="'+x.id+'">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'),run?'No employee matches.':'Not generated yet.');
- return (P.ed?xedCard(P,run):'<div class="card empty" style="margin-bottom:16px">Choose an employee to see and edit the salary.</div>')+'<section class="card" style="overflow:hidden">'+list+xedPager(P,P.res.total,P.ps)+'</section>'}
+ /* the main page has no employee; a search lists them: the eye only shows, the pencil edits (the user, 14-12-2026) */
+ if(!P.q||P.ed)return P.ed?xedCard(P,run):'';
+ const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Take home pay',1],['Status']],P.res.rows.map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td style="white-space:nowrap"><button class="icb" data-act="xsvview" data-id="'+x.id+'" aria-label="View '+esc(x.full_name)+'" title="View">'+ic('eye',16)+'</button><button class="icb" title="Edit" data-act="xpeopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'),run?'No employee matches.':'Not generated yet.');
+ return (P.ed?xedCard(P,run):'')+'<section class="card" style="overflow:hidden">'+list+xedPager(P,P.res.total,P.ps)+'</section>'}
 ACT.xpeopen=id=>{const P=xp(XED_R);srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
   const t=await sapi('GET','transactions?with_data=1&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
   return ()=>{P.ed={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},add:''};render()}},).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
@@ -47,6 +47,8 @@ const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version,r
 const xedRecalc=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
  await sapi('POST','payroll/runs/'+P.run+'/recalculate',{version:R.version,employees:[+d.employee_id]})};
 /* open again once the page is loaded again (the user, 14-12-2026: the editor did not show the new salary) */
+/* back to the main page: no employee chosen, empty search (after Save, Reload and on opening the menu) */
+const xedHome=()=>{const P=xp(XED_R);P.ed=null;P.q='';P._auto=null;P.pg=1;if(typeof XECB!=='undefined')XECB[XED_R]={v:'',o:[]};xAgain(XED_R)};
 const xedWhenLoaded=(f,n)=>{n=n||0;const P=xp(XED_R);if(P.st==='ok'||n>100)return f();setTimeout(()=>xedWhenLoaded(f,n+1),100)};
 ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
  const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=c===((typeof pol==='function'&&pol('pay').tp_code)||'I31')?E.v[c]:E.v[c]-other; /* the uploaded performance allowance replaces the calculated one: the amount given is the amount (the user, 14-12-2026) */
@@ -61,7 +63,7 @@ ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s
   srvBusy('Calculating '+d.full_name+'…');
   try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
-  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);P.ed=null;xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.');if(row)setTimeout(()=>xedWhenLoaded(()=>ACT.xpeopen(row.id)),50)}}).then(f=>f&&f())};
+  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);xedHome();if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.')}}).then(f=>f&&f())};
 
 /* ---------- List ---------- */
 function xedList(P,run){
