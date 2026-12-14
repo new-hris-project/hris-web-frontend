@@ -43,11 +43,14 @@ ACT.xedcancel=()=>{xp(XED_R).ed.v={};render()};
 ACT.xedclose=()=>{xp(XED_R).ed=null;render()};
 /* one transition of a record; returns the new view (version and status) */
 const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version});
+/* the payroll of this employee is taken out first (a processed month refuses a new Other Income & Deduction), then the change is posted and the employee is generated again (UAT 14-12-2026) */
+const xedUngen=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
+ await sapi('POST','payroll/runs/'+P.run+'/ungenerate',{version:R.version,employees:[+d.employee_id]})};
 ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
  const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
  if(bad.length)return srvInfo('Not saved',bad);
- srvWork('Saving…',async()=>{const err=[];
+ srvWork('Saving…',async()=>{const err=[];try{await xedUngen(P,d)}catch(e){return ()=>srvInfo('Not saved',['The payroll of this employee could not be taken out: '+e.message+' Nothing was changed.'])}
   for(const p of plan){try{
     for(let x of p.mine){x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
     if(p.want>0){let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XED_DESC}});

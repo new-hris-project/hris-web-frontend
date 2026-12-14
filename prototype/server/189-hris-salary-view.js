@@ -39,7 +39,7 @@ ACT.xsvsave=()=>{const P=xp(XED_R),E=XSV.e,d=E.d,amt=c=>{const x=d.slip.find(s=>
  const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
  if(bad.length)return srvInfo('Not saved',bad);
- S.modal=null;srvWork('Saving…',async()=>{const err=[];
+ S.modal=null;srvWork('Saving…',async()=>{const err=[];try{await xedUngen(P,d)}catch(e){return ()=>srvInfo('Not saved',['The payroll of this employee could not be taken out: '+e.message+' Nothing was changed.'])}
   for(const p of plan){try{
     for(let x of p.mine){x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
     if(p.want>0){let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XED_DESC}});
