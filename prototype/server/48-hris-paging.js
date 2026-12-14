@@ -182,9 +182,11 @@ const _trxDetail48=trxDetail;trxDetail=function(route,r){let h=_trxDetail48.appl
 /* New Employee list: the salary in its own column (not in the summary) */
 if(TRX[NEW]){const _sumN2=TRX[NEW].sum;TRX[NEW].sum=r=>String(_sumN2(r)).replace(/ · Salary: [\s\S]*$/,'').replace(/^Salary: [\s\S]*$/,'')}
 const _vtrx48ne=V.trx;V.trx=route=>{let h=_vtrx48ne(route);if(route!==NEW||typeof h!=='string'||pst(route).det!=null)return h;
- h=h.replace(/<button class="btn sm" data-act="xnesal" data-id="\d+" style="margin:0 6px 4px 0">[\s\S]*?<\/button>/g,'').replace(/<th>Status<\/th>/,'<th>Salary</th><th>Status</th>');
+ h=h.replace(/<button class="btn sm" data-act="xnesal" data-id="\d+" style="margin:0 6px 4px 0">[\s\S]*?<\/button>/g,'');
+ /* the Salary column right after the Summary, as its cells (the user, 14-12-2026) */
+ h=/<th>Summary(\s*[▲▼])?<\/th>/.test(h)?h.replace(/(<th>Summary(\s*[▲▼])?<\/th>)/,'$1<th>Salary</th>'):h.replace(/<th>Status<\/th>/,'<th>Salary</th><th>Status</th>');
  return h.replace(/(<tr class="clk" data-act="trxopen" data-r="\/new_employee" data-id="(\d+)">[\s\S]*?min-width:240px;max-width:420px" class="small">[\s\S]*?<\/td>)/g,(m,a,id)=>{const r=rowOf(NEW,id),I=r?xNeAll(r).I:{},L_=Object.keys(I).filter(k=>+I[k]);
-  const tot=L_.reduce((t,k)=>t+(xDedK(k)?-1:1)*(+I[k]||0),0);return a+'<td class="small" style="min-width:150px">'+(L_.length?'<b>'+esc('Rp '+Math.round(tot).toLocaleString('id-ID'))+'</b><br><button class="btn sm" data-act="xnesal" data-id="'+id+'" style="margin-top:4px">'+ic('wallet',14)+' Salary</button>':'<span class="mut">—</span>')+'</td>'})};
+  const tot=L_.reduce((t,k)=>t+(xDedK(k)?-1:1)*(+I[k]||0),0);return a+'<td class="small" style="min-width:150px">'+(L_.length?'<button class="btn sm" data-act="xnesal" data-id="'+id+'">'+ic('wallet',14)+' Salary</button>':'<span class="mut">—</span>')+'</td>'})};
 /* the zoom of the page and of the forms stays after a refresh (the user, 03-12-2026) */
 try{const z=+window.localStorage.getItem('hris-srv-zoom'),o=+window.localStorage.getItem('hris-srv-ozoom');if(z)ZOOM=z;if(o&&typeof OZOOM!=='undefined')OZOOM=o}catch(e){}
 const _zoom48=ACT.zoom;ACT.zoom=(id,b)=>{_zoom48(id,b);try{window.localStorage.setItem('hris-srv-zoom',ZOOM);if(typeof OZOOM!=='undefined')window.localStorage.setItem('hris-srv-ozoom',OZOOM)}catch(e){}};
