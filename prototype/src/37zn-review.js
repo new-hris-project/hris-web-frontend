@@ -13,8 +13,11 @@ function rvList(route,rows,book){const c=CFG[route],F=upCols(c),H=F.map(upHead),
   if(!items.length)return {fatal:R.fatal};return {ok:[],errs:R.errs||[],total:0,rev:{unit:'row',ready:0,total:0,title:1,items,sheets:[{s,n:Math.max(0,rows.length-1)}].concat(rvSheets(book,s))}}}
  const ei=F.findIndex(f=>f.type==='emp'),who=r=>r?(ei>=0?rvEmp(cellS(r[ei])):cellS(r[0])):'';
  R.errs.forEach(e=>{const r=src[e[0]-1],row=(r&&r.rn)||e[0],i=H.findIndex(h=>h.replace(UPMK,'')===e[1]),ci=i<0?-1:map[i];items.push({s,row,ci,cell:ci>=0?colL(ci)+row:'',col:e[1],val:r&&i>=0?rvVal(r[i],F[i]):'',who:who(r),msg:e[2]})});
- const seen=new Map();src.slice(1).forEach(r=>{if(!r||!r.some(v=>cellS(v)!==''))return;const k=H.map((h,i)=>cellS(r[i])).join('\u0001'),a=seen.get(k);if(a)items.push({s,row:r.rn||0,cell:'',col:'Whole row',val:'',who:who(r),warn:1,msg:'Is the same as row '+a+'. Import it only when both are correct.'});else seen.set(k,r.rn||0)});
- const bad=new Set(R.errs.map(e=>e[0])).size,total=R.ok.length+bad;return Object.assign(R,{rev:{unit:'row',ready:R.ok.length,total,items,sheets:[{s,n:total}].concat(rvSheets(book,s))}})}
+ /* a row that is fully the same as an earlier row of the file is refused and not sent (the user, 14-12-2026); R.ok has one entry per row without errors, in file order */
+ const seen=new Map(),eRow=new Set(R.errs.map(e=>e[0])),drop=new Set();let oi=0;src.slice(1).forEach((r,i)=>{if(!r||!r.some(v=>cellS(v)!==''))return;const fine=!eRow.has(i+2),k=H.map((h,j)=>cellS(r[j])).join('\u0001'),a=seen.get(k);
+  if(a){items.push({s,row:r.rn||0,cell:'',col:'Whole row',val:'',who:who(r),msg:'Is the same as row '+a+'. Remove one of the two rows.'});eRow.add(i+2);if(fine)drop.add(oi)}else seen.set(k,r.rn||0);if(fine)oi++});
+ if(drop.size)R.ok=R.ok.filter((o,j)=>!drop.has(j));
+ const bad=eRow.size,total=R.ok.length+bad;return Object.assign(R,{rev:{unit:'row',ready:R.ok.length,total,items,sheets:[{s,n:total}].concat(rvSheets(book,s))}})}
 
 /* several sheets: New Employee */
 function rvHire(book){const R=nhCheck(book);if(R.fatal)return R;const items=(R.items||[]).map(q=>{const B=book[q.s]||[],h=B[nhHi(B)],H=h?h.map(nhT):[],ci=H.indexOf(q.col),r=rvNum(q.row)&&B.find(x=>x.rn===q.row);
