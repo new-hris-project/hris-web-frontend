@@ -85,7 +85,7 @@ const xcbBox=(r,run)=>{const c=XECB[r]||{v:'',o:[]};return '<input list="xcbl'+r
  const _x=xedHead;xedHead=function(P,run){return sw(_x.apply(this,arguments),XED_R,run)};
  const _t=SRVX[XTE];SRVX[XTE]=r=>{const P=xp(XTE);return sw(_t(r),XTE,P.runs&&P.runs.find(x=>x.id===P.run))};V.xte=r=>SRVX[XTE](r)}
 document.addEventListener('input',ev=>{const el=ev.target;if(!el||!el.dataset||!el.dataset.cb)return;const r=el.dataset.cb,P=xp(r),c=XECB[r]=XECB[r]||{v:'',o:[]},v=el.value;c.v=v;
- const hit=c.o.find(x=>x.employee_no+' · '+x.full_name===v);if(hit){P.q=hit.employee_no;if(r===XED_R){P.ed=null;P.pg=1;xAgain(r)}else ACT.xteopen(hit.id);return}
+ const hit=c.o.find(x=>x.employee_no+' · '+x.full_name===v);if(hit){P.q=hit.employee_no;(r===XTE?ACT.xteopen:ACT.xpeopen)(hit.id);return}
  clearTimeout(c.t);const q=v.trim();if(q.length<2||!P.run)return;
  c.t=setTimeout(()=>sapi('GET','payroll/runs/'+P.run+'/results?limit=20&page=1&search='+encodeURIComponent(q)).then(x=>{if(c.v!==v)return;c.o=x.rows||[];
   const dl=document.getElementById('xcbl'+r.replace(/\W/g,''));if(dl)dl.innerHTML=c.o.map(y=>'<option value="'+esc(y.employee_no+' · '+y.full_name)+'"></option>').join('')},()=>{}),250)});

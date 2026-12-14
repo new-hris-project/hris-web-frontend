@@ -50,9 +50,11 @@ ACT.xsvsave=()=>{const P=xp(XED_R),E=XSV.e,d=E.d,amt=c=>{const x=d.slip.find(s=>
   srvBusy('Calculating '+d.full_name+'…');
   try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
-  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else{toast('Saved and calculated again (PPh 21 included).');if(row)setTimeout(()=>xedWhenLoaded(()=>xsvOpen(row.id)),50)}}}).then(f=>f&&f())};
+  return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else{toast('Saved and calculated again (PPh 21 included).');if(S.v===XEDM){S.modal=null;xedHome()}else if(row)setTimeout(()=>xedWhenLoaded(()=>xsvOpen(row.id)),50)}}}).then(f=>f&&f())};
 
 /* Monthly Salary Editor: the eye shows the salary only (no Edit); Reload and opening the menu go back to the main page (the user, 14-12-2026) */
-ACT.xsvview=id=>xsvOpen(id,true);
+/* the eye shows the salary; Edit is in the popup (the user, 14-12-2026) */
+ACT.xsvview=id=>xsvOpen(id);
+{const _o=ACT.xpeopen;ACT.xpeopen=(id,b)=>S.v===XEDM?xsvOpen(id):_o(id,b)}
 {const _a=ACT.xagain;ACT.xagain=(id,b)=>{if(S.v===XEDM&&(id===XED_R||(b&&b.dataset&&b.dataset.id===XED_R)))return xedHome();return _a(id,b)}}
 {let last='';const _r=render;render=function(){if(S.v===XEDM&&last!==XEDM){const P=xp(XED_R);P.ed=null;P.q='';P._auto=null;if(typeof XECB!=='undefined')XECB[XED_R]={v:'',o:[]}}last=S.v;return _r.apply(this,arguments)}}
