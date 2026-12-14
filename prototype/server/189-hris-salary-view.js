@@ -12,21 +12,23 @@ function xsvBody(){const E=XSV.e;if(!E)return '';const d=E.d,P=xp(XED_R),run=(P.
  const all=[...new Set(d.slip.filter(x=>x.kind!=='Employer').map(x=>x.item).concat(Object.keys(E.v)))];
  const G=[['Income Upah',all.filter(c=>!isDed(c)&&!xsvNon(c))],['Deduction Upah',all.filter(isDed)],['Income Non Upah',all.filter(c=>!isDed(c)&&xsvNon(c))]];
  const sum=L=>L.reduce((t,c)=>t+(+val(c)||0),0);
- const tbl=(t,L)=>'<h3 style="font-size:14px;margin:14px 0 6px">'+t+'</h3>'+(L.length?xTable([['Code'],['Item'],['Amount',1]],L.map(c=>{const ed=edit&&xedEditable(c);
-   return '<tr><td class="mut">'+esc(c)+'</td><td>'+esc(nmOf('/komponen_gaji',c)||c)+(ed?' <span class="chip" style="font-size:11px">Editable</span>':'')+'</td><td class="r">'+(ed?'<input data-money type="number" min="0" step="1" data-chg="xsvv" data-id="'+esc(c)+'" value="'+esc(String(val(c)))+'" aria-label="Amount of '+esc(c)+'" style="width:150px;text-align:right'+(c in E.v?';border-color:var(--pri,#2563eb)':'')+'">':xAmt(val(c)))+'</td></tr>'}))+
+ const tbl=(t,L)=>'<h3 style="font-size:14px;margin:14px 0 6px">'+t+'</h3>'+(L.length?xTable([['Code'],['Item'],['Method'],['Amount',1]],L.map(c=>{const ed=edit&&xedEditable(c);
+   return '<tr><td class="mut">'+esc(c)+'</td><td>'+esc(nmOf('/komponen_gaji',c)||c)+(ed?' <span class="chip" style="font-size:11px">Editable</span>':'')+'</td><td class="small mut">'+esc(xedItem(c).metode||'')+'</td><td class="r">'+(ed?'<input data-money type="number" min="0" step="1" data-chg="xsvv" data-id="'+esc(c)+'" value="'+esc(String(val(c)))+'" aria-label="Amount of '+esc(c)+'" style="width:150px;text-align:right'+(c in E.v?';border-color:var(--pri,#2563eb)':'')+'">':xAmt(val(c)))+'</td></tr>'}))+
    '<div class="row jb small" style="margin-top:4px"><span class="mut">Total '+esc(t)+'</span><b>'+xAmt(sum(L))+'</b></div>':'<div class="mut small">None.</div>');
  const thpU=sum(G[0][1])-sum(G[1][1]),thpN=sum(G[2][1]),chg=Object.keys(E.v).length;
  const left=edit?(DB['/komponen_gaji']||[]).filter(x=>xedEditable(x.kode)&&(x.aktif||'Active')!=='Inactive'&&!all.includes(x.kode)):[];
  const card=(t,v,b)=>'<div class="card" style="min-width:170px;padding:10px 14px'+(b?';border-color:var(--pri,#2563eb)':'')+'"><div class="mut small">'+t+'</div><b>'+xAmt(v)+'</b></div>';
- return '<div class="row jb" style="flex-wrap:wrap;gap:8px"><span class="mut small">'+esc(d.employee_no)+' · '+esc(d.company_code||'')+' · revision '+esc(String(d.revision||''))+(d.totals&&d.totals.final?' · final tax ('+esc(d.totals.final.reason)+')':'')+'</span>'+chipFor(d.status)+'</div>'+
+ /* the information of the employee on top (the user: choosing an employee shows the employee) */
+ const who=typeof wipHtml==='function'?wipHtml(String(d.employee_no)).replace('class="wip full"','class="wip"'):'';
+ return who+'<div class="row jb" style="flex-wrap:wrap;gap:8px;margin-top:8px"><span class="mut small">'+esc(d.employee_no)+' · '+esc(d.company_code||'')+' · revision '+esc(String(d.revision||''))+(d.totals&&d.totals.final?' · final tax ('+esc(d.totals.final.reason)+')':'')+'</span>'+chipFor(d.status)+'</div>'+
   (edit?'<div class="mut small" style="margin-top:6px">Only Editable items can be changed. Save writes them as Other Income &amp; Deduction of '+esc(P.per)+' and calculates this employee again (PPh 21 included). For more employees: ungenerate them, upload the Editable items and generate again.</div>':
    can?'':'<div class="banner" style="margin-top:8px">'+ic('info',18)+'<span>'+(d.status==='Posted'?'This salary is posted. Unpost it to edit it.':'This month cannot be changed any more.')+'</span></div>')+
-  G.map(g=>tbl(g[0],g[1])).join('')+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:0 28px"><div>'+tbl(G[0][0],G[0][1])+'</div><div>'+tbl(G[1][0],G[1][1])+'</div></div>'+tbl(G[2][0],G[2][1])+
   (left.length?'<div class="row" style="gap:6px;margin-top:10px"><select data-chg="xsvadd" aria-label="Add an Editable item" style="width:auto"><option value="">+ Add an Editable item…</option>'+left.map(x=>'<option value="'+esc(x.kode)+'">'+esc(x.kode+' '+x.nama+' ('+x.iod+')')+'</option>').join('')+'</select></div>':'')+
   '<div class="row" style="gap:12px;margin-top:16px;flex-wrap:wrap;justify-content:flex-end">'+card('Total THP Upah',thpU)+card('Total THP Non Upah',thpN)+card('Total All',thpU+thpN,1)+'</div>'+
   (chg?'<div class="mut small" style="text-align:right;margin-top:4px">PPh 21 and the totals are calculated again on Save.</div>':'')+
   '<div class="row" style="gap:6px;justify-content:flex-end;margin-top:14px">'+(edit?B('Save','xsvsave',{p:1,i:'check',dis:!chg})+B('Cancel','xsvcancel',{i:'undo'}):(can?B('Edit','xsvedit',{p:1,i:'edit'}):''))+'</div>'}
-const xsvShow=()=>{const E=XSV.e;S.modal={k:'info',t:esc(E.d.full_name)+' · Monthly Salary Editor',w:760,b:xsvBody(),xsv:1};render()};
+const xsvShow=()=>{const E=XSV.e;S.modal={k:'info',t:esc(E.d.full_name)+' · Monthly Salary Editor',w:Math.min(1400,Math.round(window.innerWidth*0.94)),b:xsvBody(),xsv:1};render()};
 const xsvOpen=id=>{const P=xp(XED_R);return srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
   const t=await sapi('GET','transactions?with_data=1&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
   return ()=>{XSV.e={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},edit:false};xsvShow()}}).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
