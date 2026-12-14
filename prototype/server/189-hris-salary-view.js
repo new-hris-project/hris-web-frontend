@@ -74,3 +74,12 @@ const xedWip=(d,per)=>{const nm=(c,v)=>v?(nmOf(c,v)||v):'',it=(l,v)=>'<div><span
  const _e=xedCard;xedCard=function(P,run){return one(_e.apply(this,arguments),P.ed.d,P.per)};
  const _t=xteCard;xteCard=function(P,run){return one(_t.apply(this,arguments),P.ed.d,P.per)};
  const _b=xsvBody;xsvBody=function(){const E=XSV.e;return E?one(_b.apply(this,arguments),E.d,xp(XED_R).per):''}}
+
+/* ---------- Monthly Salary Editor search box: a typed ID or name lists the employees (the user, 14-12-2026: "sy ketik 2026070709 tp tidak
+ * meloading"). Enter, leaving the box or an exact Employee ID shows the matching employees in the list (the eye opens one); an empty box
+ * goes back to the main page. Choosing "ID · Name" from the suggestions still opens the employee. ---------- */
+{const listBy=(el)=>{const r=el.dataset.cb;if(r!==XED_R)return;const P=xp(r),v=String(el.value||'').trim(),hit=(XECB[r]&&XECB[r].o||[]).find(x=>x.employee_no+' · '+x.full_name===v);
+  if(hit)return;if(!v){if(P.q)xedHome();return}if(v===P.q)return;P.q=v;P.pg=1;P.ed=null;xAgain(r)};
+ document.addEventListener('keydown',ev=>{const el=ev.target;if(ev.key==='Enter'&&el&&el.dataset&&el.dataset.cb){ev.preventDefault();listBy(el)}});
+ document.addEventListener('change',ev=>{const el=ev.target;if(el&&el.dataset&&el.dataset.cb)listBy(el)});
+ document.addEventListener('input',ev=>{const el=ev.target;if(!el||!el.dataset||el.dataset.cb!==XED_R)return;const v=el.value.trim();if(/^\d{8,}$/.test(v))setTimeout(()=>{if(el.value.trim()===v)listBy(el)},600)})}
