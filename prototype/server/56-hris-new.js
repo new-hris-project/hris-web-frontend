@@ -442,9 +442,26 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
   const m=k=>{const o={};L_.filter(l=>k(l[1])).forEach(l=>{o[l[0]]=(o[l[0]]||0)+l[2]});return Object.keys(o).map(c=>({nama:nm(c),amt:o[c]}))};
   const inc=m(k=>k==='Income'),ded=m(k=>k!=='Income'),ti=inc.reduce((s,l)=>s+l.amt,0),td=ded.reduce((s,l)=>s+l.amt,0);
   return {inc,ded,ti,td,thp:ti-td,ptkp:x.ptkp||(x.calc||{}).ptkp||(t!=='THR'&&payLines(x).ptkp)||''}};
+ /* Business Group → Company → Location → Organization follow the combination masters (the user, 14-12-2026: "jgn bebas krn bs bentrok"):
+    Company (business group of the company), Company Location (/detail_perusahaan) and Organization Location (/trn_department); every list may tick several */
+ const slF=P=>{const f=P.f=P.f&&typeof P.f==='object'?P.f:{};['bg','co','loc','org'].forEach(k=>{if(!Array.isArray(f[k]))f[k]=[]});return f};
+ const act=r=>r&&r.aktif!=='Inactive'&&r.status!=='Inactive';
+ const slBgO=()=>(DB['/group_bisnis']||[]).filter(act).map(x=>[String(x.kode),x.nama||x.kode]);
+ const slCoO=P=>{const F=slF(P);return (DB['/perusahaan']||[]).filter(c=>act(c)&&(!F.bg.length||F.bg.includes(String(c.kode_grup_bisnis)))).map(c=>[String(c.kode),c.nama||c.kode])};
+ const slCos=P=>{const F=slF(P),L_=slCoO(P).map(x=>x[0]);return F.co.length?L_.filter(c=>F.co.includes(c)):L_};
+ const slLocO=P=>{const F=slF(P),cs=slCos(P),on=F.bg.length||F.co.length,m={};(DB['/detail_perusahaan']||[]).filter(x=>act(x)&&(!on||cs.includes(String(x.kode_perusahaan)))).forEach(x=>{m[x.kode_lokasi]=x.nama_lokasi||nmOf('/lokasi',x.kode_lokasi)||x.kode_lokasi});return Object.keys(m).sort().map(c=>[c,m[c]])};
+ const slOrgO=P=>{const F=slF(P),ls=F.loc.length?F.loc:slLocO(P).map(x=>x[0]),on=F.bg.length||F.co.length||F.loc.length,m={};(DB['/trn_department']||[]).filter(x=>act(x)&&(!on||ls.includes(String(x.kode_lokasi)))).forEach(x=>{m[x.kode_department]=x.nama_department||nmOf('/department',x.kode_department)||x.kode_department});return Object.keys(m).sort().map(c=>[c,m[c]])};
+ /* a change above removes the ticks below that the combination no longer allows */
+ const slPrune=P=>{const F=slF(P);const keep=(k,L_)=>{const ok=new Set(L_.map(x=>x[0]));F[k]=F[k].filter(c=>ok.has(c))};keep('co',slCoO(P));keep('loc',slLocO(P));keep('org',slOrgO(P))};
+ const SLMS=[['bg','Business Group',slBgO],['co','Company',slCoO],['loc','Location',slLocO],['org','Organization',slOrgO]];
+ const ms=(P,k,lab,L_)=>{const cur=slF(P)[k],open=P.msOpen===k,one=cur.length===1?(L_.find(x=>x[0]===cur[0])||[cur[0],cur[0]])[1]:'';
+  return '<div class="msel sl-ms'+(open?' open':'')+'" data-slms="'+k+'"><button type="button" class="msel-b" data-act="slms" data-id="'+k+'" aria-expanded="'+open+'">'+esc(lab)+': '+(cur.length?(one?esc(one):cur.length+' selected'):'All')+ic('down',14)+'</button>'+
+   (open?'<div class="msel-p sl-msp" role="listbox" aria-multiselectable="true"><input type="search" data-slmq="'+k+'" placeholder="Search '+esc(lab.toLowerCase())+'" aria-label="Search '+esc(lab)+'" style="width:100%;margin-bottom:6px"><div class="row" style="gap:6px;margin-bottom:6px">'+B('All','slmsall',{sm:1,id:k})+B('Done','slmsok',{sm:1,p:1,id:k})+'</div>'+
+    (L_.length?L_.map(([c,nm])=>'<label data-slmt="'+esc((c+' '+nm).toLowerCase())+'"><input type="checkbox" data-chg="slmc" data-k="'+k+'" value="'+esc(c)+'"'+(cur.includes(c)?' checked':'')+'><b>'+esc(c)+'</b><small class="mut">'+esc(nm)+'</small></label>').join(''):'<div class="mut small" style="padding:6px">Nothing in the combination of the lists before.</div>')+'</div>':'')+'</div>'};
  const pick=(P)=>{const runs=runsOf(P.typ),run=runs.find(r=>r.period===P.per)||runs[0];if(!run)return {runs,run:null,all:[],R:[]};P.per=run.period;
   const all=run.rows.filter(x=>P.typ==='THR'||x.is_posted==='Yes'),q=(P.q||'').toLowerCase(),co=x=>x.kode_perusahaan||payEmp(x).kode_perusahaan;
-  const R=all.filter(x=>(!P.co||co(x)===P.co)&&(!P.loc||(x.kode_lokasi_payroll||payEmp(x).kode_lokasi_payroll)===P.loc)&&(!P.org||(x.kode_department||payEmp(x).kode_department)===P.org)&&(!q||(x.nik+' '+x.nama).toLowerCase().includes(q)));
+  const F=slF(P),cos=slCos(P),coOn=F.bg.length||F.co.length;
+  const R=all.filter(x=>(!coOn||cos.includes(co(x)))&&(!F.loc.length||F.loc.includes(x.kode_lokasi_payroll||payEmp(x).kode_lokasi_payroll))&&(!F.org.length||F.org.includes(x.kode_department||payEmp(x).kode_department))&&(!q||(x.nik+' '+x.nama).toLowerCase().includes(q)));
   return {runs,run,all,R}};
  const opts=(rows,k,n)=>{const m={};rows.forEach(x=>{const e=payEmp(x),c=x[k]||e[k];if(c)m[c]=x[n]||c});return Object.keys(m).sort().map(c=>[c,m[c]])};
  const sel=(id,lab,cur,L_,all)=>'<label class="row small mut" style="gap:6px">'+lab+'<select data-chg="sl56" data-k="'+id+'" aria-label="'+lab+'"><option value="">'+all+'</option>'+L_.map(([c,n])=>'<option value="'+esc(c)+'"'+(c===cur?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
@@ -455,14 +472,25 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
    '<table class="sl-id"><tr><td>Employee ID</td><td>:</td><td>'+esc(x.nik)+'</td></tr><tr><td>Employee Name</td><td>:</td><td>'+esc(x.nama)+'</td></tr><tr><td>Organization</td><td>:</td><td>'+esc(x.nama_department||e.department||'')+'</td></tr><tr><td>Tax Status</td><td>:</td><td>'+esc(L_.ptkp)+'</td></tr></table><hr>'+
    '<table class="sl-t"><thead><tr><th colspan="2">Income</th><th class="sl-g"></th><th colspan="2">Deduction</th></tr></thead><tbody>'+body+'</tbody></table><hr>'+
    '<div class="sl-thp"><span>TAKE HOME PAY</span><span>:</span><span>IDR '+rpN(L_.thp)+'</span></div><p class="sl-n">*This Salary Slip is computer generated and does not require the Registrar\'s signature or the Company\'s stamp</p><p class="sl-n">Generated by the system (HRIS) on '+esc(dfmt(TODAY))+' '+new Date().toTimeString().slice(0,5)+'</p><hr></article>'};
- V.slip=route=>{const P=pst(route);P.typ=KIND.includes(P.typ)?P.typ:'Upah';const {runs,all,R}=pick(P);
+ let SLALL=[];window.slRows=()=>SLALL;
+ const slHas=P=>{const F=slF(P);return !!(String(P.q||'').trim()||F.bg.length||F.co.length||F.loc.length||F.org.length)};
+ CHG.slq=el=>{const P=pst(SL);P.q=el.value.trim();P.sel=[];P.cur='';render()};
+ ACT.slclr=()=>{const P=pst(SL);P.q='';P.f={};P.msOpen='';P.sel=[];P.cur='';render()};
+ ACT.slms=k=>{const P=pst(SL);P.msOpen=P.msOpen===k?'':k;slPrune(P);P.sel=[];P.cur='';render()};
+ ACT.slmsok=()=>{const P=pst(SL);P.msOpen='';slPrune(P);P.sel=[];P.cur='';render()};
+ ACT.slmsall=k=>{const P=pst(SL);slF(P)[k]=[];P.msOpen='';slPrune(P);P.sel=[];P.cur='';render()};
+ CHG.slmc=el=>{const P=pst(SL),F=slF(P),k=el.dataset.k;F[k]=F[k].filter(c=>c!==el.value);if(el.checked)F[k].push(el.value)};
+ document.addEventListener('input',e=>{const q=e.target;if(!q||!q.dataset||!q.dataset.slmq)return;const t=q.value.toLowerCase().trim();q.closest('.sl-msp').querySelectorAll('label[data-slmt]').forEach(l=>{l.style.display=!t||l.dataset.slmt.includes(t)?'':'none'})});
+ document.addEventListener('mousedown',e=>{const P=S.v===SL?pst(SL):null;if(!P||!P.msOpen)return;if(e.target.closest&&e.target.closest('.sl-ms'))return;P.msOpen='';slPrune(P);P.sel=[];P.cur='';setTimeout(render,0)});
+ V.slip=route=>{const P=pst(route);P.typ=KIND.includes(P.typ)?P.typ:'Upah';const {runs,all,R}=pick(P);SLALL=all;if(all.length)void String(all[0].nik);
   const head=ph('Salary Slip','Slips of the posted payroll: Wage, Non-Wage or THR. Select employees and print or save as PDF (one slip per page).',B('Print selected ('+((P.sel||[]).length)+')','slprint',{i:'dl',dis:!(P.sel||[]).length})+B('Print all ('+R.length+')','slprintall',{p:1,i:'dl',dis:!R.length}));
   const bar='<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:16px">'+sel('typ','Slip',P.typ,KIND.map(k=>[k,KL[k]]),'').replace('<option value=""></option>','')+
    (runs.length?(()=>{const yrs=[...new Set(runs.map(x=>String(x.period).slice(0,4)))].sort().reverse(),y=String(P.per||runs[0].period).slice(0,4),ms=runs.filter(x=>String(x.period).slice(0,4)===y).map(x=>x.period).sort();
     return sel('yr','Year',y,yrs.map(v=>[v,v]),'').replace('<option value=""></option>','')+sel('per','Month',P.per,ms.map(p=>[p,perLabel(p)]),'').replace('<option value=""></option>','')})():'')+
-   sel('co','Company',P.co,opts(all,'kode_perusahaan','nama_perusahaan'),'All')+sel('loc','Location',P.loc,opts(all,'kode_lokasi_payroll','nama_lokasi_payroll'),'All')+sel('org','Organization',P.org,opts(all,'kode_department','nama_department'),'All')+
-   '<label class="sin">'+ic('srch',16)+'<input id="pq" data-r="'+route+'" value="'+esc(P.q||'')+'" placeholder="Search employee..." aria-label="Search employee"></label><span class="mut small">'+R.length+' employee(s)</span></div>';
+   SLMS.map(([k,lab,fn])=>ms(P,k,lab,fn(P))).join('')+
+   '<label class="sin">'+ic('srch',16)+'<input data-chg="slq" value="'+esc(P.q||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee"></label>'+(slHas(P)?B('Clear','slclr',{sm:1,i:'x'}):'')+'<span class="mut small">'+R.length+' employee(s)</span></div>';
   if(!runs.length)return head+bar+'<div class="card empty">No posted '+(P.typ==='THR'?'THR':'payroll')+' yet.</div>';
+  if(!slHas(P))return head+bar+'<div class="card empty">'+ic('srch',22)+'<p>Search one employee, or choose a Business Group, Company, Location or Organization, to list the slips.</p><p class="mut small">'+R.length+' slip(s) in '+esc(perLabel(P.per))+'. Print all prints every one of them.</p></div>';
   const S_=new Set(P.sel||[]);if(!R.some(x=>x.nik===P.cur))P.cur=R[0]&&R[0].nik;const cur=R.find(x=>x.nik===P.cur);
   return head+bar+'<div class="grid" style="grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start"><section class="card" style="overflow:hidden"><div class="tbar"><label class="small"><input type="checkbox" data-chg="slall"'+(R.length&&R.every(x=>S_.has(x.nik))?' checked':'')+' aria-label="Select all"> Select all</label></div><div class="sl-list">'+
    R.map(x=>'<div class="sl-it'+(x.nik===P.cur?' on':'')+'"><input type="checkbox" data-chg="slsel" data-id="'+esc(x.nik)+'"'+(S_.has(x.nik)?' checked':'')+' aria-label="Select '+esc(x.nama)+'"><button data-act="slcur" data-id="'+esc(x.nik)+'"><b>'+esc(x.nama)+'</b><small>'+esc(x.nik)+(slOpen()?' · IDR '+rpN(lines(x,P.typ).thp):'')+'</small></button></div>').join('')+'</div></section>'+

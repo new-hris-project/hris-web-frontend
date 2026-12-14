@@ -19,7 +19,7 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
 
 /* 3. every employee box that used a browser datalist: the same list, drawn by HRIS */
 {let cur=null,dd=null,idx=0,rows=[],quiet=false,moved=false;
- const opts=inp=>{if(inp.dataset.esf==='1')return EMP().filter(e=>e&&e.nik).map(e=>({v:String(e.nik),l:e.nama||''}));const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
+ const opts=inp=>{if(inp.dataset.chg==='slq'&&window.slRows)return slRows().map(x=>({v:String(x.nik),l:x.nama||''}));if(inp.dataset.esf==='1')return EMP().filter(e=>e&&e.nik).map(e=>({v:String(e.nik),l:e.nama||''}));const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
  const isEmp=L=>L.length>0&&L.slice(0,5).every(o=>/^\d{6,}/.test(o.v));
  const close=()=>{if(dd){dd.remove();dd=null}cur=null};
  const place=()=>{if(!dd||!cur)return;const r=cur.getBoundingClientRect();dd.style.left=Math.max(4,r.left)+'px';dd.style.top=(r.bottom+4)+'px';dd.style.width=Math.min(Math.max(r.width,560),innerWidth-8)+'px';dd.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,560),innerWidth-8)-4))+'px'};
@@ -49,3 +49,6 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
  '.ep-o .es-t,.um-eo.es-o .es-t{display:block}.um-eo.es-o{flex-direction:row;align-items:center;gap:10px}.um-eo.es-o span.es-t{font-size:13px;color:inherit}'+
  '.sbox.pdc-s{width:min(560px,100%)}.pdc-s .sugg{min-width:560px;left:auto}.ep-lb{min-width:min(560px,90vw)}input[data-chg][placeholder^=\"Search employee\"]{width:420px!important;max-width:100%!important}.es-dd{position:fixed;z-index:1000;max-height:420px}.es-dd .es-o.on{background:var(--bg)}.es-f{padding:6px 10px;border-top:1px solid var(--line2)}';
  document.head.appendChild(st)}
+
+/* Salary Slip: the four multi-select lists side by side, the boxes of the lists readable */
+{const st=document.createElement('style');st.textContent='.sl-ms .msel-b{min-width:180px;max-width:260px}.sl-msp{width:340px}.sl-msp input[type=checkbox]{width:16px;height:16px;flex:none;margin:0}.sl-msp label{font-size:13px}';document.head.appendChild(st)}
