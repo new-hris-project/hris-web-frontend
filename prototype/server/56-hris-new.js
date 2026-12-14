@@ -372,7 +372,7 @@ POLPAGES.forEach(p=>{if(p.l==='Termination'&&typeof p.f==='string')p.f=p.f.split
   STY='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\-mm\-yyyy"/></numFmts>'+
   '<fonts count="3"><font><sz val="10"/><name val="Aptos Narrow"/><family val="2"/></font><font><b/><sz val="10"/><name val="Aptos Narrow"/><family val="2"/></font><font><b/><sz val="10"/><name val="Aptos Narrow"/><family val="2"/></font></fonts>'+
   '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE3F5"/><bgColor indexed="64"/></patternFill></fill></fills>'+
-  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+BD+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">'+
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+BD+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">'+
   '<xf fontId="0" borderId="1" applyBorder="1" applyAlignment="1">'+V+'</xf>'+                                                         // 0 data
   '<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'+HD+'</xf>'+                // 1 header
   '<xf numFmtId="49" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1">'+V+'</xf>'+                               // 2 text
@@ -381,7 +381,8 @@ POLPAGES.forEach(p=>{if(p.l==='Termination'&&typeof p.f==='string')p.f=p.f.split
   '<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'+HD+'</xf>'+                // 5 header
   '<xf fontId="1" borderId="1" applyFont="1" applyBorder="1"/>'+                                                                       // 6 total
   '<xf numFmtId="3" fontId="1" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'+                                   // 7 total number
-  '<xf fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';  // 8 title
+  '<xf fontId="2" applyFont="1"/>'+                                                                                              // 8 title
+  '<xf numFmtId="1" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1">'+V+'</xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';  // 8 title
  const _zip=zipStore;zipStore=function(files){return _zip.call(this,files.map(f=>f[0]==='xl/styles.xml'?[f[0],STY]:f))};
  const len=v=>{if(v==null||v==='')return 0;if(typeof v==='object'&&!Array.isArray(v)){if(v.d!=null)return 10;v=v.v}if(typeof v==='number')return Math.round(v).toLocaleString('en-US').length;return String(v).split('\n').reduce((a,l)=>Math.max(a,l.length),0)};
  // a title row (one filled cell in a wide sheet) does not widen its column
