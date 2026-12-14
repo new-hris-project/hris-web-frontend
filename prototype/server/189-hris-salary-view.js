@@ -28,24 +28,24 @@ function xsvBody(){const E=XSV.e;if(!E)return '';const d=E.d,P=xp(XED_R),run=(P.
   '<div class="row" style="gap:6px;justify-content:flex-end;margin-top:14px">'+(edit?B('Save','xsvsave',{p:1,i:'check',dis:!chg})+B('Cancel','xsvcancel',{i:'undo'}):(can?B('Edit','xsvedit',{p:1,i:'edit'}):''))+'</div>'}
 const xsvShow=()=>{const E=XSV.e;S.modal={k:'info',t:esc(E.d.full_name)+' · Monthly Salary Editor',w:760,b:xsvBody(),xsv:1};render()};
 const xsvOpen=id=>{const P=xp(XED_R);return srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
-  const t=await sapi('GET','transactions?with_data=1&status=Posted&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
-  return ()=>{XSV.e={id:+id,d,oi:t.rows||[],v:{},edit:false};xsvShow()}}).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
+  const t=await sapi('GET','transactions?with_data=1&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
+  return ()=>{XSV.e={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},edit:false};xsvShow()}}).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
 {const _x=ACT.xslip;ACT.xslip=(id,b)=>{const r=b&&b.dataset.r;if(r===XED_R&&!(XPAY[r]&&XPAY[r][0]==='THR'))return xsvOpen(id);return _x(id,b)}}
 ACT.xsvedit=()=>{XSV.e.edit=true;xsvShow()};
 ACT.xsvcancel=()=>{XSV.e.edit=false;XSV.e.v={};xsvShow()};
 CHG.xsvv=el=>{const E=XSV.e,c=el.dataset.id,n=Math.max(0,Math.round(+el.value||0)),x=E.d.slip.find(s=>s.item===c);if(x&&n===+x.amount)delete E.v[c];else E.v[c]=n;S.modal.b=xsvBody();render()};
 CHG.xsvadd=el=>{if(el.value){XSV.e.v[el.value]=0;S.modal.b=xsvBody();render()}};
 ACT.xsvsave=()=>{const P=xp(XED_R),E=XSV.e,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
- const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
+ const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
  if(bad.length)return srvInfo('Not saved',bad);
- S.modal=null;srvWork('Saving…',async()=>{const err=[];try{await xedUngen(P,d)}catch(e){return ()=>srvInfo('Not saved',['The payroll of this employee could not be taken out: '+e.message+' Nothing was changed.'])}
+ S.modal=null;srvWork('Saving…',async()=>{const err=[];
   for(const p of plan){try{
-    for(let x of p.mine){x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
+    for(let x of p.mine){if(x.status==='Posted')x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
     if(p.want>0){let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XED_DESC}});
      if(x.status==='Open')x=await xedStep(x,'approve');if(x.status==='Approved')await xedStep(x,'post')}
    }catch(e){const k=Object.keys(e.errors||{})[0];err.push(p.c+': '+(k?[].concat(e.errors[k])[0]:e.message))}}
   srvBusy('Calculating '+d.full_name+'…');
-  try{const g=await sapi('POST','payroll/generate',{type:'Salary',period:P.per,companies:[d.company_code],employees:[String(d.employee_no)]});(g.errors||[]).forEach(x=>err.push(x.message))}catch(e){err.push('Calculation: '+e.message)}
+  try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
   return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else{toast('Saved and calculated again (PPh 21 included).');if(row)setTimeout(()=>xsvOpen(row.id),50)}}}).then(f=>f&&f())};

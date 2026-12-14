@@ -23,8 +23,8 @@ function xedEditor(P,run){
  const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Take home pay',1],['Status']],P.res.rows.map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td><button class="icb" data-act="xpeopen" data-id="'+x.id+'" aria-label="Edit '+esc(x.full_name)+'">'+ic('edit',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600;cursor:pointer" data-act="xpeopen" data-id="'+x.id+'">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'),run?'No employee matches.':'Not generated yet.');
  return (P.ed?xedCard(P,run):'<div class="card empty" style="margin-bottom:16px">Choose an employee to see and edit the salary.</div>')+'<section class="card" style="overflow:hidden">'+list+xedPager(P,P.res.total,P.ps)+'</section>'}
 ACT.xpeopen=id=>{const P=xp(XED_R);srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
-  const t=await sapi('GET','transactions?with_data=1&status=Posted&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
-  return ()=>{P.ed={id:+id,d,oi:(t.rows||[]),v:{},add:''};render()}},).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
+  const t=await sapi('GET','transactions?with_data=1&type=%2FScreenSalaryAdjustment&employee_no='+encodeURIComponent(d.employee_no)+'&period='+P.per+'&limit=200');
+  return ()=>{P.ed={id:+id,d,oi:(t.rows||[]).filter(x=>x.status==='Posted'||(x.status!=='Canceled'&&(x.data||{}).deskripsi===XED_DESC)),v:{},add:''};render()}},).then(f=>f&&f(),e=>srvInfo('Not opened',[e.message]))};
 function xedCard(P,run){const E=P.ed,d=E.d,open=run&&!run.is_historical&&['Processed','Posted'].includes(run.status),can=open&&d.status==='Processed'&&xBtn(XED_R,'Add'),chg=Object.keys(E.v).length;
  const amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0};
  const codes=k=>{const L=d.slip.filter(x=>k.includes(x.kind)).map(x=>x.item);Object.keys(E.v).forEach(c=>{if(!L.includes(c)&&(xedItem(c).iod==='Deduction')===k.includes('Deduction')&&k[0]!=='Employer')L.push(c)});return L};
@@ -43,21 +43,21 @@ ACT.xedcancel=()=>{xp(XED_R).ed.v={};render()};
 ACT.xedclose=()=>{xp(XED_R).ed=null;render()};
 /* one transition of a record; returns the new view (version and status) */
 const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version});
-/* the payroll of this employee is taken out first (a processed month refuses a new Other Income & Deduction), then the change is posted and the employee is generated again (UAT 14-12-2026) */
-const xedUngen=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
- await sapi('POST','payroll/runs/'+P.run+'/ungenerate',{version:R.version,employees:[+d.employee_id]})};
+/* Save calculates this employee again and keeps the result Processed: no ungenerate (the user, 14-12-2026); a posted salary must be unposted first */
+const xedRecalc=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
+ await sapi('POST','payroll/runs/'+P.run+'/recalculate',{version:R.version,employees:[+d.employee_id]})};
 ACT.xedsave=()=>{const P=xp(XED_R),E=P.ed,d=E.d,amt=c=>{const x=d.slip.find(s=>s.item===c);return x?+x.amount:0},bad=[];
- const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
+ const plan=Object.keys(E.v).map(c=>{const mine=E.oi.filter(x=>(x.data||{}).kode_komponen_gaji===c),oi=mine.filter(x=>x.status==='Posted').reduce((s,x)=>s+(+(x.data||{}).upah||0),0),other=amt(c)-oi,want=E.v[c]-other;
    if(want<0)bad.push(c+': the amount cannot be below '+rp(other)+' (it comes from another process).');return {c,mine,want}});
  if(bad.length)return srvInfo('Not saved',bad);
- srvWork('Saving…',async()=>{const err=[];try{await xedUngen(P,d)}catch(e){return ()=>srvInfo('Not saved',['The payroll of this employee could not be taken out: '+e.message+' Nothing was changed.'])}
+ srvWork('Saving…',async()=>{const err=[];
   for(const p of plan){try{
-    for(let x of p.mine){x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
+    for(let x of p.mine){if(x.status==='Posted')x=await xedStep(x,'unpost');if(x.status==='Approved')x=await xedStep(x,'unapprove');if(x.status==='Open')await xedStep(x,'cancel')}
     if(p.want>0){let x=await sapi('POST','transactions',{type:'/ScreenSalaryAdjustment',employee_no:String(d.employee_no),request_id:srvId(),data:{periode:P.per,kode_komponen_gaji:p.c,upah:String(p.want),deskripsi:XED_DESC}});
      if(x.status==='Open')x=await xedStep(x,'approve');if(x.status==='Approved')await xedStep(x,'post')}
    }catch(e){const k=Object.keys(e.errors||{})[0];err.push(p.c+': '+(k?[].concat(e.errors[k])[0]:e.message))}}
   srvBusy('Calculating '+d.full_name+'…');
-  try{const g=await sapi('POST','payroll/generate',{type:'Salary',period:P.per,companies:[d.company_code],employees:[String(d.employee_no)]});(g.errors||[]).forEach(x=>err.push(x.message))}catch(e){err.push('Calculation: '+e.message)}
+  try{await xedRecalc(P,d)}catch(e){err.push('Calculation: '+e.message)}
   const res=await sapi('GET','payroll/runs/'+P.run+'/results?limit=1&search='+encodeURIComponent(d.employee_no)).catch(()=>({rows:[]}));
   return ()=>{const row=(res.rows||[]).find(x=>x.employee_no===d.employee_no);P.ed=null;xAgain(XED_R);if(err.length)srvInfo('Some changes were not saved',err);else toast('Saved and calculated again.');if(row)setTimeout(()=>ACT.xpeopen(row.id),50)}}).then(f=>f&&f())};
 
