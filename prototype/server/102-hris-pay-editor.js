@@ -42,7 +42,7 @@ CHG.xedadd=el=>{const E=xp(XED_R).ed;if(el.value)E.v[el.value]=0;render()};
 ACT.xedcancel=()=>{xp(XED_R).ed.v={};render()};
 ACT.xedclose=()=>{xp(XED_R).ed=null;render()};
 /* one transition of a record; returns the new view (version and status) */
-const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version});
+const xedStep=(x,a)=>sapi('POST','transactions/'+x.id+'/'+a,{version:x.version,reason:'Changed in '+XED_DESC});
 /* Save calculates this employee again and keeps the result Processed: no ungenerate (the user, 14-12-2026); a posted salary must be unposted first */
 const xedRecalc=async(P,d)=>{const L=await sapi('GET','payroll/runs?type=Salary'),R=(Array.isArray(L)?L:(L.rows||L.data||[])).find(x=>+x.id===+P.run);if(!R)throw new Error('The payroll of '+P.per+' is not found.');
  await sapi('POST','payroll/runs/'+P.run+'/recalculate',{version:R.version,employees:[+d.employee_id]})};
