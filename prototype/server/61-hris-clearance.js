@@ -374,10 +374,11 @@ function xeaHi(A){const pc=(a,b)=>b?Math.round(a*100/b):0,top=(L,n)=>{const t=L.
   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px">'+card('Leavers per month',cols)+card('Why they left (exit interview)',donut(top(A.byReason,5),'Resign reasons'))+
   card('Kind of termination',donut(Object.entries(kind).sort((a,b)=>b[1]-a[1]),'Kind of termination'))+card('Length of service',losH)+'</div>'}
 SRVX[XEA]=r=>{const P=xp(r);P.from=P.from||TODAY.slice(0,4)+'-01-01';P.to=P.to||TODAY;
- if(!xLoad(r,async p=>{p.rows=await sapi('GET','exit-interview/analysis?from='+p.from+'&to='+p.to+(p.co?'&company_code='+encodeURIComponent(p.co):''))}))return xWait(r,'Exit Analysis');
+ if(!xLoad(r,async p=>{p.rows=await sapi('GET','exit-interview/analysis?from='+p.from+'&to='+p.to)}))return xWait(r,'Exit Analysis');
  /* Business Group beside Company (the user, 15-12-2026): the companies of the group; rows of other groups are left out */
- const bgOf=c=>{const x=(DB['/perusahaan']||[]).find(y=>y.kode===c);return x?String(x.kode_grup_bisnis||''):''},bgs=DB['/group_bisnis']||[];
- const A=xeaCalc(P.bg?(P.rows||[]).filter(x=>bgOf(x.company_code)===P.bg):P.rows),pct=(a,b)=>b?Math.round(a*1000/b)/10:0,cos=(DB['/perusahaan']||[]).filter(c=>!P.bg||String(c.kode_grup_bisnis||'')===P.bg);
+ /* Business Group and Company, several of each (the user, 15-12-2026); the companies offered follow the chosen groups */
+ const bgs=DB['/group_bisnis']||[];
+ const A=xeaCalc(xeaRows(P)),pct=(a,b)=>b?Math.round(a*1000/b)/10:0,cos=xeaCos(P);
  const kpi=(l,v,s)=>'<div class="card" style="padding:14px 16px;flex:1;min-width:170px"><div class="mut small">'+l+'</div><div style="font-size:26px;font-weight:700">'+v+'</div><div class="mut small">'+(s||'')+'</div></div>';
  const bar=(l,n,tot)=>'<div style="display:grid;grid-template-columns:minmax(160px,260px) 1fr 90px;gap:10px;align-items:center;margin:6px 0"><span>'+esc(l)+'</span><div style="background:rgba(99,102,241,.12);border-radius:6px;height:14px"><div style="width:'+pct(n,tot)+'%;background:#6366f1;height:14px;border-radius:6px"></div></div><span class="r">'+n+' · '+pct(n,tot)+'%</span></div>';
  const card=(t,h,note)=>'<section class="card" style="overflow:hidden;margin-top:14px"><div class="tbar"><b>'+t+'</b>'+(note?'<span class="mut small">'+note+'</span>':'')+'</div>'+h+'</section>';
@@ -386,8 +387,8 @@ SRVX[XEA]=r=>{const P=xp(r);P.from=P.from||TODAY.slice(0,4)+'-01-01';P.to=P.to||
  const pg=pager(r,A.R.length);
  return ph('Exit Analysis','The leavers of a period by their posted termination: why they left (the termination reason and the reasons in the exit interview), where from, and how the clearance goes. Download everything as Excel.')+
   '<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><label class="small">Leaving from <input type="date" data-chg="xeaf" data-k="from" value="'+P.from+'"></label><label class="small">To <input type="date" data-chg="xeaf" data-k="to" value="'+P.to+'"></label>'+
-  '<select data-chg="xeaf" data-k="bg" aria-label="Business Group"><option value="">All business groups</option>'+bgs.map(g=>'<option value="'+esc(g.kode||'')+'"'+(String(g.kode)===P.bg?' selected':'')+'>'+esc(g.nama||'')+'</option>').join('')+'</select>'+
-  '<select data-chg="xeaf" data-k="co" aria-label="Company"><option value="">All companies</option>'+cos.map(c=>'<option value="'+esc(c.kode||'')+'"'+(c.kode===P.co?' selected':'')+'>'+esc(c.nama||'')+'</option>').join('')+'</select><span style="flex:1"></span>'+B('Download Excel','xeaxl',{p:1,i:'dl',dis:!A.R.length})+'</div>'+
+  xeaMulti('bgs','Business Group','All business groups',bgs.map(g=>[String(g.kode||''),g.nama||'']),P)+
+  xeaMulti('cos','Company','All companies',cos.map(c=>[String(c.kode||''),c.nama||'']),P)+'<span style="flex:1"></span>'+B('Download Excel','xeaxl',{p:1,i:'dl',dis:!A.R.length})+'</div>'+
   '<div class="row" style="gap:12px;flex-wrap:wrap">'+kpi('Leavers',A.R.length,'posted terminations')+kpi('Exit interviews done',A.done.length,pct(A.done.length,A.R.length)+'% of the leavers')+
    kpi('Clearance complete',A.closed.length,A.cl.length?pct(A.closed.length,A.cl.length)+'% of '+A.cl.length+' checklists':'no checklist yet')+kpi('Clearance overdue',A.late.length,'open after the due date')+'</div>'+xeaHi(A)+
   card('Why they left — exit interview',A.byReason.length?'<div style="padding:4px 16px 12px">'+A.byReason.map(([k,n])=>bar(k,n,A.done.length)).join('')+'</div>':'<p class="mut" style="padding:0 16px">No reason answered yet. Mark the reason question as "Resign reason" in Exit Interview Setup.</p>','% of the interviews done; one person may give several reasons')+
@@ -398,13 +399,27 @@ SRVX[XEA]=r=>{const P=xp(r);P.from=P.from||TODAY.slice(0,4)+'-01-01';P.to=P.to||
   card('Clearance still open',A.pend.length?xTable([['Activity'],['Leavers waiting',1]],A.pend.map(([k,n])=>'<tr><td>'+esc(k)+'</td><td class="r">'+n+'</td></tr>')):'<p class="mut" style="padding:0 16px">Nothing open.</p>','the activities not signed yet')+
   card('Leavers',xTable([['Emp ID'],['Name'],['Organization'],['Level'],['Leaving'],['Service'],['Termination reason'],['Interview reasons'],['Interview'],['Clearance']],
    A.R.slice(pg.s,pg.s+pg.n).map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(nmOf('/department',x.department_code)||x.department_code||'')+'</td><td>'+esc(nmOf('/tingkat_jabatan',x.job_level_code)||x.job_level_code||'')+'</td><td>'+esc(dfmt(x.effective_date))+'</td><td>'+esc(xeaLos(x.join_date,x.effective_date))+'</td><td>'+esc(nmOf('/__terminasi',x.reason_code)||x.reason_code||'')+'</td><td>'+esc(A.reasons(x).join(', '))+'</td><td>'+(x.interview?xcsChip(x.interview.status):'<span class="mut">None</span>')+'</td><td>'+(x.clearance?esc(x.clearance.progress)+' '+xcsChip(x.clearance.status):'<span class="mut">None</span>')+'</td></tr>'),'No leaver in this period.')+pg.html)};
-CHG.xeaf=el=>{const P=xp(XEA);P[el.dataset.k]=el.value;if(el.dataset.k==='bg'&&P.co){const c=(DB['/perusahaan']||[]).find(y=>y.kode===P.co);if(el.value&&(!c||String(c.kode_grup_bisnis||'')!==el.value))P.co=''}pst(XEA).pg=1;['org','lvl','trm'].forEach(k=>{pst(XEA+'#'+k).pg=1});xAgain(XEA)};
-ACT.xeaxl=()=>{const P=xp(XEA),bgOf=c=>{const x=(DB['/perusahaan']||[]).find(y=>y.kode===c);return x?String(x.kode_grup_bisnis||''):''},A=xeaCalc(P.bg?(P.rows||[]).filter(x=>bgOf(x.company_code)===P.bg):P.rows),hd=v=>({v,s:XS.hd}),pc=(a,b)=>b?Math.round(a*1000/b)/10:0;
+CHG.xeaf=el=>{const P=xp(XEA);P[el.dataset.k]=el.value;pst(XEA).pg=1;['org','lvl','trm'].forEach(k=>{pst(XEA+'#'+k).pg=1});xAgain(XEA)};
+/* a list of checkboxes in a drop-down: nothing ticked = all */
+const xeaBg=c=>{const x=(DB['/perusahaan']||[]).find(y=>y.kode===c);return x?String(x.kode_grup_bisnis||''):''};
+const xeaCos=P=>(DB['/perusahaan']||[]).filter(c=>!(P.bgs||[]).length||(P.bgs||[]).includes(String(c.kode_grup_bisnis||'')));
+const xeaRows=P=>(P.rows||[]).filter(x=>(!(P.bgs||[]).length||P.bgs.includes(xeaBg(x.company_code)))&&(!(P.cos||[]).length||P.cos.includes(String(x.company_code))));
+function xeaMulti(k,lab,all,opts,P){const sel=P[k]||[],txt=!sel.length?all:sel.length===1?((opts.find(o=>o[0]===sel[0])||[])[1]||sel[0]):sel.length+' '+(k==='bgs'?'business groups':'companies');
+ return '<details class="xea-ms" data-k="'+k+'"'+(XEA_OPEN===k?' open':'')+'><summary class="input" aria-label="'+esc(lab)+'">'+esc(txt)+'</summary><div class="xea-ml">'+
+  (sel.length?'<button type="button" class="lnk small" data-act="xeaclr" data-k="'+k+'">Clear</button>':'')+
+  opts.map(o=>'<label class="row small" style="gap:8px"><input type="checkbox" data-chg="xeams" data-k="'+k+'" value="'+esc(o[0])+'"'+(sel.includes(o[0])?' checked':'')+'>'+esc(o[1])+'</label>').join('')+'</div></details>'}
+let XEA_OPEN='';
+CHG.xeams=el=>{const P=xp(XEA),k=el.dataset.k,s=new Set(P[k]||[]);el.checked?s.add(el.value):s.delete(el.value);P[k]=[...s];
+ if(k==='bgs'&&(P.cos||[]).length){const ok=new Set(xeaCos(P).map(c=>String(c.kode)));P.cos=P.cos.filter(c=>ok.has(c))}XEA_OPEN=k;pst(XEA).pg=1;['org','lvl','trm'].forEach(x=>{pst(XEA+'#'+x).pg=1});render()};
+ACT.xeaclr=(id,b)=>{const P=xp(XEA);P[b.dataset.k]=[];if(b.dataset.k==='bgs')P.cos=P.cos||[];XEA_OPEN=b.dataset.k;render()};
+document.addEventListener('click',e=>{if(XEA_OPEN&&!(e.target.closest&&e.target.closest('.xea-ms'))){XEA_OPEN='';document.querySelectorAll('.xea-ms[open]').forEach(d=>d.open=false)}},true);
+{const st=document.createElement('style');st.textContent='.xea-ms{position:relative;min-width:220px}.xea-ms>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:38px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf,#fff)}.xea-ms>summary::-webkit-details-marker{display:none}.xea-ml{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:100%;max-height:320px;overflow:auto;background:var(--surf,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);padding:8px 12px;display:grid;gap:6px;white-space:nowrap}';document.head.appendChild(st)}
+ACT.xeaxl=()=>{const P=xp(XEA),A=xeaCalc(xeaRows(P)),hd=v=>({v,s:XS.hd}),pc=(a,b)=>b?Math.round(a*1000/b)/10:0;
  const gs=(name,L,h)=>({name,rows:[[h,'Leavers','Interviewed','Top interview reasons'].map(hd)].concat(L.map(g=>[g.k,g.n,g.iv,g.top]))});
  const Q=[];A.done.forEach(x=>x.interview.answers.forEach(q=>{if(!Q.includes(q.pertanyaan))Q.push(q.pertanyaan)}));
  const ans=(x,q)=>{const a=x.interview&&x.interview.answers.find(z=>z.pertanyaan===q);return a?[].concat(a.jawaban||[]).join(', '):''};
  saveXlsx('Exit Analysis '+P.from+' '+P.to,xlsxBook([
-  {name:'Summary',rows:[['Item','Value'].map(hd),['Period',P.from+' to '+P.to],['Company',P.co?nmOf('/perusahaan',P.co)||P.co:'All'],['Leavers',A.R.length],['Exit interviews done',A.done.length],['% interviewed',pc(A.done.length,A.R.length)],
+  {name:'Summary',rows:[['Item','Value'].map(hd),['Period',P.from+' to '+P.to],['Business Group',(P.bgs||[]).length?P.bgs.map(g=>nmOf('/group_bisnis',g)||g).join(', '):'All'],['Company',(P.cos||[]).length?P.cos.map(c=>nmOf('/perusahaan',c)||c).join(', '):'All'],['Leavers',A.R.length],['Exit interviews done',A.done.length],['% interviewed',pc(A.done.length,A.R.length)],
    ['Clearance checklists',A.cl.length],['Clearance complete',A.closed.length],['Clearance open',A.open.length],['Clearance overdue',A.late.length]]},
   {name:'Interview reasons',rows:[['Reason','Employees','% of interviews done'].map(hd)].concat(A.byReason.map(([k,n])=>[k,n,pc(n,A.done.length)]))},
   {name:'Ya Tidak',rows:[['Question','Ya','Tidak','% Ya'].map(hd)].concat(A.yn.map(([q,o])=>[q,o.Ya||0,o.Tidak||0,pc(o.Ya||0,(o.Ya||0)+(o.Tidak||0))]))},
