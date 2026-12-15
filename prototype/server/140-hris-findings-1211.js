@@ -138,7 +138,7 @@ if(typeof document!=='undefined'&&document.addEventListener)document.addEventLis
 /* ---------- C&B Diary: KPP, NPP, PPh Template, BPJS TK Template for some months (the user, 11-12-2026) ----------
  * The type decides the form: a salary item (Not paid, Fixed amount) or a value of the master of the type, which the
  * payroll and the KPP/BPJS reports use instead of the mapped one from the start month to the end month. */
-const x140Ov={},X140OV={'KPP':'/kpp','NPP BPJS TK':'/npp_bpjs_tk','NPP BPJS Kesehatan':'/npp_bpjs_kes','PPh Template':'/pph_template','BPJS TK Template':'/bpjs_tk'};
+const x140Ov={},X140OV={'KPP':'/kpp','NPP BPJS TK':'/npp_bpjs_tk','NPP BPJS Kesehatan':'/npp_bpjs_kes','PPh Template':'/pph_template','PPh 21 Template':'/pph_template','BPJS TK Template':'/bpjs_tk','BPJS Kesehatan Template':'/bpjs_kesehatan'};/* the server type is PPh 21 Template; BPJS Kesehatan Template (the user, 15-12-2026) */
 {const _f=xFormHtml;xFormHtml=function(){const o=XFM.on;if(!o||o.r!==X140CNB||!o.fields)return _f.apply(this,arguments);
  const F=o._f140=o._f140||Object.assign({},o.fields),ref=X140OV[o.v.type];
  if(ref&&SRV.ready&&!SRV.loaded[ref]&&!x140Ov[ref]){x140Ov[ref]=1;srvLoad(ref).then(()=>{x140Ov[ref]=0;if(XFM.on===o)render()},()=>{x140Ov[ref]=0})}
