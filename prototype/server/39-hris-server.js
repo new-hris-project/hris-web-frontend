@@ -166,8 +166,9 @@ PMOK.srvpostdate=(o,M)=>trxDo(M.ctx.route,M.ctx.ids,'Post','',{effective_date:o.
 trxDo=function(route,ids,act,reason,extra){const A=SRVACT[act];S.modal=null;if(!SRV.types[route]||!A){act==='Delete'?srvDel():srvNot();return}
  const L_=ids.map(id=>rowOf(route,id)).filter(r=>r&&r.status===A[1]);render();
  /* PCN: per employee in the order of the effective date, one at a time, because the server takes them in that order */
- /* Termination one at a time too (UAT 11-12-2026: four at once left some records not approved or posted) */
- const inOrder=route==='/employee_movement',oneByOne=inOrder||route==='/employee_termination';if(inOrder)L_.sort((a,b)=>String(a.tanggal_efektif).localeCompare(String(b.tanggal_efektif))||(+a.id||0)-(+b.id||0));
+ /* Termination one at a time too (UAT 11-12-2026: four at once left some records not approved or posted); loans too (UAT 15-12-2026:
+    Approve & Disburse of several loans left one with "Something went wrong": each disbursement locks the loans of the employee) */
+ const inOrder=route==='/employee_movement',oneByOne=inOrder||['/employee_termination','/employee_loan','/loan_elimination','/loan_sparepart'].includes(route);if(inOrder)L_.sort((a,b)=>String(a.tanggal_efektif).localeCompare(String(b.tanggal_efektif))||(+a.id||0)-(+b.id||0));
  /* four records at a time; the server saves each one on its own, so a refused record does not stop the others */
  srvWork(act+'…',async()=>{let n=0,nSk=0,next=0,lost=false;const bad=[],okR=[];
   const one=async()=>{while(!lost&&next<L_.length){const r=L_[next++];
