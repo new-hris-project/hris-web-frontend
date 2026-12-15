@@ -41,7 +41,7 @@
   const b=h.indexOf('<div class="bws-b">');return h.slice(0,b+19)+body(route,P.kk,!!P.__ed)+'</div></div>'};
 }
 /* Reminder Setup: who reviews, and the note that goes with the reminder (the user, 05-12-2026) */
-{if(CFG['/reminder_setup']){addF('/reminder_setup','Kind#jenis:sel=Contract,Probation,Document,Certificate,Birthday,Work Anniversary|Days Before#hari:num|Reviewed By#review_by:sel=None,Parent Job Title,Job Title|Reviewer Job Titles#review_titles|Note#keterangan:area');
+{if(CFG['/reminder_setup']){addF('/reminder_setup','Kind#jenis:sel=Contract,Probation,Retirement,Document,Certificate,Birthday,Work Anniversary|Days Before#hari:num|Reviewed By#review_by:sel=None,Parent Job Title,Job Title|Reviewer Job Titles#review_titles|Note#keterangan:area');
  const L={hari:'Days Before (the reminder starts this many days before the date)',review_by:'Reviewed By (Parent Job Title = the holder of the parent job title of the employee)',review_titles:'Reviewer Job Titles (for Reviewed By = Job Title)',keterangan:'Note (sent to the reviewer with the reminder)'};
  CFG['/reminder_setup'].F.forEach(f=>{if(L[f.k])f.l=L[f.k]});CFG['/reminder_setup']._D=null}}
 /* Reminder Setup: the reviewer job titles only for Reviewed By = Job Title, as a drop-down list where several can be ticked (the user, 05-12-2026) */

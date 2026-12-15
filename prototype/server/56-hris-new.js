@@ -142,9 +142,9 @@ const XRM='/hr_reminders';
 L(XRM,{t:'xrm',ti:'Reminders',c:'',f:''});LIVE.add(XRM);navAdd30('emp-d',N('Reminders',XRM));
 /* Reminder Setup: the days before per kind; Birthday and Work Anniversary only when set up (the user, 04-12-2026) */
 L('/reminder_setup',{ti:'Reminder Setup',c:'',f:''});navAdd30(IDX['g:emp-s-1']?'emp-s-1':'emp-s',N('Reminder Setup','/reminder_setup'));
-const XRMK=['Contract','Probation','Document','Certificate','Birthday','Work Anniversary'];
+const XRMK=['Contract','Probation','Retirement','Document','Certificate','Birthday','Work Anniversary'];
 /* the server sends one page of the filter, with the counts of the whole list (425 KB at once before, 09-12-2026) */
-const xrmQ=P=>(P.d?'&days='+P.d:'')+(P.k?'&kind='+encodeURIComponent(P.k):'')+(P.s?'&due='+P.s:'')+(P.q?'&search='+encodeURIComponent(P.q):'');
+const xrmQ=P=>(P.w?'&week='+encodeURIComponent(P.w):'')+(P.d?'&days='+P.d:'')+(P.k?'&kind='+encodeURIComponent(P.k):'')+(P.s?'&due='+P.s:'')+(P.q?'&search='+encodeURIComponent(P.q):'');
 const xrmKey=P=>[xrmQ(P),pst(XRM).pg||1,pgSize(XRM)].join('#');
 function xrmFetch(P){const key=xrmKey(P);P.busy=key;sapi('GET','reminders?page='+(pst(XRM).pg||1)+'&limit='+pgSize(XRM)+xrmQ(P)).then(d=>{
   const last=Math.max(1,Math.ceil((+d.total||0)/pgSize(XRM)));if((pst(XRM).pg||1)>last&&d.total){pst(XRM).pg=last;return}P.res=d;P.key=key;delete P.err},e=>{P.err=e.message;P.key=key})
@@ -154,17 +154,23 @@ SRVX[XRM]=r=>{const P=xp(r);P.d=P.d||'';P.s=P.s||'';const key=xrmKey(P);
  if(!P.res)return P.err&&P.key===key?ph('Reminders','')+'<div class="banner" role="alert">'+esc(P.err)+'</div>':xWait(r,'Reminders');
  const R=P.res.rows,C=P.res.counts||{},cnt=k=>C[k]||0,over=+P.res.overdue||0,busy=P.key!==key,
   left=n=>n<0?'<span class="chip c-bad"><i></i>'+(-n)+' days over</span>':n<=7?'<span class="chip c-bad"><i></i>'+n+' days</span>':n<=30?'<span class="chip c-warn"><i></i>'+n+' days</span>':'<span class="chip"><i></i>'+n+' days</span>';
- const end=x=>x.kind==='Probation'?'End Probation':x.kind==='Contract'?'End Contract':x.kind==='Birthday'?'Birthday':x.kind==='Work Anniversary'?'Anniversary':'Expiry';
+ const end=x=>x.kind==='Probation'?'End Probation':x.kind==='Contract'?'End Contract':x.kind==='Birthday'?'Birthday':x.kind==='Work Anniversary'?'Anniversary':x.kind==='Retirement'?'Retirement age':'Expiry';
  const pg=pager(r,+P.res.total||0),rows=R;
  if(busy)pg.html=pg.html.replace('</span></span>','</span><span role="status" class="chip">Loading…</span></span>');
  return ph('Reminders','Contracts (PKWT) and probation that end, ID documents (passport, KITAS, ...) and training certificates that expire within the chosen days, and those already past and not followed up yet (a renewed contract or document leaves the list by itself). Lifetime ID cards are left out.')+
   '<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">'+XRMK.filter(k=>k.length<12||cnt(k)).map(k=>'<div class="card" style="padding:10px 14px"><div class="mut small">'+k+'</div><b>'+cnt(k)+'</b></div>').join('')+'<div class="card" style="padding:10px 14px"><div class="mut small">Overdue</div><b style="color:var(--bad,#c62828)">'+over+'</b></div></div>'+
-  '<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><label class="small">Within <select data-chg="xrmd"><option value="">the days of Reminder Setup</option>'+[30,60,90,180].map(d=>'<option value="'+d+'"'+(d===+P.d?' selected':'')+'>'+d+' days</option>').join('')+'</select></label>'+
+  xrmWeeks(P)+'<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><label class="small">Within <select data-chg="xrmd"><option value="">the days of Reminder Setup</option>'+[7,14,30,60,90,180].map(d=>'<option value="'+d+'"'+(d===+P.d?' selected':'')+'>'+d+' days</option>').join('')+'</select></label>'+
   '<select data-chg="xrmf" data-k="k" aria-label="Kind"><option value="">All kinds</option>'+XRMK.map(k=>'<option'+(k===P.k?' selected':'')+'>'+k+'</option>').join('')+'</select>'+
   '<select data-chg="xrmf" data-k="s" aria-label="Due"><option value="">Overdue and upcoming</option><option value="over"'+(P.s==='over'?' selected':'')+'>Overdue, not followed up</option><option value="up"'+(P.s==='up'?' selected':'')+'>Upcoming only</option></select>'+
   '<input data-chg="xrmf" data-k="q" value="'+esc(P.q||'')+'" placeholder="Search..." style="width:180px"><span style="flex:1"></span>'+B('Download Excel','xrmxl',{sm:1,i:'dl'})+'</div>'+
   '<section class="card" style="overflow:hidden">'+xTable([['Left'],['Emp ID'],['Emp Name'],['Join Date'],['Kind'],['End Probation / Contract / Expiry'],['What'],['Reviewed By'],['Emp Type'],['Job Level'],['Job Title'],['Organization'],['Location'],['Company']],
    rows.map(x=>'<tr'+(x.days_left<0?' style="background:rgba(198,40,40,.08)"':'')+'><td>'+left(x.days_left)+'</td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(dfmt(x.join_date))+'</td><td>'+esc(x.kind)+'</td><td'+(x.days_left<0?' style="color:var(--bad,#c62828);font-weight:600"':'')+' title="'+esc(end(x))+'">'+esc(dfmt(x.date))+'</td><td>'+esc(x.what)+'</td><td>'+esc(x.reviewed_by||'—')+'</td><td>'+esc(x.employee_type||'')+'</td><td>'+esc(x.job_level||'')+'</td><td>'+esc(x.job_title||'')+'</td><td>'+esc(x.organization||'')+'</td><td>'+esc(x.location||'')+'</td><td>'+esc(x.company||x.company_code||'')+'</td></tr>'),'Nothing ends within '+P.d+' days.')+pg.html+'</section>'};
+/* per week (the user, 15-12-2026): the counts per kind and week of the whole list; a number filters the list */
+const XRMW=['Overdue','This week','Next week','Later'];
+function xrmWeeks(P){const W=P.res.weeks||{},n=(k,w)=>(W[k]||{})[w]||0,K=XRMK.filter(k=>XRMW.some(w=>n(k,w))),cell=(k,w,v)=>v?'<button class="btn sm'+(P.k===k&&P.w===w?' p':'')+'" data-act="xrmw" data-id="'+esc(k+'|'+w)+'">'+v+'</button>':'<span class="mut">0</span>';
+ if(!K.length)return '';return '<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b style="flex:1">Per week</b><span class="mut small">This week = 0-6 days, Next week = 7-13 days. Click a number for the employees.</span>'+(P.w?B('All weeks','xrmw',{sm:1,id:(P.k||'')+'|'}):'')+'</div>'+
+  xTable([['Kind']].concat(XRMW.map(w=>[w,1])),K.map(k=>'<tr><td>'+esc(k)+'</td>'+XRMW.map(w=>'<td class="r">'+cell(k,w,n(k,w))+'</td>').join('')+'</tr>'))+'</section>'}
+ACT.xrmw=id=>{const [k,w]=String(id).split('|'),P=xp(XRM);P.k=k||'';P.w=w||'';pst(XRM).pg=1;render()};
 CHG.xrmd=el=>{xp(XRM).d=parseInt(el.value)||'';pst(XRM).pg=1;render()};
 CHG.xrmf=el=>{xp(XRM)[el.dataset.k]=el.value;pst(XRM).pg=1;render()};
 /* the Excel reads the whole list of the chosen days when it is clicked */
