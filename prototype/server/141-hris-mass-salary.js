@@ -9,7 +9,7 @@
   grp.k.splice(grp.k.findIndex(x=>x.r===SKR)+1,0,nn);nn.top=path[0];IDX[MSC]=path.slice(0,-1).concat([nn]);if(typeof IDX_R!=='undefined')IDX_R[MSC]=nn})();
  /* the old button of the Individual Salary Changes list opens this module */
  ACT.salmass=()=>go(MSC);
- const P=()=>xp(MSC),HD=['Employee ID (*)','SK Number','Effective Date (dd-mm-yyyy) (*)','Description (*)','Salary Item (Code) (*)','New Amount (number) (*)'];
+ const P=()=>xp(MSC),HD=['Employee ID (*)','SK Number','Decision Date (dd-mm-yyyy) (*)','Effective Date (dd-mm-yyyy) (*)','Description (*)','Salary Item (Code) (*)','New Amount (number) (*)'];
  const st=s=>'<span class="chip '+({Open:'c-pr',Approved:'c-ok',Posted:'c-ok',Canceled:'c-ba'}[s]||'')+'">'+esc(s==='Open'?'In Progress':s)+'</span>';
  const pct=(a,b)=>a?((b-a)/a*100).toFixed(1).replace('.0','')+'%':(b?'new':'—');
  const chg=d=>'<span style="'+(d?'font-weight:600;color:'+(d>0?'var(--ok,#15803d)':'var(--err,#b91c1c)'):'')+'">'+(d>0?'+':'')+fmtN(d)+'</span>';
@@ -119,21 +119,22 @@
 
  /* ---------- Template and Upload: one sheet, one row per salary item ---------- */
  ACT.msctpl=()=>{const items=refRows('/komponen_gaji').filter(k=>k.aktif!=='Inactive'&&(BASIC.includes(k.kode)||!xpItemOk(k.kode)));
-  const codes=[['Code lists for Mass Salary Changes','',''],['One row per salary item. The rows of one SK Number are one SK: give them the same Effective Date and Description. SK Number empty: the rows of one Effective Date and Description are one SK, numbered by HRIS. Dates as dd-mm-yyyy.','',''],['','',''],['Salary Item (Code)','Code','Name']];
+  const codes=[['Code lists for Mass Salary Changes','',''],['One row per salary item. The rows of one SK Number are one SK: give them the same Decision Date, Effective Date and Description. SK Number empty: the rows of one Decision Date, Effective Date and Description are one SK, numbered by HRIS. Dates as dd-mm-yyyy.','',''],['','',''],['Salary Item (Code)','Code','Name']];
   items.forEach(k=>codes.push(['',k.kode,(k.nama||'')+(BASIC.includes(k.kode)?' (basic salary)':'')]));
-  saveXlsx('Mass Salary Changes template',xlsxBuild([{name:'Upload',rows:[HD],opt:{head:1,freeze:1,textCols:[0,1,2,4],widths:[16,22,22,36,20,18]}},{name:'Code list',rows:codes,opt:{bold:[0,3],widths:[30,14,44]}}]))};
+  saveXlsx('Mass Salary Changes template',xlsxBuild([{name:'Upload',rows:[HD],opt:{head:1,freeze:1,textCols:[0,1,2,3,5],widths:[16,22,22,22,36,20,18]}},{name:'Code list',rows:codes,opt:{bold:[0,3],widths:[30,14,44]}}]))};
  ACT.mscup=()=>{const f=document.getElementById('mscfile');if(f){f.value='';f.click()}};
  const readUp=rows=>{const bad=[],G={},order=[],num=raw=>raw&&typeof raw==='object'?raw.num:+(typeof moneyPaste==='function'?moneyPaste(cellS(raw)):cellS(raw));
-  if(upMk(cellS((rows[0]||[])[0]))!==upMk(HD[0]))return {fatal:'The columns do not match the template ('+HD.map(x=>upMk(x)).join(', ')+'). Download the Template again.'};
-  rows.slice(1).forEach((r,i)=>{const a=Array.from(r||[]),v=j=>cellS(a[j]),rn=(r&&r.rn)||i+2;if(!a.some(x=>cellS(x)!==''))return;const p=[],d=upDate(a[2]),k=v(4).toUpperCase(),n=num(a[5]);
-   if(!v(0))p.push('Employee ID is empty');else if(!empBy(v(0)))p.push('Employee '+v(0)+' is not found');if(!d)p.push('Effective Date “'+v(2)+'” is not dd-mm-yyyy');if(!v(3))p.push('Description is empty');
+  if(HD.some((x,j)=>upMk(cellS((rows[0]||[])[j]))!==upMk(x)))return {fatal:'The columns do not match the template ('+HD.map(x=>upMk(x)).join(', ')+'). Download the Template again.'};
+  rows.slice(1).forEach((r,i)=>{const a=Array.from(r||[]),v=j=>cellS(a[j]),rn=(r&&r.rn)||i+2;if(!a.some(x=>cellS(x)!==''))return;const p=[],dd=upDate(a[2]),d=upDate(a[3]),k=v(5).toUpperCase(),n=num(a[6]);
+   if(!v(0))p.push('Employee ID is empty');else if(!empBy(v(0)))p.push('Employee '+v(0)+' is not found');if(!dd)p.push('Decision Date “'+v(2)+'” is not dd-mm-yyyy');if(!d)p.push('Effective Date “'+v(3)+'” is not dd-mm-yyyy');if(!v(4))p.push('Description is empty');
    if(!k)p.push('Salary Item is empty');else if(!BASIC.includes(k)){const e=xpItemOk(k);if(e)p.push('Salary Item '+k+' '+e)}
-   if(v(5)===''||!(n>=0)||/[a-z]/i.test(v(5)))p.push('New Amount “'+v(5)+'” is not a number');
+   if(v(6)===''||!(n>=0)||/[a-z]/i.test(v(6)))p.push('New Amount “'+v(6)+'” is not a number');
    if(p.length){bad.push('Row '+rn+': '+p.join('; '));return}
-   const key=v(1)!==''?'SK|'+v(1):'D|'+d+'|'+v(3);let g=G[key];if(!g){g=G[key]={sk:v(1),d,desc:v(3),emps:{},rows:[],ds:{},dsc:{}};order.push(key)}
-   g.rows.push(rn);(g.ds[d]=g.ds[d]||[]).push(rn);(g.dsc[v(3)]=g.dsc[v(3)]||[]).push(rn);const E=(g.emps[v(0)]=g.emps[v(0)]||{});
+   const key=v(1)!==''?'SK|'+v(1):'D|'+dd+'|'+d+'|'+v(4);let g=G[key];if(!g){g=G[key]={sk:v(1),dd,d,desc:v(4),emps:{},rows:[],dds:{},ds:{},dsc:{}};order.push(key)}
+   g.rows.push(rn);(g.dds[dd]=g.dds[dd]||[]).push(rn);(g.ds[d]=g.ds[d]||[]).push(rn);(g.dsc[v(4)]=g.dsc[v(4)]||[]).push(rn);const E=(g.emps[v(0)]=g.emps[v(0)]||{});
    if(k in E)bad.push('Row '+rn+': '+k+' of employee '+v(0)+' is entered twice in this SK');else E[k]=n});
   order.forEach(key=>{const g=G[key],who=g.sk?'SK '+g.sk:'The SK of '+dmy(g.d);
+   if(Object.keys(g.dds).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different Decision Dates ('+Object.keys(g.dds).map(x=>dmy(x)+' in row '+g.dds[x].join(', ')).join('; ')+'). One SK has one Decision Date.');
    if(Object.keys(g.ds).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different Effective Dates ('+Object.keys(g.ds).map(x=>dmy(x)+' in row '+g.ds[x].join(', ')).join('; ')+'). One SK has one Effective Date.');
    if(Object.keys(g.dsc).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different Descriptions (rows '+Object.values(g.dsc).map(x=>x.join(', ')).join(' / ')+'). One SK has one Description.')});
   return bad.length?{fatal:bad.slice(0,10).join(' · ')+(bad.length>10?' · … and '+(bad.length-10)+' more':'')}:{G,order}};
@@ -142,7 +143,7 @@
   const rows=book.Upload||book[Object.keys(book)[0]]||[],X=readUp(rows);if(X.fatal){srvInfo('The file is not imported',[X.fatal]);return}
   const n=X.order.length;if(!confirm(n+' SK(s) with '+X.order.reduce((a,k)=>a+Object.keys(X.G[k].emps).length,0)+' employee line(s) will be saved as In Progress. Continue?'))return;
   srvWork('Saving on the server…',async()=>{const ok=[],bad=[];for(const key of X.order){const g=X.G[key];
-   try{const v=await sapi('POST','payroll/mass-salary',{request_id:srvId(),number:g.sk||null,decision_date:TODAY,effective_date:g.d,description:g.desc,employees:Object.keys(g.emps).map(n=>({employee_no:n,items:Object.fromEntries(Object.entries(g.emps[n]).map(([k,a])=>[k,String(a)]))}))});ok.push(v.number)}
+   try{const v=await sapi('POST','payroll/mass-salary',{request_id:srvId(),number:g.sk||null,decision_date:g.dd,effective_date:g.d,description:g.desc,employees:Object.keys(g.emps).map(n=>({employee_no:n,items:Object.fromEntries(Object.entries(g.emps[n]).map(([k,a])=>[k,String(a)]))}))});ok.push(v.number)}
    catch(x){bad.push('Rows '+g.rows.join(', ')+': '+x.message)}}
    return ()=>{const p=P();p.st='';render();toast(ok.length+' SK(s) saved'+(ok.length?': '+esc(ok.join(', ')):'')+'.',bad.length?'err':undefined);if(bad.length)srvInfo('Some SKs were not saved',bad)}}).then(f=>f&&f())});
 }

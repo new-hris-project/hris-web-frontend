@@ -63,7 +63,9 @@ async function saveXlsx(name,bytes){const fn=String(name).replace(/[\\\/:*?"<>|]
 /* ---------- 3. Upload rules: Excel, dd-mm-yyyy, master codes ---------- */
 const UPSKIP=['family','education','experience','allow','nik_rehire','salary_widget'];
 /* f.noUp: a field the form fills itself and locks (e.g. Loan Amount per month = Loan Amount / Tenor), so it is no column of the upload */
-const upCols=c=>c.upF||(c.F||[]).filter(f=>!f.noUp&&!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||['deskripsi','keterangan','alasan','ket','reason'].includes(f.k)));
+/* a text box the user fills (description, notes) is a column too; catatan = Description of Violation, Notes of Award (the user, 15-12-2026) */
+const UPTXT=['deskripsi','keterangan','alasan','ket','reason','catatan'];
+const upCols=c=>c.upF||(c.F||[]).filter(f=>!f.noUp&&!UPSKIP.includes(f.k)&&(f.type!=='area'||f.req||UPTXT.includes(f.k)));
 /* the mark of a required column: " (*)"; a header with " *", " (*)" or no mark is read the same (the user, 12-12-2026) */
 const UPMK=/\s*(?:\(\*\)|\*)\s*$/,upMk=s=>String(s==null?'':s).replace(UPMK,'').trim();
 function upHead(f){let s=en(f.l).replace(UPMK,'');if(f.type==='ref')s+=' (Code)';else if(f.type==='emp')s+=' (Employee ID)';else if(f.type==='date')s+=' (dd-mm-yyyy)';else if(f.type==='bool')s+=' (Yes/No)';else if(['num','money','pct'].includes(f.type))s+=' (number)';else if(f.type==='sel'&&f.opts&&f.opts.join('/').length<40)s+=' ('+f.opts.join('/')+')';return s+(f.req?' (*)':'')}

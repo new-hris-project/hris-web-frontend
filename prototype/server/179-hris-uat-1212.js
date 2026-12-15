@@ -84,11 +84,11 @@
  * Sheet "Detail": No (of the header), Salary Item, New Amount - one row per item. The basic salary is a line with the basic item.
  * The lines are turned into the rows the one-sheet reader of 140 checks, so the checks and the saving stay the same; a change
  * is still saved as one transaction with its items. */
-{const HH=['No (*)','Employee ID (*)','SK Number','Effective Date (dd-mm-yyyy) (*)','Description'],DH=['No (*)','Salary Item (Code) (*)','New Amount (number) (*)'];
+{const HH=['No (*)','Employee ID (*)','SK Number','Effective Date (dd-mm-yyyy) (*)','Description','New Salary Template (Code)'],DH=['No (*)','Salary Item (Code) (*)','New Amount (number) (*)'];
  const _t=upTemplate;upTemplate=function(route){if(route!==SKR)return _t.apply(this,arguments);const xb=xlsxBuild;
   xlsxBuild=function(sheets){const cl=sheets.find(x=>x.name==='Code list'),o=(sheets[0]||{}).opt||{};
-   const out=[{name:'Header',rows:[HH],opt:Object.assign({},o,{head:1,freeze:1,textCols:[0,1,2,3],widths:[8,16,22,22,40]})},{name:'Detail',rows:[DH],opt:Object.assign({},o,{head:1,freeze:1,textCols:[0,1],widths:[8,22,20]})}];
-   if(cl){const rows=cl.rows.slice();rows[1]=['Sheet Header: one row per salary change (No, Employee ID, SK Number, Effective Date, Description). Sheet Detail: one row per salary item with the No of its header. SK Number empty: numbered by HRIS. Dates as dd-mm-yyyy.','',''];out.push(Object.assign({},cl,{rows}))}
+   const out=[{name:'Header',rows:[HH],opt:Object.assign({},o,{head:1,freeze:1,textCols:[0,1,2,3,5],widths:[8,16,22,22,40,26]})},{name:'Detail',rows:[DH],opt:Object.assign({},o,{head:1,freeze:1,textCols:[0,1],widths:[8,22,20]})}];
+   if(cl){const rows=cl.rows.slice();rows[1]=['Sheet Header: one row per salary change (No, Employee ID, SK Number, Effective Date, Description, New Salary Template: empty = the template stays). Sheet Detail: one row per salary item with the No of its header. SK Number empty: numbered by HRIS. Dates as dd-mm-yyyy.','',''];out.push(Object.assign({},cl,{rows}))}
    return xb.call(this,out)};
   try{return _t.apply(this,arguments)}finally{xlsxBuild=xb}};
  const _r=rvList;rvList=function(route,rows,book){if(route!==SKR||!book)return _r.apply(this,arguments);
@@ -101,7 +101,7 @@
   const syn=[X140SKH];syn[0].rn=1;
   D.slice(1).forEach((r,i)=>{const a=Array.from(r||[]),rn=(r&&r.rn)||i+2;if(!a.some(x=>cellS(x)!==''))return;const no=cellS(a[0]),h=head[no];
    if(!h){bad.push('Detail row '+rn+': No “'+no+'” is not in the Header sheet');return}used[no]=1;
-   const row=[h.a[1],h.a[2],h.a[3],h.a[4],a[1],a[2]];row.rn=rn;syn.push(row)});
+   const row=[h.a[1],h.a[2],h.a[3],h.a[4],a[1],a[2],h.a[5]];row.rn=rn;syn.push(row)});
   Object.keys(head).forEach(no=>{if(!used[no])bad.push('Header row '+head[no].rn+': No '+no+' has no line in the Detail sheet')});
   if(bad.length)return {fatal:bad.slice(0,10).join(' · ')+(bad.length>10?' · … and '+(bad.length-10)+' more':'')};
   const bk={};bk[hs]=syn;const R=_r.call(this,route,syn,bk);if(R&&R.fatal)R.fatal=R.fatal.replace(/\bRows? (\d)/g,'Detail row $1');

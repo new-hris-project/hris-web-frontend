@@ -176,19 +176,22 @@ function x140SkRead(rows){const bad=[],G={},order=[],num=raw=>raw&&typeof raw===
   if(!k)p.push('Salary Item is empty');else if(!BASIC.includes(k)){const e=xpItemOk(k);if(e)p.push('Salary Item '+k+' '+e)}
   if(v(5)===''||!(n>=0)||/[a-z]/i.test(v(5)))p.push('New Amount “'+v(5)+'” is not a number');
   if(p.length){bad.push('Row '+rn+': '+p.join('; '));return}
-  const key=v(0)+'|'+(v(1)!==''?'SK|'+v(1):'D|'+d+'|'+v(3));let g=G[key];if(!g){g=G[key]={emp:v(0),sk:v(1),d,dc:a[2],desc:v(3),items:{},basic:null,rows:[],ds:{},dsc:{}};order.push(key)}
+  const key=v(0)+'|'+(v(1)!==''?'SK|'+v(1):'D|'+d+'|'+v(3));let g=G[key];if(!g){g=G[key]={emp:v(0),sk:v(1),d,dc:a[2],desc:v(3),items:{},basic:null,rows:[],ds:{},dsc:{},tpl:{}};order.push(key)}
+  /* the New Salary Template of sheet Header (179-hris-uat-1212.js), as the form: a code or a name of the master Salary Template */
+  const tv=v(6);if(tv){const T=refRows('/template_gaji').filter(t=>t.aktif!=='Inactive'),t=upPick(T,tv,y=>y.kode,y=>y.nama||'');if(!t){bad.push('Row '+rn+': New Salary Template “'+tv+'” is not an active Salary Template');return}(g.tpl[t.kode]=g.tpl[t.kode]||[]).push(rn)}
   g.rows.push(rn);(g.ds[d]=g.ds[d]||[]).push(rn);(g.dsc[v(3)]=g.dsc[v(3)]||[]).push(rn);
   if(BASIC.includes(k)){if(g.basic!==null)bad.push('Row '+rn+': the basic salary is entered twice for this change');g.basic=a[5]}
   else if(k in g.items)bad.push('Row '+rn+': '+k+' is entered twice for this change');else g.items[k]=n});
  const seen={};order.forEach(key=>{const g=G[key],who='Employee '+g.emp+(g.sk?' SK '+g.sk:'');
   if(Object.keys(g.ds).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different Effective Dates ('+Object.keys(g.ds).map(x=>dmy(x)+' in row '+g.ds[x].join(', ')).join('; ')+'). One change has one Effective Date.');
   if(Object.keys(g.dsc).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different Descriptions (rows '+Object.values(g.dsc).map(x=>x.join(', ')).join(' / ')+'). One change has one Description.');
+  if(Object.keys(g.tpl).length>1)bad.push('Rows '+g.rows.join(', ')+': '+who+' has different New Salary Templates. One change has one template.');g.tk=Object.keys(g.tpl)[0]||'';
   const k2=g.emp+'|'+g.d;if(seen[k2])bad.push('Rows '+seen[k2].join(', ')+' and '+g.rows.join(', ')+': two changes of Employee '+g.emp+' on '+dmy(g.d)+'. Put them in one change.');else seen[k2]=g.rows});
  return bad.length?{fatal:bad.slice(0,10).join(' · ')+(bad.length>10?' · … and '+(bad.length-10)+' more':'')}:{G,order}}
 {const _r=rvList;rvList=function(route,rows,book){if(route!==SKR)return _r.apply(this,arguments);const h0=cellS(((rows||[])[0]||[])[0]);
  if(upMk(h0)!==upMk(X140SKH[0]))return {fatal:'The columns do not match the template (one row per salary item: '+X140SKH.map(x=>upMk(x)).join(', ')+'). Download the Template again.'};
  const X=x140SkRead(rows);if(X.fatal)return {fatal:X.fatal};const H=upCols(CFG[SKR]).map(upHead),syn=[H];syn[0].rn=(rows[0]&&rows[0].rn)||1;X140SKG={};
- X.order.forEach(key=>{const g=X.G[key],r=H.map(()=>'');r[0]=g.emp;r[1]=g.dc;r[2]=g.desc;r[3]=g.basic===null?'':g.basic;r.rn=g.rows[0];syn.push(r);X140SKG[g.emp+'|'+g.d]={items:g.items,sk:g.sk}});
+ X.order.forEach(key=>{const g=X.G[key],r=H.map(()=>'');r[0]=g.emp;r[1]=g.dc;r[2]=g.desc;r[3]=g.basic===null?'':g.basic;const ti=upCols(CFG[SKR]).findIndex(f=>f.k==='salary_tpl');if(ti>=0)r[ti]=g.tk||'';r.rn=g.rows[0];syn.push(r);X140SKG[g.emp+'|'+g.d]={items:g.items,sk:g.sk}});
  const s=Object.keys(book||{})[0]||'Upload',bk={};bk[s]=syn;
  try{const R=_rvList48(route,syn,bk);if(R&&R.rev&&R.rev.sheets)R.rev.sheets=[{s,n:Math.max(0,rows.length-1)}];if(R&&R.rev)R.rev.note=X.order.length+' salary change(s) from '+(rows.length-1)+' row(s)';return R}finally{X140SKG=null}}}
 {const c=CFG[SKR];if(c){const n0=c.upNorm;c.upNorm=o=>{const E=n0?n0(o)||{}:{};const G=X140SKG&&X140SKG[o.nik+'|'+o.tanggal_efektif];if(G){o.sk_items=JSON.stringify(G.items);o.__sk=G.sk}return E}}}
