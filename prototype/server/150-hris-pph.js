@@ -115,22 +115,57 @@
  /* ---------- PPh Template · PPh Items (as the old HRIS: the PPh items with their salary items, Netto and Gross Up) ---------- */
  const XPT='/pph_template_items';L(XPT,{t:'xpt',ti:'PPh Template · PPh Items',c:'',f:''});LIVE.add(XPT);
  (function(){const path=IDX['/pph_template'];if(!path)return;const grp=path[path.length-2];if(!grp||!grp.k||grp.k.some(x=>x.r===XPT))return;const nn=N('PPh Template · PPh Items',XPT);grp.k.splice(grp.k.findIndex(x=>x.r==='/pph_template')+1,0,nn);nn.top=path[0];IDX[XPT]=path.slice(0,-1).concat([nn]);if(typeof IDX_R!=='undefined')IDX_R[XPT]=nn})();
- SRVX[XPT]=r=>{const P=xp(r),T=refRows('/pph_template').filter(x=>x.status!=='Inactive'&&x.aktif!=='Inactive');P.tc=P.tc||(T[0]&&T[0].kode)||'';
-  const sub='The salary items of a PPh Template per PPh item, and whether they are Netto or Gross Up. Change them in PPh Template (Taxable items, Gross-up components).';
+ /* Add, Edit and Delete per table (the user, 15-12-2026, as "PPh-21 Components" of the old HRIS): the only place where the salary
+  * items of a PPh Template change (no PPh item in the Salary Item master). Add ticks active salary items of the master; Edit moves
+  * one ticked item to another PPh item or to Netto / Gross Up; Delete takes the ticked items out. Netto and Gross Up follow the
+  * method: Mix has both, Gross Up only Gross Up, the other methods only Netto. Server: masters/{id}/pph-items. */
+ const xptErr=e=>{const k=Object.keys(e.errors||{})[0];return k?[].concat(e.errors[k])[0]:e.message};
+ const xptOnly=t=>t.method==='Mix'?null:t.method==='Gross Up'?'Gross Up':'Netto';
+ SRVX[XPT]=r=>{const P=xp(r),T=refRows('/pph_template').filter(x=>x.status!=='Inactive'&&x.aktif!=='Inactive');P.tc=P.tc||(T[0]&&T[0].kode)||'';P.tk=P.tk||{};
+  const sub='The salary items of a PPh Template per PPh item (1721-A1), Netto or Gross Up. Salary items are added, edited and deleted only here.';
   const pick='<div class="card tbar" style="margin-bottom:12px"><label class="row small" style="gap:6px">Template<select data-chg="xptc">'+T.map(t=>'<option value="'+esc(t.kode)+'"'+(t.kode===P.tc?' selected':'')+'>'+esc(t.kode+(t.nama&&t.nama!==t.kode?' · '+t.nama:''))+'</option>').join('')+'</select></label>'+B('Open PPh Template','xptgo',{sm:1})+'</div>';
   if(!P.tc)return ph('PPh Template · PPh Items',sub)+pick+'<div class="card empty">No PPh Template yet.</div>';
   if(!xLoad(r,async p=>{p.t=await sapi('GET','pph/template/'+encodeURIComponent(p.tc))}))return xWait(r,'PPh Template · PPh Items',sub);
-  const t=P.t;let rows=t.rows;
-  if(t.all_items)rows=refRows('/komponen_gaji').filter(x=>x.pph21&&x.pph21!=='Not taxable').map(x=>({pph:x.kode_komponen_pph||(x.iod==='Deduction'?'01':'03'),code:x.kode,name:x.nama,iod:x.iod,type:x.metode,part:t.method==='Gross Up'?'Gross Up':'Netto'}));
+  const t=P.t,ed=xBtn('/pph_template','Edit')&&t.id,only=xptOnly(t);let rows=t.rows||[];
+  if(t.all_items)rows=refRows('/komponen_gaji').filter(x=>x.pph21&&x.pph21!=='Not taxable').map(x=>({pph:x.iod==='Deduction'?'01':'03',code:x.kode,name:x.nama,iod:x.iod,method:x.value_type||'Monthly',type:x.metode,source:x.sistem||'Payroll',part:t.method==='Gross Up'?'Gross Up':'Netto'}));
   const items=(t.items&&t.items.length?t.items:PPI.map(x=>({code:x[0],name:x[1]}))).filter(x=>['01','02','03','04','05','06','07','10'].includes(x.code)||rows.some(r_=>r_.pph===x.code));
-  const sel=P.ti&&items.some(x=>x.code===P.ti)?P.ti:(items[0]&&items[0].code);
+  const sel=P.ti&&items.some(x=>x.code===P.ti)?P.ti:(items[0]&&items[0].code);P.ti=sel;
   const left='<section class="card" style="overflow:hidden"><div class="tbar"><b>PPh Items</b></div>'+items.map(x=>{const c=rows.filter(r_=>r_.pph===x.code).length;return '<button class="bws-i'+(x.code===sel?' on':'')+'" data-act="xpti" data-id="'+esc(x.code)+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 14px"><span>'+esc(x.code+' - '+x.name)+'</span><span class="mut small">'+c+'</span></button>'}).join('')+'</section>';
-  const tbl=part=>{const R=rows.filter(r_=>r_.pph===sel&&r_.part===part);return '<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b>'+part+'</b><span class="mut small">'+R.length+' salary item(s)</span></div>'+xTable([['Salary Item Code'],['Salary Item Name'],['Inc. / Ded.'],['Type']],R.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.iod||'')+'</td><td>'+esc(x.type||'')+'</td></tr>'),'No data to display.')+'</section>'};
-  const right='<div><div class="card tbar" style="margin-bottom:12px"><b>PPh Items: '+esc(sel+' - '+((items.find(x=>x.code===sel)||{}).name||''))+'</b><span class="mut small">Template '+esc(t.code)+' · Method: '+esc(t.method||'–')+(t.none?' · NONE: nothing is taxed':t.all_items?' · no list: the PPh 21 setting of each salary item counts':'')+'</span></div>'+tbl('Netto')+tbl('Gross Up')+'</div>';
+  const tbl=part=>{const R=rows.filter(r_=>r_.pph===sel&&r_.part===part),tk=P.tk[part]||(P.tk[part]=[]),can=ed&&!t.all_items,off=only&&only!==part;
+   const bar=can?B('Add','xptadd',{sm:1,i:'plus',id:part})+B('Edit','xpted',{sm:1,id:part})+B('Delete','xptdel',{sm:1,d:1,i:'trash',id:part}):'';
+   return '<section class="card" style="overflow:hidden;margin-bottom:12px"><div class="tbar"><b style="flex:1">'+part+'</b><span class="mut small">'+R.length+' salary item(s)'+(off?' · not used by this method':'')+'</span>'+(off?'':bar)+'</div>'+
+    xTable([[''],['Salary Item Code'],['Salary Item Name'],['Natura Group Code'],['Natura Group Name'],['Inc. / Ded.'],['Method'],['Type'],['Source']],R.map(x=>'<tr><td>'+(can?'<input type="checkbox" aria-label="Select '+esc(x.code)+'" data-chg="xptk" data-k="'+esc(part)+'" data-v="'+esc(x.code)+'"'+(tk.includes(x.code)?' checked':'')+'>':'')+'</td><td>'+esc(x.code)+'</td><td>'+esc(x.name||'')+(x.known===false?' <span class="mut small">(not in Salary Items)</span>':'')+'</td><td>'+esc(x.natura_code||'')+'</td><td>'+esc(x.natura_name||'')+'</td><td>'+esc(x.iod||'')+'</td><td>'+esc(x.method||'')+'</td><td>'+esc(x.type||'')+'</td><td>'+esc(x.source||'')+'</td></tr>'),'No data to display.')+'</section>'};
+  const right='<div><div class="card tbar" style="margin-bottom:12px"><b>PPh Items: '+esc(sel+' - '+((items.find(x=>x.code===sel)||{}).name||''))+'</b><span class="mut small">Template '+esc(t.code)+' · Method: '+esc(t.method||'–')+(t.none?' · no salary item yet: nothing is taxed':t.all_items?' · no list: the PPh 21 setting of each salary item counts':'')+'</span></div>'+tbl('Netto')+tbl('Gross Up')+'</div>';
   return ph('PPh Template · PPh Items',sub)+pick+'<div style="display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:14px;align-items:start">'+left+right+'</div>'};
- CHG.xptc=el=>{const P=xp(XPT);P.tc=el.value;P.ti='';P.st='';render()};
- ACT.xpti=id=>{xp(XPT).ti=id;render()};
+ CHG.xptc=el=>{const P=xp(XPT);P.tc=el.value;P.ti='';P.tk={};P.st='';render()};
+ CHG.xptk=el=>{const P=xp(XPT),k=el.dataset.k,a=P.tk[k]||(P.tk[k]=[]),v=el.dataset.v;P.tk[k]=el.checked?a.concat(a.includes(v)?[]:[v]):a.filter(x=>x!==v)};
+ ACT.xpti=id=>{const P=xp(XPT);P.ti=id;P.tk={};render()};
  ACT.xptgo=()=>go('/pph_template');
+ const xptSend=(body,done)=>{const P=xp(XPT),t=P.t;srvWork('Saving…',async()=>{try{const x=await sapi('POST','masters/'+t.id+'/pph-items',Object.assign({version:t.version},body));/* the PPh Template list keeps the new version, so its form saves on */const row=(DB['/pph_template']||[]).find(z=>z.kode===t.code);if(row&&x){row.pph_items=x.pph_items;row.gu_comp=x.gu_comp;row.__v=x.version}S.modal=null;P.tk={};P.st='';toast(done);render()}catch(e){if(S.modal){S.modal.err=xptErr(e);render()}else toast(xptErr(e))}})};
+ ACT.xptadd=part=>{const P=xp(XPT),have=new Set((P.t.rows||[]).map(x=>x.code));
+  const K=refRows('/komponen_gaji').filter(k=>k.kode&&!have.has(String(k.kode).toUpperCase())&&k.aktif!=='Inactive'&&k.status!=='Inactive').sort((a,b)=>String(a.kode).localeCompare(String(b.kode)));
+  if(!K.length){toast('Every active salary item is already in this template.');return}
+  openModal({k:'xptm',op:'add',part,pph:P.ti,K:K.map(k=>[String(k.kode),String(k.kode)+' - '+(k.nama||'')+(k.iod?' ('+k.iod+')':'')]),pick:[],err:''})};
+ ACT.xpted=part=>{const P=xp(XPT),tk=P.tk[part]||[];if(tk.length!==1){toast('Tick one salary item to edit.');return}
+  openModal({k:'xptm',op:'edit',part,pph:P.ti,code:tk[0],err:''})};
+ ACT.xptdel=part=>{const P=xp(XPT),tk=P.tk[part]||[];if(!tk.length){toast('Tick the salary items to delete.');return}
+  openModal({k:'confirm',t:'Delete salary items?',b:esc(tk.join(', '))+' will be taken out of template '+esc(P.t.code)+' ('+esc(P.ti)+' '+esc(part)+'). The payroll does not tax them in this template anymore.',ok:'Delete',act:'xptdelok',d:1,i:'trash',id:part})};
+ ACT.xptdelok=part=>{const P=xp(XPT);xptSend({op:'delete',items:(P.tk[part]||[]).slice()},'Salary items deleted.')};
+ CHG.xptv=el=>{const M=S.modal,k=el.dataset.k;if(k==='pick'){M.pick=el.checked?M.pick.concat([el.value]):M.pick.filter(x=>x!==el.value)}else M[k]=el.value};
+ ACT.xptok=()=>{const M=S.modal;if(M.op==='add'&&!M.pick.length){M.err='Tick at least one salary item.';render();return}
+  xptSend({op:M.op,items:M.op==='add'?M.pick:[M.code],pph:M.pph,part:M.part},M.op==='add'?'Salary items added.':'Salary item saved.')};
+ const xptModal=M=>{const P=xp(XPT),t=P.t,items=(t.items&&t.items.length?t.items:PPI.map(x=>({code:x[0],name:x[1]}))).filter(x=>['01','02','03','04','05','06','07','10'].includes(x.code)),only=xptOnly(t);
+  const sel_=(k,opts,cur)=>'<select data-chg="xptv" data-k="'+k+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  const list=M.op==='add'?'<div class="lbl"><span>Salary Items<span class="req">*</span></span><div style="max-height:300px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 10px">'+M.K.map(o=>'<label class="row" style="gap:8px;padding:3px 0"><input type="checkbox" data-chg="xptv" data-k="pick" value="'+esc(o[0])+'"'+(M.pick.includes(o[0])?' checked':'')+'> '+esc(o[1])+'</label>').join('')+'</div></div>'
+   :'<div class="lbl"><span>Salary Item</span><b>'+esc(M.code+' - '+(((t.rows||[]).find(x=>x.code===M.code)||{}).name||''))+'</b></div>';
+  return '<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(640px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">'+(M.op==='add'?'Add Salary Items':'Edit Salary Item')+'</h2>'+
+   '<p class="mut small" style="margin:4px 0 12px">Template '+esc(t.code)+' · Method: '+esc(t.method||'–')+'. A salary item is in one PPh item of a template.</p>'+
+   '<label class="lbl"><span>PPh Item<span class="req">*</span></span>'+sel_('pph',items.map(x=>[x.code,x.code+' - '+x.name]),M.pph)+'</label>'+
+   '<label class="lbl"><span>Netto / Gross Up<span class="req">*</span></span>'+sel_('part',(only?[only]:['Netto','Gross Up']).map(x=>[x,x]),M.part)+'</label>'+list+
+   (M.err?'<div class="err" role="alert">'+esc(M.err)+'</div>':'')+'</div><div class="mf">'+B('Cancel','mclose',{})+B('Save','xptok',{p:1})+'</div></div></div>'};
+ const _m150=modalHtml;modalHtml=function(){const M=S.modal;return M&&M.k==='xptm'?xptModal(M):_m150()};
+ /* PPh Template form: the salary items and the Gross Up list are set in PPh Template · PPh Items, not typed here */
+ {const c=CFG['/pph_template'];if(c){c.F=(c.F||[]).filter(f=>!['pph_items','gu_comp'].includes(f.k));c._D=null}}
 
  /* ---------- KPP Master › Company · Location · Level: the Member List of a company (as the old HRIS) above the combinations ---------- */
  const _k=V.kpp37;if(_k)V.kpp37=function(route){const h=_k.apply(this,arguments),P=pst(route);if((P.kt||'mst')!=='mem')return h;

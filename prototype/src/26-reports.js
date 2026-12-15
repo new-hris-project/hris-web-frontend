@@ -1,3 +1,8 @@
+/* The PPh item (1721-A1) of a salary item: from the PPh Templates (PPh Template · PPh Items, the only place since 15-12-2026);
+ * the item master field only when no template has a list (the offline prototype). */
+function pphNoOf(code){code=String(code||'').toUpperCase();let any=false;for(const t of (DB['/pph_template']||[])){if(t.status==='Inactive'||t.aktif==='Inactive')continue;const v=String(t.pph_items||'').trim();if(!v)continue;any=true;if(/^NONE$/i.test(v))continue;
+ for(const x of v.split(/[,\s]+/)){const [c,n]=x.split(':');if(String(c||'').trim().toUpperCase()===code&&n)return String(n).trim().padStart(2,'0')}}
+ return any?'':String((refFind('/komponen_gaji',code)||{}).kode_komponen_pph||'')}
 /* ===== Payroll & tax reports: Salary Slip, Salary Analysis (employee detail), THR Analysis,
    e-Bupot 21 Monthly (BPMP) and e-Bupot A1 for resign / KPP move — screen + Excel in the client's formats ===== */
 
@@ -176,7 +181,7 @@ function a1Cases(P){const y=P.yr||'2026',out=[],T=(DB['/employee_termination']||
  T.forEach(t=>{const e=empAny(t.nik);if(!e.nik)return;const ms=String(e.tanggal_bergabung||'').startsWith(y)?+e.tanggal_bergabung.slice(5,7):1;out.push({kind:'Resign',e,code:t.kode_terminasi||'',m1:ms,m2:+t.tanggal_efektif.slice(5,7),note:(t.status==='Posted'?'':'Preview — termination '+t.status+'. ')+(refFind('/__terminasi',t.kode_terminasi)||{nama:t.kode_terminasi||''}).nama})});
  const K=DB['/employee_kpp']||[];[...new Set(K.map(k=>k.nik))].forEach(nik=>{const R=K.filter(k=>k.nik===nik).sort((a,b)=>String(a.start_date).localeCompare(b.start_date));for(let i=1;i<R.length;i++){if(!String(R[i].start_date).startsWith(y)||R[i].mapped_kpp===R[i-1].mapped_kpp)continue;const e=empAny(nik);if(!e.nik)continue;const m2=+R[i].start_date.slice(5,7)-1;if(m2<1)continue;out.push({kind:'KPP move',e,m1:String(R[i-1].start_date).startsWith(y)?+R[i-1].start_date.slice(5,7):1,m2,note:'KPP '+R[i-1].mapped_kpp+' → '+R[i].mapped_kpp+' from '+dfmt(R[i].start_date)})}});
  return out.filter(c=>!P.co||c.e.kode_perusahaan===P.co).map(c=>{const y=P.yr||'2026',per=[];for(let m=c.m1;m<=c.m2;m++)per.push(y+'-'+String(m).padStart(2,'0'));
-  let gaji=0,tpph=0,tunj=0,hon=0,asur=0,nat=0,iuran=0,thr=0,months=0;const it=code=>String((refFind('/komponen_gaji',code)||{}).kode_komponen_pph||'');
+  let gaji=0,tpph=0,tunj=0,hon=0,asur=0,nat=0,iuran=0,thr=0,months=0;const it=pphNoOf;
   const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)iuran+=amt;return}const v=ded?-amt:amt;if(ded&&!k)return;
    if(k==='01')gaji+=v;else if(k==='02')tpph+=v;else if(k==='04')hon+=v;else if(k==='05')asur+=v;else if(k==='06')nat+=v;else if(k==='07')thr+=v;else tunj+=v};
   per.forEach(p=>{const run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes');if(x){const l=payLines(x);months++;l.inc.forEach(z=>put(z.code,+z.amt||0,false));l.ded.forEach(z=>put(z.code,+z.amt||0,true))}

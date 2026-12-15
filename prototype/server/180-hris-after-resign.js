@@ -140,7 +140,7 @@
 
  /* A1: the payment after the resign month is income of the 1721-A1 (Monthly Salary Terminated Employee, THR Re-final) */
  if(typeof a1Cases==='function'){const _a1=a1Cases;a1Cases=function(P){const R=_a1.apply(this,arguments),y=P.yr||'2026';
-  const it=code=>String((refFind('/komponen_gaji',code)||{}).kode_komponen_pph||'');
+  const it=pphNoOf;
   R.forEach(c=>{if(c.kind!=='Resign')return;const more=[];
    for(let m=c.m2+1;m<=12;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.calc&&z.calc.final&&z.calc.final.refinal);
     /* the items as calculated (no BPJS after leaving: payLines would estimate JKK and JHT) */

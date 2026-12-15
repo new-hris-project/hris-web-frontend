@@ -45,10 +45,10 @@ const _go45=go;go=function(r){if(r==='/severance')XSEV.st='';return _go45.apply(
 
 /* Salary Item on the server, laid out as in Blue (1043050000 Payroll - Salary Item Master), like port 3100: Tasks Salary Item /
  * Salary Item Group, Display Salary Item List; the items in four tabs (Income, Income Fixed, Deduction, Deduction Fixed Template).
- * The item form also has PPh 21 (Taxable / Not taxable / Reduces taxable income) and the PPh component, because the PPh 21
- * Template is only shown on the server (the user, 04-12-2026). */
+ * The item form also has PPh 21 (Taxable / Not taxable / Reduces taxable income). The PPh item (1721-A1) of a salary item is set
+ * only in PPh Template · PPh Items, per template (the user, 15-12-2026). */
 (function(){const c=CFG['/komponen_gaji'];if(!c)return;c.F=(c.F||[]).filter(f=>!['pph21','kode_komponen_pph'].includes(f.k));
- addF('/komponen_gaji','PPh 21#pph21:sel=Taxable,Not taxable,Reduces taxable income|PPh Component (1721-A1)#kode_komponen_pph:ref=/komponen_pph');
+ addF('/komponen_gaji','PPh 21#pph21:sel=Taxable,Not taxable,Reduces taxable income');
  if(V.si37){const view=V.si37,list=vList;vList=function(route){return route==='/komponen_gaji'?si45(route):list.apply(this,arguments)};const si45=route=>view(route).replace('Tax treatment is set in PPh 21 › PPh 21 Template.','Tax treatment (PPh 21) is set in the item form.')}})();
 
 /* Disciplinary Setup › remove a violation from a level (QA, 08-12-2026): the server keeps its records, so the link is made

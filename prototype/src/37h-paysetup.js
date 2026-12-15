@@ -2,7 +2,7 @@
  * Two settings per salary component drive 07b-paybase: "PPh 21" (Taxable / Not taxable / Reduces taxable income for a
  * deduction) and "BPJS base" (Yes = the component is added to the basic salary for BPJS). The BPJS TK template gets its
  * JP wage cap (maks_gaji_jp, already a column of the database). Reports read the BPJS parts stored by the calculation. */
-addF('/komponen_gaji','PPh 21#pph21:sel=Taxable,Not taxable,Reduces taxable income|PPh Component (1721-A1)#kode_komponen_pph:ref=/komponen_pph|BPJS base#bpjs_base:sel=No,Yes');
+addF('/komponen_gaji','PPh 21#pph21:sel=Taxable,Not taxable,Reduces taxable income|BPJS base#bpjs_base:sel=No,Yes');
 addF('/komponen_gaji','BPJS Kesehatan base - empty = as BPJS base#bpjs_kes_base:sel=Same as BPJS base,No,Yes','bpjs_base');
 addF('/bpjs_tk','JP Wage Cap#maks_gaji_jp:money|JP Max Age (years)#maks_umur_jp:num|Minimum Wage Base#min_gaji:money','jp_tk');
 addF('/bpjs_tk','JP Wage Cap by Start Month (YYYY-MM=amount; ...), e.g. 2025-03=10547400; 2026-03=11086300 - empty = JP Wage Cap#jp_cap_hist:area','maks_gaji_jp');
