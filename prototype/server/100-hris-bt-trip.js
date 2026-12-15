@@ -277,8 +277,8 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btRp(x.harga),1],
   ['Refund',x=>btEmpty(x.biaya_refund)?'-':btRp(x.biaya_refund),1],['COA',x=>x.coa],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const HC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
-  ['Room Price',x=>btRp(x.harga),1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
-  ['Laundry Charge',x=>(+x.nights||0)>=3?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
+  ['Room Price',x=>btEmpty(x.harga)?btPill('Price pending','amber','Enter the price from the hotel invoice'):esc(btRp(x.harga)),1,1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
+  ['Laundry Charge',x=>/^Company/.test(x.cover_laundry)?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const realView=()=>{const P=RS();if(!P.res&&!P.busy&&!P.err)rload();const iss=btCan('om.issue'),rows=(P.res&&P.res.data)||[],C=P.type==='hotel'?HC:TC;
   const seg=(k,a,lab,i,badge)=>'<button type="button" class="'+(P[k]===a?'on':'')+'" aria-pressed="'+(P[k]===a)+'" data-act="btrseg" data-id="'+k+'|'+a+'">'+ic(i,15)+esc(lab)+(badge>0?'<span class="bd">'+badge+'</span>':'')+'</button>';
   const top='<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:12px"><div class="bt-seg lt" role="group" aria-label="Type">'+seg('type','transport','Ticket','plane',P.cnt.transport)+seg('type','hotel','Hotel','bed',P.cnt.hotel)+'</div>'+
@@ -315,10 +315,11 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  let PM=null;const payMethods=()=>PM?Promise.resolve(PM):btApi('GET','dinas_types').then(j=>(PM=((j.data||j).payment_methods||[]).map(x=>[String(x.kode),x.nama])),()=>[]);
  window.btPayMethods=payMethods;
  const realise=async rows=>{const P=RS(),hotel=P.type==='hotel',one=rows.length===1,x=rows[0],editing=one&&!btEmpty(x.tanggal_realisasi);
+  if(!one&&rows.some(z=>btEmpty(z.harga))){toast('Enter the price first: '+esc(rows.filter(z=>btEmpty(z.harga)).map(z=>(z.nama_hotel||'-')+' ('+pax(z)+')').join(', ')),'warn');return}
   const pm=one?await payMethods():[];
   const total=rows.reduce((a,z)=>a+(+z.harga||0)+(hotel?+z.biaya_laundry||0:0),0);
   const sum=one?'<div class="bt-sum">'+(hotel?[['Stay',btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking no.',x.nomor_booking],['GL',x.no_gl]]:[['Ticket no.',x.nomor_tiket],['Class',x.nama_dinas_kelas_maskapai],['Media',x.nama_dinas_media]])
-    .concat([['Price at issue',btRp(x.harga)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
+    .concat([[hotel&&btEmpty(x.harga)?'Price':'Price at issue',btEmpty(x.harga)?'Not entered yet':btRp(x.harga)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
     .map(([l,v])=>'<div><span>'+esc(l)+'</span><b>'+esc(btEmpty(v)?'-':v)+'</b></div>').join('')+'</div>':
    '<div style="border:1px solid #E2E8F0;border-radius:12px;margin-bottom:14px">'+rows.map(z=>'<div style="display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:12.5px"><div style="flex:1;min-width:0"><b>'+esc(pax(z))+'</b><div class="mut small">'+
     esc(hotel?(z.nama_hotel||'-')+' · '+btD(z.check_in)+' – '+btD(z.check_out)+' · '+nights(z):(z.origin||'-')+' → '+(z.destination||'-')+' · '+(z.nomor_tiket||'-'))+'</div></div><b>'+esc(btRp((+z.harga||0)+(hotel?+z.biaya_laundry||0:0)))+'</b></div>').join('')+'</div>';
@@ -332,7 +333,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    kode_dinas_metode_pembayaran:x.kode_dinas_metode_pembayaran||'',catatan_biaya:x.catatan_biaya||''});
   window.recForm({t:(editing?'Edit realisation':'Step 4 · Realise')+' — '+(one?(hotel?x.nama_hotel||'Hotel':(x.nama_operator||'Ticket')+' · '+(x.origin||'-')+' → '+(x.destination||'-')):'Realise '+rows.length+(hotel?' hotel bookings':' tickets')),
    sub:one?pax(x)+' · '+(x.id_dinas||'-'):'Total '+btRp(total),w:600,F,d,ok:editing?'Save':one?'Realise':'Realise '+rows.length,top:()=>sum,
-   extra:v=>(one&&hotel?'<p class="mut small" style="margin:6px 0 0">'+esc((+x.nights||0)+' nights: laundry is '+((+x.nights||0)>=3?'Company Charge':'Personal Charge')+' (3 nights or more = company).')+'</p>':'')+
+   extra:v=>(one&&hotel?'<p class="mut small" style="margin:6px 0 0">'+esc((+x.nights||0)+' nights: laundry is '+(x.cover_laundry||'Personal Charge')+'.')+'</p>':'')+
     '<p class="mut small" style="margin:10px 0 0">Realised lines go into the purchase report.</p>',
    body:v=>({type:P.type,items:rows.map(z=>{const it={id:String(z.id),tanggal_realisasi:v.tanggal_realisasi};if(!hotel)it.coa=String(v.coa||'').trim();
     if(one){it.harga=String(v.harga).replace(/[^\d]/g,'');it.catatan_biaya=String(v.catatan_biaya||'').trim();if(v.kode_dinas_metode_pembayaran)it.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(hotel)it.biaya_laundry=String(v.biaya_laundry||'').replace(/[^\d]/g,'')}

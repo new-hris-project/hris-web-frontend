@@ -41,8 +41,8 @@ const BTM={
  '/ess_dinas_media':{l:'Booking Media',sub:'Manage booking media data',f:[KODE(10),NAMA]},
  '/ess_dinas_metode_pembayaran':{l:'Payment Method',sub:'Manage payment method data',f:[KODE(10),NAMA]},
  '/ess_dinas_kelas_maskapai':{l:'Airline Class',sub:'Manage airline class data',f:[KODE(10),NAMA]},
- '/ess_hotel':{l:'Hotel',sub:'Manage hotel data',noDel:1,f:[KODE(20),NAMA,['kode_kota','Kota',{t:'ref',ref:'kota',req:1,show:'nama_kota',msg:'Please select Kota'}],
-  ['from_job_level','From Job Level',{req:1,max:10,show2:'nama_from_jabatan'}],['to_job_level','To Job Level',{req:1,max:10,show2:'nama_to_jabatan'}],
+ '/ess_hotel':{l:'Hotel',chk:v=>!String(v.from_job_level||'').trim()!==!String(v.to_job_level||'').trim()?'Fill in both job levels, or leave both empty':'',sub:'Manage hotel data. A trip to one of these hotels is booked by Guarantee Letter',noDel:1,f:[KODE(20),NAMA,['email','Email',{max:255,hint:'The Guarantee Letter is sent here. Separate several addresses with a comma'}],['kode_kota','Kota',{t:'ref',ref:'kota',req:1,show:'nama_kota',msg:'Please select Kota'}],
+  ['from_job_level','From Job Level',{max:10,show2:'nama_from_jabatan',hint:'Leave both levels empty for a hotel every level may use'}],['to_job_level','To Job Level',{max:10,show2:'nama_to_jabatan'}],
   // the API keeps the stars and the room types of a hotel (the reservation offers only these rooms); the old dialog did not show them
   ['kode_hotel_stars','Hotel Stars',{t:'ref',ref:'stars',show:'nama_hotel_stars',fmt:x=>x.kode_hotel_stars?'<span style="color:#f59e0b">'+'★'.repeat(+x.bintang||0)+'</span> <span class="mut small">'+esc(x.nama_hotel_stars||x.kode_hotel_stars)+'</span>':'<span class="mut">—</span>'}],
   ['room_types','Room Types',{t:'multi',ref:'room',fmt:x=>(x.room_types||[]).length?esc((x.room_types||[]).map(z=>typeof z==='object'?(z.nama||z.kode):z).join(', ')):'<span class="mut">All active</span>'}]]},
@@ -91,7 +91,7 @@ const BTM={
   if(!xLoad(r,p=>fetchList(r,p)))return xWait(r,D.l,D.sub);
   const res=P.res||{},rows=res.data||[],pages=Math.max(1,+res.total_page||1),pg=+res.current_page||P.pg;
   const canAdd=xBtn(r,'Add'),canEd=xBtn(r,'Edit'),canDel=!D.noDel&&xBtn(r,'Delete');
-  const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search '+esc(D.l.toLowerCase())+'..." value="'+esc(P.q||'')+'" data-recinp="btq" data-r="'+esc(r)+'" aria-label="Search" style="min-width:260px">'+
+  const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search '+esc(D.l.toLowerCase())+'..." value="'+esc(P.q||'')+'" data-recinp="btmq" data-r="'+esc(r)+'" aria-label="Search" style="min-width:260px">'+
    '<span style="flex:1"></span>'+B('Refresh','btmref',{i:'refresh',id:r})+(canAdd?' '+B('Add '+D.l,'btadd',{p:1,i:'plus',id:r}):'')+'</div>';
   const H=D.f.map(d=>[d[1],d[2].t==='num']).concat((D.col||[]).map(c=>[c[0]])).concat(D.noStatus?[]:[['Status']]).concat([['Updated'],['']]);
   const tr=(x,i)=>'<tr>'+D.f.map(d=>'<td'+(d[2].t==='num'&&!d[2].fmt?' class="r"':'')+'>'+cell(d,x)+'</td>').join('')+(D.col||[]).map(c=>'<td>'+c[1](x)+'</td>').join('')+
@@ -102,7 +102,7 @@ const BTM={
    '<span class="row" style="gap:8px;align-items:center">'+(pg>1?B('Previous','btmpg',{sm:1,id:r+'|'+(pg-1)}):'')+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+(pg<pages?B('Next','btmpg',{sm:1,id:r+'|'+(pg+1)}):'')+'</span></div>';
   return ph(D.l,D.sub)+(D.note?'<div class="card" role="note" style="padding:10px 14px;margin-bottom:10px;background:#FFFBEB;border-color:#FDE68A;color:#92400E;font-size:13px">'+esc(D.note)+'</div>':'')+bar+'<section class="card" style="overflow:hidden">'+xTable(H,rows.map(tr),P.q?'No '+D.l.toLowerCase()+' matches the search.':'No '+D.l.toLowerCase()+' yet.')+'</section>'+pager};
  const _page98=page;page=function(){const r=S.v;return BTM[r]&&SRV.ready&&S.auth&&canMenu(r)?view(r):_page98.apply(this,arguments)};
- RECINP.btq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;load(r)},400)};
+ RECINP.btmq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;load(r)},400)};
  CHG.btper=el=>{const r=el.dataset.r,P=xp(r);P.per=+el.value;P.pg=1;load(r)};
  /* names of their own: 100 uses btpg and btref for the trip list and replaced these (UAT 15-12-2026) */
  ACT.btmpg=id=>{const [r,pg]=id.split('|');xp(r).pg=+pg;load(r)};
@@ -119,7 +119,7 @@ const BTM={
    '<span class="mut small">None ticked = the hotel offers every active room type.</span></div>'}
   if(o.t==='ref'){const name=M.n[k];return '<div class="lbl">'+lab+'<div class="row" style="gap:6px;align-items:center"><button type="button" class="btn" style="flex:1;justify-content:flex-start;min-width:0" data-act="btfref" data-id="'+k+'"><span class="pf-pkl" title="'+esc(name||'')+'">'+(v?esc(name||v):'<span class="mut">Select '+esc(l)+'…</span>')+'</span></button>'+
    (v&&!o.req?B('Clear','btfclr',{sm:1,id:k}):'')+'</div></div>'}
-  return '<label class="lbl" for="'+id+'">'+lab+'<input id="'+id+'" data-recinp="btfv" data-k="'+k+'"'+(o.t==='num'?' type="number" step="1" inputmode="numeric"'+(o.min!=null?' min="'+o.min+'"':'')+(o.maxv!=null?' max="'+o.maxv+'"':''):'')+(o.max?' maxlength="'+o.max+'"':'')+' value="'+esc(v??'')+'"'+(lock?' readonly':'')+'></label>'};
+  return '<label class="lbl" for="'+id+'">'+lab+'<input id="'+id+'" data-recinp="btfv" data-k="'+k+'"'+(o.t==='num'?' type="number" step="1" inputmode="numeric"'+(o.min!=null?' min="'+o.min+'"':'')+(o.maxv!=null?' max="'+o.maxv+'"':''):'')+(o.max?' maxlength="'+o.max+'"':'')+' value="'+esc(v??'')+'"'+(lock?' readonly':'')+'>'+(o.hint?'<span class="mut small">'+esc(o.hint)+'</span>':'')+'</label>'};
  const _modal98=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btm')return _modal98();const D=BTM[M.r],edit=!!M.x;
   return '<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(640px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">'+(edit?'Edit ':'Add ')+esc(D.l)+'</h2>'+
    '<p class="mut small" style="margin:4px 0 12px">'+(edit?'Update '+esc(D.l.toLowerCase())+' data':'Create new '+esc(D.l.toLowerCase())+' data')+'</p><div class="fg">'+D.f.map(d=>fld(d,M)).join('')+
@@ -149,7 +149,7 @@ const BTM={
    if(v===''){if(o.req)return l+' is required';continue}
    if(o.max&&v.length>o.max)return l+' must be at most '+o.max+' characters';
    if(o.code&&!/^[A-Za-z0-9._-]+$/.test(v))return 'Kode may only contain letters, numbers, - _ . (no spaces)'}
-  return ''};
+  return D.chk?D.chk(M.v):''};
  ACT.btsave=()=>{const M=S.modal,D=BTM[M.r],edit=!!M.x;
   // the values typed last (a field may still hold focus)
   document.querySelectorAll('[data-recinp="btfv"]').forEach(el=>{M.v[el.dataset.k]=el.value});
