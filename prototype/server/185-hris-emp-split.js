@@ -20,3 +20,5 @@ epText=e=>e?String(e.nik):'';
  let q=0;const later=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;fit()})};
  new MutationObserver(later).observe(document.body,{childList:true,subtree:true});addEventListener('resize',later);
  const st=document.createElement('style');st.textContent='.ep-wide{grid-column:span 2}.ep-wide>span:first-child{display:none}.lbl:not(.ep-wide) .ep-cap .req{display:none}.ep-wide .ep-cap{color:inherit;font-size:inherit;font-weight:inherit;margin:0 0 6px}';document.head.appendChild(st)}
+/* Job Profile › Edit job profile: closes the profile and opens the position in edit mode (the user, 15-12-2026: no response) */
+ACT.jpedit=id=>{S.modal=null;if(!S.drawer||S.drawer.r!=='/posisi'||String(S.drawer.id)!==String(id))openDrawer('/posisi',+id);ACT.dedit()};
