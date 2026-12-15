@@ -5,7 +5,7 @@
 {const R_=SRVPDC,P_=()=>pst(R_);
  const init=()=>{const P=P_();if(!P.__all15){P.__all15=1;P.pf={};P.go=0;P.qa=''}if(!P.pf)P.pf={};return P};
  /* the server list: only after Search, with the typed text */
- const f0=xeFetch;xeFetch=async function(){if(!P_().go)return;return f0.apply(this,arguments)};
+ const f0=xeFetch;xeFetch=async function(){if(!P_().go){XE.key=xeKey();return}return f0.apply(this,arguments)};
  const q0=xeQuery;xeQuery=function(){const P=init(),qa=String(P.qa||'').trim();return q0.apply(this,arguments)+(qa?'&search='+encodeURIComponent(qa):'')};
  /* the employee that is opened is always in the list, also when the filters would leave it out */
  const l0=pdcList20;pdcList20=pdcList=function(P){const L_=l0.apply(this,arguments);if(P&&P.open&&P.nik&&!L_.some(e=>e.nik===P.nik)){const e=empAny(P.nik);if(e&&e.nik)return L_.concat([e])}return L_};
