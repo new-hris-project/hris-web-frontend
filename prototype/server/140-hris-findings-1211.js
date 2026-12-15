@@ -61,7 +61,7 @@ const x140Int=s=>{const m=/^(\d{1,3})(?:;(\d{1,3}))?$/.exec(String(s||'').trim()
  return h.replace(/(<div><div class="mut small">Prorate<\/div><b>[^<]*<\/b><\/div>)/,'$1'+add)}}
 
 /* ---------- 3. C&B Diary ---------- */
-const X140CNB='/cnb_exception',x140CnbOk=k=>{const m=refFind('/komponen_gaji',k);return !!m&&m.aktif!=='Inactive'&&String(m.metode||'')==='Items by Criteria'};/* not Items by Schedule: entered in Salary by Schedule (the user, 12-12-2026) */
+const X140CNB='/cnb_exception',x140CnbOk=k=>{const m=refFind('/komponen_gaji',k);return !!m&&m.aktif!=='Inactive'&&(String(m.metode||'')==='Items by Criteria'||['D03','D08','I56'].includes(String(k)))};/* BPJS TK JHT, JP, JKK JKM: Not paid only (the user, 15-12-2026) *//* not Items by Schedule: entered in Salary by Schedule (the user, 12-12-2026) */
 {const _f=xFormHtml;xFormHtml=function(){const o=XFM.on,h=_f.apply(this,arguments);if(!o||o.r!==X140CNB||typeof h!=='string')return h;
  let out=h.replace(/(<input[^>]*data-xf="code"[^>]*list="([^"]+)"[^>]*>)<datalist id="\2">([\s\S]*?)<\/datalist>/,(m,a,id,opts)=>a+'<datalist id="'+id+'">'+opts.replace(/<option value="([^"]*)">/g,(x,v)=>x140CnbOk(String(v).split(' - ')[0])?x:'')+'</datalist>');
  out=out.replace(/(<span>Code \*<\/span>)/,'<span>Salary Item (by criteria) *</span>');
