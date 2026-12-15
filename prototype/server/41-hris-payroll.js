@@ -358,3 +358,21 @@ const _xPayBothV=xPay;xPay=function(r){const h=_xPayBothV.apply(this,arguments);
   if(/data-id="transfer(~nu)?"/.test(m))return m.replace(/data-id="transfer/,'data-id="transferpay').replace('Prepare transfer','Transfer &amp; pay');
   if(/data-id="cancel-payment(~nu)?"/.test(m))return m.replace(/data-id="cancel-payment/,'data-id="cancelboth').replace('Cancel payment','Cancel payment &amp; transfer');return m})};
 Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
+/* a transferred or paid month shows only the next step and the step back (the user, 15-12-2026):
+ * Transfer & pay Upah → Transfer & pay Non Upah; back: Cancel payment & transfer Non Upah → Cancel payment & transfer Upah.
+ * A step left half way (transferred, not paid) shows Confirm payment and Cancel transfer of that part. Generate only for the
+ * employees ticked in the Generate tab */
+function xWholeKeys(run,thr){const K=new Set(),st=run.status;
+ if(st==='Transferred'){K.add('pay');K.add('cancel-transfer');return K}
+ if(st!=='Paid')return null;K.add('bank');
+ if(thr){K.add('cancelboth');return K}
+ if(!run.nu_transfer_date){K.add('cancelboth');K.add('transferpay~nu')}
+ else if(!run.nu_payment_date){K.add('pay~nu');K.add('cancel-transfer~nu')}
+ else{K.add('cancelboth~nu');K.add('bank~nu')}
+ return K}
+const _xPayWhole=xPay;xPay=function(r){const h=_xPayWhole.apply(this,arguments),P=xp(r);if(P.st!=='ok')return h;
+ const run=(P.runs||[]).find(x=>x.id===P.run);if(!run||run.is_historical)return h;
+ const sel=P.sel&&P.sel.size,K=sel?null:xWholeKeys(run,XPAY[r][0]==='THR'),gen=P.csel&&P.csel.size>0;if(!K&&!sel)return h;
+ return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;const id=(m.match(/data-id="([^"]+)"/)||[])[1];
+  if(id==='generate')return gen?m:'';return !K||K.has(id)?m:''})};
+Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
