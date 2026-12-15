@@ -12,9 +12,9 @@ const PDCF20=[['nama_perusahaan','Company'],['department','Organization'],['kode
 function pdcList20(P){const F=P.pf||(P.pf={status:''});return EMP().filter(e=>PDCF20.every(x=>{const v=F[x[0]];if(Array.isArray(v))return !v.length||v.includes(e[x[0]]);return !v||e[x[0]]===v}))}
 pdcList=pdcList20;
 V.pdc=route=>{const P=pst(route),L_=pdcList20(P);if(!L_.some(e=>e.nik===P.nik))P.nik=(L_[0]||{}).nik;const idx=L_.findIndex(e=>e.nik===P.nik),F=P.pf,q=(P.q||'').toLowerCase();
- const sug=q?EMP().filter(e=>(e.nik+' '+e.nama+' '+e.posisi+' '+(e.lokasi_fisik||'')).toLowerCase().includes(q)).slice(0,8):[];
+ const T_=q.split(/[\s.,;]+/).filter(Boolean),sugAll=T_.length?EMP().filter(e=>{if(!e||!e.nik)return false;const t=(e.nik+' '+e.nama+' '+(e.posisi||'')+' '+(e.lokasi_fisik||'')+' '+(e.nama_perusahaan||'')).toLowerCase().replace(/[.,;]/g,' ');return T_.every(w=>t.includes(w))}):[],sug=sugAll.slice(0,20);
  const search='<div class="sbox pdc-s"><div class="sin">'+ic('srch',16)+'<input id="pdcq" data-r="'+route+'" placeholder="Find employee by ID, name or job title…" value="'+esc(P.q||'')+'" autocomplete="off" aria-label="Find employee"></div>'+
-  (sug.length?'<div class="sugg" role="listbox">'+sug.map(e=>'<button role="option" data-act="pdcnav" data-r="'+route+'" data-id="'+e.nik+'">'+(typeof esRow==="function"?esRow(e):esc(e.nama))+'</button>').join('')+'</div>':q?'<div class="sugg"><div class="empty">No employee found.</div></div>':'')+'</div>';
+  (sug.length?'<div class="sugg" role="listbox">'+sug.map(e=>'<button role="option" data-act="pdcnav" data-r="'+route+'" data-id="'+e.nik+'">'+(typeof esRow==="function"?esRow(e):esc(e.nama))+'</button>').join('')+(sugAll.length>sug.length?'<p class="mut small" style="margin:0;padding:6px 10px">'+sugAll.length.toLocaleString('id-ID')+' matches. Press Enter or Search to list them all.</p>':'')+'</div>':q?'<div class="sugg"><div class="empty">No employee found.</div></div>':'')+'</div>';
  const jl=Array.isArray(F.kode_tingkat_jabatan)?F.kode_tingkat_jabatan:(F.kode_tingkat_jabatan?[F.kode_tingkat_jabatan]:[]);
  const codes=[...new Set(EMP().map(e=>e.kode_tingkat_jabatan))].filter(Boolean).sort();
  const jlName=k=>nmOf('/tingkat_jabatan',k)||'';
