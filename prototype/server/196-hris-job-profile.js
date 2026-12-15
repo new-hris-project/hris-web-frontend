@@ -3,7 +3,8 @@
  * - The master /job_profile_criteria (Job Title Design › Job Profile Criteria): code, name, section, input type (Text, Long Text,
  *   Number, Yes/No, a Choice list typed by the user, or a Master list = the values of an HRIS master), unit and order.
  * - The Job Title form, the Job Profile window and the Job Title page show the active criteria, by section and order, each with
- *   its own input (a master list is a dropdown). The values are kept by the server in the field "criteria" of the job title
+ *   its own input (a master list is a dropdown of the active values of that master, or check boxes when the criteria takes
+ *   several values; the code is kept and the name is shown; the user, 15-12-2026: "pakai master kita ya"). The values are kept by the server in the field "criteria" of the job title
  *   ({"CODE":"value"}) and checked there by the input type; the old fixed fields are the starting criteria (JobProfile.php). */
 (function(){
  const JPC='/job_profile_criteria',POS='/posisi',SECS=['Job Description','Job Specification'];
@@ -14,7 +15,7 @@
  /* 1. the master */
  if(!CFG[JPC])MS(JPC,'Job Profile Criteria','What the job profile of a job title asks for, e.g. education, experience, gender or a special skill. Each active criteria is a field of the Job Title form. Codes cannot be changed after creation.',
   'Add Criteria','Search criteria...','Section|Input Type#input_type|Unit|Order#urutan',
-  'Section*#section:sel=Job Description,Job Specification|Input Type*#input_type:sel=Text,Long Text,Number,Yes/No,Choice list,Master list|Choices (one per line)#choices:area|Master List#master_list:sel=|Unit#unit|Order*#urutan:num',[]);
+  'Section*#section:sel=Job Description,Job Specification|Input Type*#input_type:sel=Text,Long Text,Number,Yes/No,Choice list,Master list|Choices (one per line)#choices:area|Master List#master_list:sel=|Several Values#multiple:bool|Unit#unit|Order*#urutan:num',[]);
  if(typeof LIVE!=='undefined')LIVE.add(JPC);
  const mf=CFG[JPC].F.find(f=>f.k==='master_list');
  // the masters the server offers (schema), shown by their title
@@ -37,8 +38,20 @@
  const vals=r=>{let o={};try{o=r&&r.criteria?JSON.parse(r.criteria):{}}catch(x){o={}}return o&&typeof o==='object'&&!Array.isArray(o)?o:{}};
  const field=x=>{const t=x.input_type,f={l:x.nama+(x.unit?' ('+x.unit+')':''),k:'jpc_'+x.kode,jpc:x.kode,req:false,arg:'',map:[],type:'text'};
   if(t==='Long Text')f.type='area';else if(t==='Number')f.type='num';else if(t==='Yes/No')f.type='bool';
-  else if(t==='Choice list'){f.type='sel';f.opts=lines(x.choices)}else if(t==='Master list'){f.type='sel';f.opts=x.master_list?actNames(x.master_list):[]}
+  else if(t==='Choice list'){f.type='sel';f.opts=lines(x.choices)}else if(t==='Master list'){f.type='sel';f.opts=[];f.pairs=()=>mRows(x.master_list).map(r=>[r[0],r[1]+' ('+r[0]+')']);if(x.multiple==='Yes')f.jpm=x.master_list}
   return f};
+ // the active values of a master: [code, name], by name
+ const mRows=m=>!m?[]:refRows(m).filter(r=>r[rk(m)]).map(r=>[String(r[rk(m)]),String(r[rn(m)]||r[rk(m)])]).sort((a,b)=>a[1].localeCompare(b[1]));
+ // a kept code is shown by its name (an old text that is in no master value stays as it is)
+ const mName=(m,v)=>String(v).split(',').map(c=>c.trim()).filter(Boolean).map(c=>{const r=(DB[m]||[]).find(y=>String(y[rk(m)])===c);return r&&r[rn(m)]?r[rn(m)]:c}).join(', ');
+ // several values: check boxes that fill one hidden field (codes, comma separated), as the server keeps them
+ const _inp196=inp;inp=function(f,v,err){if(!f||!f.jpm)return _inp196.apply(this,arguments);v=v==null?'':String(v);const id='f_'+f.k,sel=v.split(',').map(c=>c.trim()).filter(Boolean),o=mRows(f.jpm);
+  sel.filter(c=>!o.some(x=>x[0]===c)).forEach(c=>o.unshift([c,c]));
+  return '<label class="lbl full" for="'+id+'"><span>'+esc(en(f.l))+'</span><input type="hidden" id="'+id+'" name="'+esc(f.k)+'" value="'+esc(sel.join(','))+'">'+
+   '<div class="cks" role="group" aria-label="'+esc(en(f.l))+'" style="max-height:180px;overflow:auto">'+o.map(x=>'<label><input type="checkbox" data-jpm196="'+esc(f.k)+'" value="'+esc(x[0])+'"'+(sel.includes(x[0])?' checked':'')+'> '+esc(x[1])+'</label>').join('')+'</div>'+
+   (err?'<span class="err" id="'+id+'_e">'+err+'</span>':'')+'</label>'};
+ document.addEventListener('change',e=>{const el=e.target;if(!el||!el.dataset||!el.dataset.jpm196)return;const k=el.dataset.jpm196,fm=el.closest('form')||document,h=fm.querySelector('#f_'+CSS.escape(k));if(!h)return;
+  h.value=[...fm.querySelectorAll('input[data-jpm196="'+CSS.escape(k)+'"]:checked')].map(x=>x.value).join(',')});
  const status=r=>{const L=list(),v=vals(r),n=L.filter(x=>String(v[x.kode]==null?'':v[x.kode]).trim()!=='').length;return !L.length||!n?'Not set':n===L.length?'Complete':'Partial'};
  const live=r=>{Object.defineProperty(r,'jp_status',{configurable:true,enumerable:true,get(){return status(r)},set(){}});return r};
  window.jpCriteria196={list,vals,status};
@@ -57,7 +70,7 @@
  const _srvSend196=srvSend;srvSend=async function(route){try{return await _srvSend196.apply(this,arguments)}catch(e){if(route===POS&&e&&e.errors)Object.keys(e.errors).forEach(k=>{if(k.slice(0,9)==='criteria.')e.errors['jpc_'+k.slice(9)]=e.errors[k]});throw e}};
 
  /* 3. the Job Profile window (Edit job profile opens the form) and the Job Title page */
- const shown=(x,v)=>{v=v==null?'':String(v);if(v.trim()==='')return '<span class="mut">—</span>';return x.input_type==='Long Text'?esc(v).replace(/\n/g,'<br>'):esc(v)+(x.unit?' '+esc(x.unit):'')};
+ const shown=(x,v)=>{v=v==null?'':String(v);if(v.trim()==='')return '<span class="mut">—</span>';if(x.input_type==='Master list'&&x.master_list)v=mName(x.master_list,v);return x.input_type==='Long Text'?esc(v).replace(/\n/g,'<br>'):esc(v)+(x.unit?' '+esc(x.unit):'')};
  const bySec=p=>{const v=vals(p),out=[];list().forEach(x=>{let s=out.find(y=>y[0]===x.section);if(!s)out.push(s=[x.section,[]]);s[1].push([x,v[x.kode]])});return out};
  const none='<p class="mut small" style="margin:0">No job profile criteria are set up yet (Job Title Design › Job Profile Criteria).</p>';
  jobProfileHtml=function(p){if(!p)return '<p class="mut">Job title not found in the master.</p>';const S_=bySec(p);
