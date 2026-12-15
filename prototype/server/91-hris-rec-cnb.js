@@ -4,7 +4,7 @@
 {const enc=encodeURIComponent,K=window.RCNB={};
  {const st=document.createElement('style');st.textContent=
   '.cb-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}'+
-  '.cb-box{border-radius:10px;padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}'+
+  '.cb-box{border-radius:10px;padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}.cb-box>svg{flex:none}'+
   '.cb-box.i{background:#EFF6FF;color:#1D4ED8}.cb-box.w{background:#FFFBEB;color:#B45309}.cb-box.e{background:#FEF2F2;color:#B91C1C}.cb-box.g{background:#F1F5F9;color:#475569}.cb-box.ok{background:#F0FDF4;color:#15803D}'+
   '.cb-sec{border:1px solid var(--line);border-left:4px solid var(--c,#2F6FED);border-radius:12px;margin-bottom:12px;overflow:hidden;background:var(--card,#fff)}'+
   '.cb-sh{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#F8FAFC;border-bottom:1px solid var(--line);cursor:default}.cb-sh b{font-size:13.5px}.cb-sh .s{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--c)}'+
@@ -89,7 +89,7 @@
  K.membership=m=>{MB=m||{};S.modal={k:'rcmem'};render()};
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rcmem')return _m();const m=MB||{};
    const row=(l,x)=>'<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px"><span style="width:170px;flex:none;color:var(--mut)">'+l+'</span><span>'+
-    (!x||!x.kode?'<span style="color:#DC2626">Belum di-mapping payroll</span>':esc(x.kode)+(x.nama?' · '+esc(x.nama):' <i class="mut"> · nama belum diisi di master</i>'))+'</span></div>';
+    (x&&x.tidak_terdaftar?'Tidak didaftarkan<small class="mut"> · tipe karyawan ini tanpa BPJS Kesehatan</small>':!x||!x.kode?'<span style="color:#DC2626">Belum di-mapping payroll</span>':esc(x.kode)+(x.nama?' · '+esc(x.nama):' <i class="mut"> · nama belum diisi di master</i>'))+'</span></div>';
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(560px,100%)"><div class="mh"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">Detail membership</h2>'+
     '<p class="mut small" style="margin:2px 0 10px">Dari mapping payroll: perusahaan, lokasi payroll, tingkat jabatan dan tipe karyawan. Kode · nama.</p>'+
     [['Jamsostek template','jamsostek_template'],['Jamsostek NPP','jamsostek_npp'],['BPJS template','bpjs_template'],['BPJS NPP','bpjs_npp'],['PPh template','pph_template'],['KPP','kpp']].map(([l,k])=>row(l,m[k])).join('')+
