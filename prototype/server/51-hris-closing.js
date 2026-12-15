@@ -10,7 +10,7 @@ navAdd30('pay-run',N('Payroll Closing Checklist',XCL));navAdd30('pay-run',N('Com
 const xMonthEnd=p=>{const [y,m]=p.split('-').map(Number);return p+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')};
 const xTry=async f=>{try{return {ok:1,v:await f()}}catch(e){return {ok:0,err:e.status===403?'You have no access to this list.':e.message}}};
 /* transactions that change the payroll; 'period' = filtered by the payroll month, else by the date up to the end of the month */
-const XCLT=[['/employee_movement','date'],['/employee_termination','date'],['/trn_pelanggaran','date'],['/trn_personal_salary','date'],['/salary_by_schedule','date'],['/ScreenSalaryAdjustment','period'],['/employee_loan','date']];
+const XCLT=[['/employee_movement','date'],['/employee_termination','date'],['/trn_pelanggaran','date'],['/trn_personal_salary','date'],['/salary_by_schedule','date'],['/ScreenSalaryAdjustment','period'],['/employee_loan','date'],['/loan_sparepart','date'],['/mantan_pegawai','period'],['/ptkp_change','date'],['/leave_schedule','date']];
 
 async function xclLoad(p,light){const per=p.per,end=xMonthEnd(per),d={};
  const runs=await xTry(()=>sapi('GET','payroll/runs?type=Salary'));d.runs=runs;

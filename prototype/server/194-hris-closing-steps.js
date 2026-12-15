@@ -7,6 +7,8 @@
    - the employee checks (payroll/pre-check): not generated, no bank account, no NPWP, no BPJS TK / Kesehatan record, basic salary 0,
      THP zero or less, THP changed by more than X% vs last month (X: Payroll Policy, a choice of a list). A check only: Post is not blocked.
    Monthly Salary has a button to it. Shared helpers of 194-196: vaGet (one fetch per key, then draw), vaPct, vaAmt. */
+/* the modules of the payroll that wait for an approval (the user, 15-12-2026) */
+const XCLM=['/employee_last_spt','/pph_income_master','/cnb_exception','/tp_ik_rate'];
 function vaGet(r,P,key,url,slot){slot=slot||'res';const k=slot+'key',b=slot+'busy',er=slot+'err';if(P[k]===key||P[b]===key)return;P[b]=key;
  sapi('GET',url).then(d=>{P[slot]=d;P[k]=key;delete P[er]},e=>{P[er]=e.message;P[k]=key}).then(()=>{if(P[b]===key)P[b]='';if(S.v===r&&!S.modal)render()})}
 const vaPct=v=>v==null?'<span class="mut">—</span>':'<span style="color:'+(v<0?'var(--bad,#c62828)':v>0?'var(--ok,#2e7d32)':'inherit')+'">'+(v>0?'+':'')+(+v).toFixed(1)+'%</span>';
@@ -19,14 +21,16 @@ const vaMon=()=>(typeof xToday==='function'?xToday():new Date().toISOString()).s
   await Promise.all([t('employee checks',()=>sapi('GET','payroll/pre-check?period='+per+'&limit=1')).then(x=>d.pc=x),
    t('new employees',()=>sapi('GET','new-employees?counts=1&limit=1')).then(x=>d.ne=x),t('data changes',()=>sapi('GET','data-changes')).then(x=>d.pdc=x),
    t('PPh 21 final',()=>sapi('GET','payroll/final/cases')).then(x=>d.fin=x),t('medical claims',()=>sapi('GET','medical/claims-payroll')).then(x=>d.med=x),
+   t('approvals',()=>Promise.all(XCLM.map(c=>xTry(()=>Promise.all(['Open','Approved'].map(st=>sapi('GET','modules/records?collection='+encodeURIComponent(c)+'&status='+st+'&limit=1')))).then(x=>[c,x.ok?{ok:1,v:{open:+(x.v[0]||{}).total||0,approved:+(x.v[1]||{}).total||0}}:x])))).then(x=>d.mods=x.ok?x.v:[]),
    t('transactions',()=>Promise.all(XCLT.map(([tp,k])=>xTry(()=>sapi('GET','transactions?type='+encodeURIComponent(tp)+'&counts=1&limit=1&'+(k==='period'?'period='+per:'date_to='+end))).then(x=>[tp,x])))).then(x=>d.trx=x.ok?x.v:[])]);
   p.d=d}
  /* the steps: s = ok | warn | info | na; n = count; list = local employees or pb = a problem of payroll/pre-check */
  function clSteps(per,d){const S_=[],add=o=>S_.push(o),pc=d.pc&&d.pc.ok?d.pc.v:null,cnt=k=>pc?(pc.problems.find(x=>x.key===k)||{}).count||0:0,row=(no,name,what)=>({employee_no:no,full_name:name||'',what:what||''});
   const open=[];let deny=0;(d.trx||[]).forEach(([tp,x])=>{if(!x.ok){deny++;return}const c=x.v.counts||{},n=(+c.Open||0)+(+c.Approved||0);if(n)open.push([tp,+c.Open||0,+c.Approved||0])});
-  add({g:'Before Generate',s:open.length?'warn':deny===XCLT.length?'na':'ok',t:'Transactions of the month are posted',n:open.reduce((a,x)=>a+x[1]+x[2],0),
-   txt:open.length?open.map(([tp,o,a])=>lab(tp)+': '+(o?o+' Open':'')+(o&&a?', ':'')+(a?a+' Approved':'')).join(' · '):'No Open or Approved record on or before '+dfmt(xMonthEnd(per))+'.'+(deny?' ('+deny+' list(s) without access)':''),
-   next:open.length?'Post or cancel them, then generate again.':'',go:open[0]&&open[0][0]});
+  /* every transaction that needs approval is approved and posted before the payroll (the user, 15-12-2026): one row per kind */
+  (d.mods||[]).forEach(([tp,x])=>{if(!x.ok){deny++;return}const o=+x.v.open||0,a=+x.v.approved||0;if(o+a)open.push([tp,o,a])});
+  if(!open.length)add({g:'Before Generate',s:deny===XCLT.length+(d.mods||[]).length?'na':'ok',t:'Transactions of the month are approved and posted',n:0,txt:'No Open or Approved record on or before '+dfmt(xMonthEnd(per))+'.'+(deny?' ('+deny+' list(s) without access)':'')});
+  open.forEach(([tp,o,a])=>add({g:'Before Generate',s:'warn',t:lab(tp)+': approve and post',n:o+a,txt:(o?o+' Open':'')+(o&&a?', ':'')+(a?a+' Approved':'')+(XCLM.includes(tp)?' record(s) wait.':' on or before '+dfmt(xMonthEnd(per))+'.'),next:o?'Approve, then post them (or cancel the wrong ones), then generate again.':'Post them, then generate again.',go:tp}));
   if(d.ne&&d.ne.ok){const c=d.ne.v.counts||{},n=(+c.Open||0)+(+c.Approved||0);add({g:'Before Generate',s:n?'warn':'ok',t:'New employees are posted',n,txt:n?n+' new employee record(s) are not posted.':'No new employee is waiting.',next:n?'Post them: a new employee is paid only after Post.':'',go:'/new_employee'})}
   else add({g:'Before Generate',s:'na',t:'New employees are posted',txt:d.ne?d.ne.err:''});
   if(d.pdc&&d.pdc.ok){const L=(d.pdc.v||[]).filter(x=>x.status==='Open'||x.status==='Approved');add({g:'Before Generate',s:L.length?'warn':'ok',t:'Personal data changes are posted',n:L.length,txt:L.length?L.length+' request(s) are waiting.':'No request is waiting.',
@@ -37,9 +41,9 @@ const vaMon=()=>(typeof xToday==='function'?xToday():new Date().toISOString()).s
   else add({g:'Before Generate',s:'na',t:'ESS medical claims are posted',txt:d.med?d.med.err:''});
   /* the employee data that the payment needs */
   const data=[['no_bank','Every employee has a bank account (or Cash)','Add the account in Personal Data Center › Bank Account.',PDC],['no_npwp','Every employee has an NPWP (or KTP as NPWP)','Fill the NPWP in Personal Data Center.',PDC],
-   ['no_bpjs_tk','Every employee has a BPJS TK record (JHT, JKK/JKM, JP)','Add the membership in BPJS TK Member.','/employee_bpjs_tk'],['no_bpjs_kes','Every employee has a BPJS Kesehatan record','Add the membership (member or not member) in BPJS Kesehatan Member.','/employee_bpjs_kesehatan'],
+   ['no_bpjs_tk','Every employee has a BPJS TK record (JHT, JKK/JKM, JP)','Add the membership in BPJS TK Member.','/employee_bpjs_tk'],['no_bpjs_kes','Every employee has a BPJS Kesehatan record (member or not member)','Add the membership in BPJS Kesehatan Member; an employee who does not join is saved as not member.','/employee_bpjs_kesehatan'],
    ['basic_zero','Basic salary is filled','Check the basic salary in Individual Salary Changes (an intern or advisor may be paid by another item).','/trn_personal_salary']];
-  data.forEach(([k,t,next,go])=>{if(!pc)return add({g:'Employee data',s:'na',t,txt:d.pc?d.pc.err:''});const n=cnt(k);add({g:'Employee data',s:n?'warn':'ok',t,n,txt:n?n+' of '+pc.employees+' employee(s) of the month.':'All '+pc.employees+' employee(s) of the month.',next:n?next:'',go,pb:k})});
+  data.forEach(([k,t,next,go])=>{const sec=k==='no_npwp'?'data':'must',g=sec==='data'?'Employee data':'Employee data';if(!pc)return add({g,sec,s:'na',t,txt:d.pc?d.pc.err:''});const n=cnt(k);add({g,sec,s:n?'warn':'ok',t,n,txt:n?n+' of '+pc.employees+' employee(s) of the month.':'All '+pc.employees+' employee(s) of the month.',next:n?next:'',go,pb:k})});
   add({g:'Generate',s:d.run?'ok':'warn',t:'Payroll of the month is generated',txt:d.run?'Run '+(d.run.code||per)+' · status '+d.run.status+'.':'Payroll '+per+' is not generated yet.',next:d.run?'':'Generate it in Monthly Salary.',go:MS});
   if(pc){const n=cnt('not_generated');add({g:'Generate',s:n?'warn':'ok',t:'Every employee of the month is in the payroll',n,txt:n?n+' employee(s) can be paid but are not generated.':pc.generated+' of '+pc.employees+' generated.',next:n?'Generate them in Monthly Salary › Generate.':'',go:MS,pb:'not_generated'})}
   if(pc&&d.run){const n=cnt('thp_negative');add({g:'Results',s:n?'warn':'ok',t:'Take-home pay is above zero',n,txt:n?n+' employee(s) have a take-home pay of zero or less.':pc.generated+' result(s) checked.',next:n?'Check the deductions and loans in Monthly Salary Editor.':'',go:MS,pb:'thp_negative'});
@@ -60,15 +64,28 @@ const vaMon=()=>(typeof xToday==='function'?xToday():new Date().toISOString()).s
    '<li>Before Generate: transactions, new employees, personal data changes and ESS medical claims that are not posted</li><li>Employee data: bank account, NPWP, BPJS TK and BPJS Kesehatan records, basic salary</li>'+
    '<li>Generate: the payroll of the month and the employees who are not in it</li><li>Results: take-home pay of zero or less, THP changed by more than X% vs last month (the special cases open in their own screen)</li><li>Post and after Post: results not posted, PPh 21 final of the leavers</li></ul></section>';
   if(!xLoad(r,clLoad))return xWait(r,title,'Reading the month…');
-  const d=P.d||{},C=clSteps(P.per,d),todo=C.filter(c=>c.s==='warn').length,pc=d.pc&&d.pc.ok?d.pc.v:null,edit=canMenu('/policy_payroll');
+  const d=P.d||{},C=clSteps(P.per,d),todo=C.filter(c=>c.s==='warn'&&(c.sec||'must')==='must').length,pc=d.pc&&d.pc.ok?d.pc.v:null,edit=canMenu('/policy_payroll');
   const pctSel=pc?'<select data-chg="clpct" aria-label="THP change more than" style="margin-left:6px"'+(edit?'':' disabled title="Set in Payroll Policy"')+'>'+pc.pcts.map(o=>'<option value="'+esc(o)+'"'+(+o===pc.pct?' selected':'')+'>'+esc(o)+'%</option>').join('')+'</select>':'';
   const ms=Object.entries(d.ms||{}).map(([k,v])=>k+' '+(v/1000).toFixed(1)+' s').join(' · ');
-  let g='',i=0;const rows=C.map((c,ix)=>{const k=ICO[c.s],head=c.g!==g?(g=c.g,'<tr><td colspan="6" style="background:var(--bg2,#f6f7fb);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em">'+esc(c.g)+'</td></tr>'):'';i++;
-   const canList=c.n&&(c.pb||c.list&&c.list.length),on=P.pan&&P.pan.ix===ix;
-   return head+'<tr'+(on?' style="background:rgba(21,101,192,.06)"':'')+'><td class="mut">'+i+'</td><td class="nowrap '+k[1]+'">'+ic(k[0],15)+' '+k[2]+'</td><td style="font-weight:600">'+esc(c.pct&&pc?c.t.replace('X%',pc.pct+'%'):c.t)+(c.pct?pctSel:'')+'</td><td class="r" style="font-weight:700;'+(c.n&&c.s==='warn'?'color:var(--bad,#c62828)':'')+'">'+(c.n==null||c.n===''?'':c.n)+'</td><td class="small">'+esc(c.txt||'')+(c.next?'<div style="margin-top:3px"><b>Next:</b> '+esc(c.next)+'</div>':'')+'</td>'+
-    '<td class="r nowrap">'+(canList?B(on?'Hide employees':'Show employees','clpan',{sm:1,id:ix})+' ':'')+(c.go&&IDX_R[c.go]&&canMenu(c.go)?B(c.s==='warn'?'Fix in '+lab(c.go):'Open','clgo',{sm:1,id:c.go}):'')+'</td></tr>'+(on?'<tr><td colspan="6" style="padding:0">'+clPanel(r,P,c)+'</td></tr>':'')}).join('');
-  return ph(title,sub)+bar('<span class="small '+(todo?'warn':'ok')+'" style="font-weight:600">'+(todo?todo+' step(s) still to do':'Nothing to do')+'</span><span style="flex:1"></span>'+(ms?'<span class="mut small" title="Time of each part of the check">'+esc(ms)+'</span>':''))+
-   '<section class="card" style="overflow:hidden"><div class="tw"><table><thead><tr><th>#</th><th>Status</th><th>Step</th><th class="r">Count</th><th>Result and what to do</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'};
+  /* the user, 15-12-2026: "fokuskan ke tahapan yg hrs user slskan dan bedakan mana yg data blm complete tp tidak beresiko":
+     1 Must be done before Post (risk to the payroll), 2 Data not complete (no risk to the payroll), 3 To check (not errors) */
+  const SEC=[['must','Must be done before Post','These change the payroll. Finish them from top to bottom; generate again after a change.'],
+   ['data','Data not complete — no risk to the payroll','The payroll is right without them; complete them when you can.'],
+   ['check','To check — not errors','Look at them before Post; they do not stop the payroll.']];
+  const secOf=c=>c.sec||(c.s==='info'?'check':'must'),showOk=!!P.showok;let no=0;
+  const row=(c,ix)=>{const k=ICO[c.s],canList=c.n&&(c.pb||c.list&&c.list.length),on=P.pan&&P.pan.ix===ix,todo_=c.s==='warn';no++;
+   return '<div class="cl-row'+(todo_?' cl-todo':c.s==='ok'?' cl-ok':'')+'"'+(on?' style="background:rgba(21,101,192,.06)"':'')+'><span class="cl-no">'+no+'</span><span class="cl-st '+k[1]+'">'+ic(k[0],15)+' '+k[2]+'</span>'+
+    '<div class="cl-main"><div class="cl-t">'+esc(c.pct&&pc?c.t.replace('X%',pc.pct+'%'):c.t)+(c.pct?pctSel:'')+'</div><div class="small mut">'+esc(c.txt||'')+'</div>'+(c.next?'<div class="small" style="margin-top:2px"><b>Next:</b> '+esc(c.next)+'</div>':'')+'</div>'+
+    '<span class="cl-n'+(c.n&&todo_?' bad':'')+'">'+(c.n==null||c.n===''||c.s==='ok'?'':c.n)+'</span>'+
+    '<span class="cl-b">'+(canList?B(on?'Hide employees':'Show employees','clpan',{sm:1,id:ix})+' ':'')+(c.go&&IDX_R[c.go]&&canMenu(c.go)?B(todo_?'Fix in '+lab(c.go):'Open','clgo',{sm:1,id:c.go,p:todo_?1:0}):'')+'</span></div>'+
+    (on?'<div class="cl-pan">'+clPanel(r,P,c)+'</div>':'')};
+  const secs=SEC.map(([key,t,hint])=>{const L_=C.map((c,ix)=>[c,ix]).filter(([c])=>secOf(c)===key);if(!L_.length)return '';
+   const open=L_.filter(([c])=>c.s==='warn').length,done=L_.filter(([c])=>c.s==='ok').length;let g='',body='';
+   L_.forEach(([c,ix])=>{if(key==='must'&&c.s==='ok'&&!showOk)return;if(c.g!==g){g=c.g;body+='<div class="cl-g">'+esc(c.g)+'</div>'}body+=row(c,ix)});
+   const badge=key==='must'?(open?'<span class="chip c-warn">'+open+' to do</span>':'<span class="chip c-ok">All done</span>'):key==='data'?(open?'<span class="chip">'+open+' to complete</span>':'<span class="chip c-ok">Complete</span>'):'<span class="chip">'+L_.length+'</span>';
+   const fold=key==='must'&&done?'<div class="cl-fold">'+B(showOk?'Hide the '+done+' done step(s)':'Show the '+done+' done step(s)','clshowok',{sm:1})+'</div>':'';
+   return '<section class="card cl-sec cl-'+key+'"><div class="cl-h"><div><h2>'+esc(t)+'</h2><div class="small mut">'+esc(hint)+'</div></div>'+badge+'</div>'+(body||'<p class="small mut" style="margin:6px 0">Nothing to do here.</p>')+fold+'</section>'}).join('');
+  return ph(title,sub)+bar('<span class="small '+(todo?'warn':'ok')+'" style="font-weight:600">'+(todo?todo+' step(s) still to do before Post':'Nothing to do before Post')+'</span><span style="flex:1"></span>'+(ms?'<span class="mut small" title="Time of each part of the check">'+esc(ms)+'</span>':''))+secs};
  /* the employees of a step: a problem of the server, one page at a time, or the list the check already read */
  function clPanel(r,P,c){const n=pgSize(XCL),pg=pst(XCL).pg||1;let rows,total,money=c.pb==='pay_change'||c.pb==='thp_negative';
   if(c.pb){const url='payroll/pre-check?period='+P.per+'&problem='+c.pb+'&page='+pg+'&limit='+n;vaGet(r,P,url,url,'em');if(!P.em||P.emkey!==url&&!P.em.rows)return '<p class="mut small" role="status" style="margin:10px 14px">Loading…</p>';
@@ -77,6 +94,7 @@ const vaMon=()=>(typeof xToday==='function'?xToday():new Date().toISOString()).s
   const H=[['Emp ID'],['Emp Name'],['Company'],['Problem']].concat(c.pb==='pay_change'?[['THP Last Month',1],['THP This Month',1],['Change',1]]:c.pb==='thp_negative'?[['THP',1]]:[]);
   const pgr=pager(XCL,total);return xTable(H,rows.map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td><td>'+esc(x.what||'')+'</td>'+
    (c.pb==='pay_change'?'<td class="r">'+vaAmt(x.last)+'</td><td class="r">'+vaAmt(x.this)+'</td><td class="r">'+vaPct(x.pct)+'</td>':c.pb==='thp_negative'?'<td class="r">'+vaAmt(x.this)+'</td>':'')+'</tr>'),'No employee.')+pgr.html}
+ ACT.clshowok=()=>{const P=xp(XCL);P.showok=!P.showok;render()};
  ACT.clrun=()=>{const P=xp(XCL);P.go=1;P.st='';P.pan=null;P.emkey='';render()};
  ACT.clpan=id=>{const P=xp(XCL);P.pan=P.pan&&P.pan.ix===+id?null:{ix:+id};P.emkey='';P.em=null;pst(XCL).pg=1;render()};
  ACT.clgo=id=>{if(id===MS)xp(MS).per=xp(XCL).per;if(id===XCB)xp(XCB).per=xp(XCL).per;go(id)};
@@ -88,3 +106,5 @@ const vaMon=()=>(typeof xToday==='function'?xToday():new Date().toISOString()).s
  ACT.clopen=()=>{const P=xp(XCL);P.per=xp(MS).per||P.per;P.go=0;P.st='';P.pan=null;go(XCL)};
  {const _v=SRVX[MS];if(_v)SRVX[MS]=function(r){const h=_v.apply(this,arguments);return r===MS&&typeof h==='string'&&canMenu(XCL)?h.replace('</h1>','</h1><div style="margin:6px 0">'+B('Payroll Closing Checklist','clopen',{sm:1,i:'check'})+'</div>'):h}}
 }
+
+{const st=document.createElement('style');st.textContent='.cl-sec{padding:14px 18px;margin-bottom:14px}.cl-sec h2{font-size:16px;margin:0}.cl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}.cl-must{border-left:4px solid var(--warn,#ef6c00)}.cl-data{border-left:4px solid #90a4ae}.cl-check{border-left:4px solid #6366f1}.cl-g{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#6b7280);margin:12px 0 2px}.cl-row{display:grid;grid-template-columns:28px 92px minmax(0,1fr) 60px auto;gap:12px;align-items:center;padding:9px 6px;border-top:1px solid var(--line)}.cl-row.cl-ok{opacity:.75}.cl-no{color:var(--mut,#6b7280);font-size:12px}.cl-st{white-space:nowrap;font-size:13px}.cl-t{font-weight:600}.cl-n{text-align:right;font-weight:700}.cl-n.bad{color:var(--bad,#c62828)}.cl-b{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.cl-pan{border-top:1px solid var(--line);padding:4px 0}.cl-fold{margin-top:8px}@media(max-width:900px){.cl-row{grid-template-columns:24px minmax(0,1fr) 50px}.cl-st{display:none}.cl-b{grid-column:2/-1;justify-content:flex-start}}';document.head.appendChild(st)}
