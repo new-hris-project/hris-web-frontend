@@ -61,6 +61,16 @@ Test otomatis: hris-backend `DinasPartnerHotelTest` 4 OK (baru), `BusinessTripTe
 - Letterhead (kop + logo) tiap perusahaan: Recruitment › Configuration › Letterhead & District. Di lokal baru B01 dan J05.
 - `MAIL_*` di hris-backend (sudah dipakai email lain).
 
-## Observasi
+## Lanjutan 15-12-2026 (malam): voucher diunggah sekali
 
-- Saat Issue hotel voucher, OM masih diminta mengunggah file booking (selain Voucher saat Book). Alur lama, belum diubah.
+Keputusan pengguna: voucher setara dengan GL, jadi diunggah hanya di tahap Book. Di tahap Issue voucher hanya dilihat.
+
+| Hal | Sebelum | Sesudah |
+|---|---|---|
+| Form Issue hotel | wajib unggah "Booking file" lagi | tanpa unggah; voucher dari Book tampil dan bisa dibuka; OM mengisi nomor booking, harga, metode pembayaran |
+| Issue replacement (reschedule hotel voucher) | file booking baru wajib saat Issue | tanpa file; voucher baru diunggah saat Book tanggal baru |
+| Mobile ESS | "Issued booking: Not issued yet" | baris itu tidak ada; file booking lama tetap tampil untuk trip lama |
+
+Kontrak: `PATCH issued_dinas_hotel_passenger` tidak lagi menolak tanpa `files`/`file` (bila dikirim tetap disimpan). `DinasRescheduleService::stage_issue`: file hanya wajib untuk transport (hris-backend dan api-ess sama). Tiket pesawat dan transport lain tidak berubah. Skema DB tidak berubah.
+
+Uji DNS/2026/12/00030 (NADIA, di layar HRIS): Book dengan voucher, pemohon terima, form Issue tanpa kolom unggah, voucher terbuka, Issue berhasil (VCR-00030, Rp 650.000). Issue replacement tanpa file diuji lewat test otomatis `DinasHotelRescheduleTest`, tidak di layar. Mobile: analyze dan test OK, tidak dibuka ulang di simulator.

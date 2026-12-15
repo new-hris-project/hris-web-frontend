@@ -296,7 +296,7 @@
   const rentOnly=isRent(x)&&btEmpty(x.tanggal_pesan)&&!(x.booking_files||[]).length&&btEmpty(x.booking_file_path)&&!CONF[x.confirmation_status];
   if(!rentOnly&&(bk||!btEmpty(x.tanggal_pesan)))o+='<div class="btd-sec"><h5>'+(isRent(x)?'Rental':'Booking')+'</h5>'+bookingSec(r,t,x,h,A,key)+'</div>';
   if(h)o+='<div class="btd-sec"><h5>Rooms</h5>'+roomsSec(r,t,l,x,A,key)+'</div>';
-  if(bk||actPax(x).some(issued))o+='<div class="btd-sec"><h5>'+(h?'Guests &amp; vouchers':isRent(x)?'Passengers':'Passengers &amp; tickets')+'</h5>'+paxTable(r,t,l,x,h,A,key)+'</div>';
+  if(bk||actPax(x).some(issued))o+='<div class="btd-sec"><h5>'+(h?'Guests':isRent(x)?'Passengers':'Passengers &amp; tickets')+'</h5>'+paxTable(r,t,l,x,h,A,key)+'</div>';
   if(!off)o+=tracker(t,x,h);
   return o+'</div>'};
  const mainBtn=(t,x,h,st,key)=>{if(!st||st.wait||st.k==='rooms')return '';
@@ -563,6 +563,9 @@
    go:v=>sendR(r,'PATCH','dinas_hotel_price')({id:x.id,id_round:x.id_current_booking_round,kode_dinas_metode_pembayaran:v.kode_dinas_metode_pembayaran,nomor_booking:String(v.nomor_booking||'').trim(),prices:P.map(p=>({id:p.id,harga:digits(v['harga_'+p.id])}))})})});
 
  /* ---------- 3.2 Issue / Re-Issue / Issue replacement ---------- */
+ /* the voucher of a hotel, to look at (it is uploaded at Book only): the files of the newest upload */
+ const vouchers=x=>{const L=x.booking_files||[],z=L[L.length-1];if(!z)return btEmpty(x.booking_file_path)?[]:[{file_path:'',file_name:'Voucher'}];return L.filter(f=>f.upload===z.upload&&f.group===z.group&&f.uploaded_at===z.uploaded_at)};
+ const voucherView=x=>{const L=vouchers(x);return L.length?'<div class="btd-fg" style="--d:#2563EB;margin:0 0 12px"><div class="fh"><i aria-hidden="true"></i>Voucher</div><div class="fl">'+L.map(f=>'<button type="button" class="btd-file" data-act="btdfile" data-id="'+esc('booked_hotel|'+x.id+'|'+f.file_path)+'">'+ic('eye',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div></div>':''};
  ACT.btdiss=id=>srvWork('Loading…',async()=>{const r=S.v,[h_,rid,pid]=String(id).split('|'),f=find(r,h_+'|'+rid);D(r).menu=null;if(!f)return;const {t,x,h}=f,p=(x.passengers||[]).find(z=>String(z.id)===String(pid));if(!p)return;
   const rent=!h&&isRent(x);
   let ty,al,op=[];try{ty=await types();al=rent?[]:await agents();if(rent)op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type)}catch(e){btOops(e);return}
@@ -571,6 +574,8 @@
   /* a rental car: provider and price first, the number and the file are optional, no travel agent (UAT OM 15-12-2026) */
   const F=[{k:'files',l:doc+' file'+(rent?' (optional)':''),t:'file',multi:repl?1:10,maxMb:5,ext:['pdf'],accept:'.pdf',req:fneed,msg:'Upload the '+doc.toLowerCase()+' file first',w:1,hint:fneed||rent?'PDF only':'PDF only (optional, adds to the current files)'},
    {k:nk,l:L,t:'text',max:50,req:!rent},rp('harga',doc+' price',1)];
+  /* a hotel has no file here: the voucher was uploaded at Book (the user, 15-12-2026) */
+  if(h)F.shift();
   if(rent){F.unshift(...provF(op).map((z,i)=>i?z:Object.assign(z,{req:1,msg:'Provider is required'})))}
   else{if(!h&&!isAir(x))F.push({k:'operator_text',l:'Provider',t:'text',max:150});F.push(...agentF(al))}
   F.push({k:'kode_dinas_metode_pembayaran',l:'Payment Method',t:'sel',req:1,msg:'Please select Payment Method',opts:()=>(ty.payment_methods||[]).map(z=>[z.kode,z.nama])});
@@ -579,9 +584,9 @@
   const ai=agentInit(x),d=Object.assign({[nk]:repl&&!rent?'':p[nk]||'',harga:repl||btEmpty(p.harga)?'':String(Math.round(+p.harga)),operator_text:x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text||'',
    kode_dinas_metode_pembayaran:p.kode_dinas_metode_pembayaran||'',kode_dinas_kelas_maskapai:p.kode_dinas_kelas_maskapai||''},ai,rent?provInit(x):{});
   const ttl=repl?'Issue Replacement: ':iss?'Re-Issue '+(h?'Booking':rent?'Rental Car':'Ticket')+': ':'Issue '+(h?'Booking':rent?'Rental Car':'Ticket')+': ';
-  form({t:ttl+(p.nama||'-'),sub:rent?route(x)+' · '+(repl?newWhen:rowWhen)(x,h):'Upload the '+doc.toLowerCase()+' file (PDF), number and price',w:460,F,d,ok:'Submit Issue',
+  form({t:ttl+(p.nama||'-'),sub:rent?route(x)+' · '+(repl?newWhen:rowWhen)(x,h):h?'Check the voucher, then enter the booking number and price':'Upload the ticket file (PDF), number and price',w:460,F,d,top:h?()=>voucherView(x):null,ok:'Submit Issue',
    go:async v=>{const b={id:p.id,id_round:x.id_current_booking_round,offer_version:x.offer_version,[nk]:String(v[nk]).trim(),harga:digits(v.harga)};
-    const fl=await files64(v.files);if(fl.length)b.files=fl;
+    const fl=h?[]:await files64(v.files);if(fl.length)b.files=fl;
     if(rent)Object.assign(b,provBody(v));else if(!h&&!isAir(x)&&String(v.operator_text||'').trim())b.operator_text=String(v.operator_text).trim();
     if(!rent)if(v.agent!==ai.agent||v.agent==='__other'&&v.travel_agent_text!==ai.travel_agent_text)Object.assign(b,v.agent?agentBody(v):{kode_travel_agent:'',travel_agent_text:''});
     b.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(!h&&isAir(x)&&v.kode_dinas_kelas_maskapai!==d.kode_dinas_kelas_maskapai)b.kode_dinas_kelas_maskapai=v.kode_dinas_kelas_maskapai||'';
