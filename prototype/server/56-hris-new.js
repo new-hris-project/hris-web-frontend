@@ -9,13 +9,14 @@ const XNEW=['/ptkp_change'];
 
 /* ---------- PTKP Changes as in Blue (PPh-21 › PPh-21 Changes › PTKP Changes) ----------
    The proposed PTKP and its Start Year; once a year per employee; it starts on 1 January and is posted after the December payroll
-   (the closing) of the year before (the user, 04-12-2026). Posting ends the old PTKP on 31 December; Unposting puts it back. */
+   (the closing) of the year before (the user, 04-12-2026). Posting ends the old PTKP on 31 December; Unposting puts it back.
+   No Reason any more; the server refuses a second change in the same year (the user, 15-12-2026). */
 const XPTC='/ptkp_change';
 {const y=+TODAY.slice(0,4);
  L(XPTC,{ti:'PTKP Changes',su:'Change of PTKP as in Blue: the proposed PTKP and its Start Year. Once a year per employee; it starts on 1 January and is posted after the December payroll (closing) of the year before.',
   add:'New',q:'Search employee...',tabs:'Open|History',acts:'Approve|Cancel|Delete|Unposting',
-  c:'No#no_ptkp|Nik|Nama|Start Year#tahun|Existing PTKP#ptkp_lama|New PTKP#kode_ptkp|Reason#alasan|Status|Created',
-  f:'Employee*:emp>nik,nama|Proposed PTKP*#kode_ptkp:sel=TK/0,TK/1,TK/2,TK/3,K/0,K/1,K/2,K/3|Start Year*#tahun:text|Reason*#alasan:area'});
+  c:'No#no_ptkp|Nik|Nama|Start Year#tahun|Existing PTKP#ptkp_lama|New PTKP#kode_ptkp|Status|Created',
+  f:'Employee*:emp>nik,nama|Proposed PTKP*#kode_ptkp:sel=TK/0,TK/1,TK/2,TK/3,K/0,K/1,K/2,K/3|Start Year*#tahun:text'});
  NUMMAP[XPTC]=['emp','ptkp','no_ptkp'];
  /* the upload file has only the employee and the new PTKP (the user, 04-12-2026); the server fills in the rest and refuses a row with the same PTKP */
  CFG[XPTC].upF=CFG[XPTC].F.filter(f=>f.type==='emp'||f.k==='kode_ptkp');navAdd30('tax-a',N('PTKP Changes',XPTC))}
