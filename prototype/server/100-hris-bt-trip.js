@@ -134,10 +134,12 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const depart=v=>{const d=btDate(v);if(!d)return '';const n=Math.round((d-today())/864e5);
   const [t,k]=n<0?['Departed '+(-n)+' day'+(n===-1?'':'s')+' ago','red']:n===0?['Departs today','red']:n===1?['Departs tomorrow','red']:n<=3?['in '+n+' days','amber']:['in '+n+' days','grey'];
   const c=BTTONE[k];return '<span style="font-size:11.5px;white-space:nowrap;font-weight:'+(k==='grey'?500:600)+';color:'+(k==='grey'?'#64748B':c[0])+'">'+esc(t)+'</span>'};
- const sumChip=(side,s)=>{if(!s||!s.state||s.state==='not_requested')return '';const S_=side==='transport'?'Transport':'Hotel',open=(+s.active||0)-(+((s.counts||{}).issued)||0),n=open>1?' ('+open+')':'';
+ const sumChip=(side,s)=>{if(!s||!s.state||s.state==='not_requested')return '';const S_=side==='transport'?'Transport':'Hotel',cn=k=>+((s.counts||{})[k])||0,nn=k=>cn(k)>1?' ('+cn(k)+')':'',n=nn(s.state);
+  // A trip can have something to book and, at the same time, a rental car (or an accepted offer) to issue.
+  const also=['not_booked','needs_new_offer'].includes(s.state)&&cn('accepted_awaiting_issue')?btPill('Issue '+side+nn('accepted_awaiting_issue'),'green'):'';
   if(btYes(s.supplier_follow_up)&&['accepted_awaiting_issue','waiting_acceptance'].includes(s.state))return btPill('Cancel '+side+' with supplier','red');
-  return ({not_booked:btPill('Book '+side+n,'blue'),needs_new_offer:btPill('Book '+side+' again','red'),waiting_acceptance:btPill(S_+' waiting'+n,'amber'),
-   accepted_awaiting_issue:btPill('Issue '+side+n,'green'),issued:btPill(S_+' issued','grey')})[s.state]||btPill(S_+': '+s.state,'grey')};
+  return (({not_booked:btPill('Book '+side+n,'blue'),needs_new_offer:btPill('Book '+side+' again','red'),waiting_acceptance:btPill(S_+' waiting'+n,'amber'),
+   accepted_awaiting_issue:btPill('Issue '+side+n,'green'),issued:btPill(S_+' issued','grey')})[s.state]||btPill(S_+': '+s.state,'grey'))+also};
  const listPanel=r=>{const P=st(r),j=P.res,rows=(j&&j.data)||[],af=active(r),om=r===BTOM;
   let body;
   if(!j&&P.busy)body='<div class="bt-emp" role="status">Loading…</div>';
@@ -165,7 +167,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    '<div class="db">'+b+'</div><div class="df">'+B('Reset filters','btclr',{sm:1})+'</div></div></div>'};
  /* ---------- Accommodation & Transport: the queue cards (DinasQueueCards) ---------- */
  const QC=[['needs_booking','To book','Not booked yet','blue','ticket'],['needs_new_offer','Book again','Rejected or city changed','red','replay'],['waiting_acceptance','Waiting for requester','Offer sent, not answered yet','amber','hour'],
-  ['ready_to_issue','To issue','Accepted, enter ticket and price','green','plane'],['supplier_follow_up','Cancellation','Cancel with the supplier','red','money'],['reschedule_to_process','Reschedule','Approved, book the new schedule','amber','eventr']];
+  ['ready_to_issue','To issue','Accepted or rental car, enter the price','green','plane'],['supplier_follow_up','Cancellation','Cancel with the supplier','red','money'],['reschedule_to_process','Reschedule','Approved, book the new schedule','amber','eventr']];
  const queueCards=r=>{const P=st(r),Q=((P.res||{}).summary||{}).queues;if(!Q)return '';const cs=QC.filter(q=>q[0] in Q);if(!cs.length)return '';
   return '<div class="bt-qc">'+cs.map(q=>{const n=+Q[q[0]]||0,on=P.queue===q[0],c=BTTONE[q[3]];
    return '<button type="button" class="bt-q" data-act="btqc" data-id="'+q[0]+'" aria-pressed="'+on+'" title="'+esc(on?'Show all trips':'Show only: '+q[2])+'" style="'+(on?'background:'+c[1]+';border:1.6px solid '+c[3]:'')+'">'+
@@ -228,9 +230,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    const trav=t?(t.nama_employee||(t.candidate&&(t.candidate.nama||t.candidate.nama_lengkap))||''):'',travK=t?(t.nik||t.kode_candidate||''):'';
    const other=t&&trav&&(String(travK)!==String(t.created_by)||trav!==t.nama_requester);
    let item='<b>-</b>';if(f){const i=f.i;item=hot?'<b>'+esc(i.nama_hotel||i.hotel_lainnya||'-')+'</b><i>'+esc(rsaJoin([f.d.nama_destination_city,i.jumlah_kamar?i.jumlah_kamar+' room'+(+i.jumlah_kamar===1?'':'s'):'']))+'</i>':
-    '<b>'+esc(rsaJoin([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' ')])||'-')+'</b><i>'+esc(i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:(f.d.nama_origin_city||'')+' → '+(f.d.nama_destination_city||''))+'</i>'}
+    '<b>'+esc(rsaJoin([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' ')])||'-')+'</b><i>'+esc(i.kode_transport_type==='AIRPLANE'&&i.short_code_origin_location&&i.short_code_destination_location?i.short_code_origin_location+' → '+i.short_code_destination_location:i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:(f.d.nama_origin_city||'')+' → '+(f.d.nama_destination_city||''))+'</i>'}
    const rows=Object.keys(rq).map(k=>{const same=String(og[k]??'')===String(rq[k]??'');
-    return '<tr class="'+(same?'':'x')+'"><td>'+esc(RSL[k]||k)+'</td><td class="o">'+esc(rsaVal(k,og[k]))+'</td><td class="n">'+esc(rsaVal(k,rq[k]))+(same?' <span class="s">no change</span>':'')+'</td></tr>'}).join('');
+    return '<tr class="'+(same?'':'x')+'"><td>'+esc(f&&f.i.kode_transport_type==='RENTAL'&&{departure_at:'Pick up',return_at:'Drop off'}[k]||RSL[k]||k)+'</td><td class="o">'+esc(rsaVal(k,og[k]))+'</td><td class="n">'+esc(rsaVal(k,rq[k]))+(same?' <span class="s">no change</span>':'')+'</td></tr>'}).join('');
    return '<article class="bt-rq" aria-label="'+esc((hot?'Hotel':'Transport')+' reschedule '+(x.id_dinas||''))+'">'+
     '<div class="hd"><div class="av" aria-hidden="true">'+esc(rsaIni(who||nik))+'</div><div class="nm"><b>'+esc(who||nik)+'</b><span>'+esc(rsaJoin(['NIK '+nik,x.id_dinas]))+'</span></div>'+
      '<span class="ch '+(hot?'h':'t')+'">'+ic(hot?'bed':'plane',13)+(hot?'Hotel':'Transport')+'</span></div>'+
