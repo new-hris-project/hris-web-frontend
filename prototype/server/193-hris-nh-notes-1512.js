@@ -52,3 +52,27 @@ const nh193Npwp=()=>{const f=document.getElementById('frm');if(!f)return;const s
  if(n.readOnly!==on){n.readOnly=on;n.placeholder=on?'The 16 digits of the KTP (filled on Save)':'';if(on)n.value=''}};
 document.addEventListener('change',e=>{if(e.target&&e.target.name==='nh_ktpnpwp')nh193Npwp()});
 new MutationObserver(()=>nh193Npwp()).observe(document.body,{childList:true,subtree:true});
+
+/* ---------- 6. BU BPJS Kesehatan › Members: Not registered (the user, 15-12-2026: every Magang has no BPJS Kesehatan) ----------
+ * Rows {npp:'', none:'Yes', reason, co, loc, ploc, lvl, typ} of nppKesMem. A matching row wins over every BU: New Employee
+ * saves the employee as not a member, with the reason of the row (Membership::notRegistered on the server). */
+{const KES='/npp_bpjs_kes',K='nppKesMem',rows=()=>DB[K]=Array.isArray(DB[K])?DB[K]:[];
+ const ck=(t,k,i,R,on,ed)=>'<div class="lbl"><span>'+t+' <span class="mut small">(none ticked = any)</span></span><div class="cks" style="max-height:160px;overflow:auto">'+
+  R.map(x=>'<label><input type="checkbox" data-chg="nr193" data-i="'+i+'" data-k="'+k+'" value="'+esc(x[0])+'"'+(on.includes(x[0])?' checked':'')+(ed?'':' disabled')+'> '+esc(x[1])+'</label>').join('')+'</div></div>';
+ const nrCard=()=>{const ed=canBtn(KES,'Edit'),M=rows(),mine=M.map((m,i)=>[m,i]).filter(([m])=>m.none==='Yes');
+  const CO=refRows('/perusahaan').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]),LO=refRows('/lokasi').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]),LV=refRows('/tingkat_jabatan').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]),
+   TY=refRows('/tipe_karyawan').filter(x=>(x.aktif||'Active')!=='Inactive').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]),RS=refRows('/bpjs_kes_reason').filter(x=>(x.aktif||'Active')!=='Inactive');
+  const one=([m,i],n)=>'<div class="card" style="padding:12px 16px;display:grid;gap:12px"><div class="row jb"><b>Not registered '+(n+1)+'</b>'+(ed?B('Remove','nr193del',{sm:1,i:'trash',id:i}):'')+'</div>'+
+   '<label class="lbl"><span>Reason *</span><select data-chg="nr193r" data-i="'+i+'"'+(ed?'':' disabled')+'><option value="">Choose the reason</option>'+RS.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===m.reason?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>'+
+   ck('Employee Type','typ',i,TY,m.typ||[],ed)+ck('Company','co',i,CO,m.co||[],ed)+ck('Work Location','loc',i,LO,m.loc||[],ed)+ck('Payroll Location','ploc',i,LO,m.ploc||[],ed)+ck('Job Level','lvl',i,LV,m.lvl||[],ed)+'</div>';
+  return '<div style="margin-top:16px">'+card('Not registered (no BPJS Kesehatan)',mine.length+' combination(s) · an employee that matches is not a BPJS Kesehatan member, whatever BU matches (e.g. every Magang by Employee Type)',
+   '<div style="padding:12px 16px;display:grid;gap:12px">'+(mine.length?mine.map(one).join(''):'<div class="mut">No combination yet.</div>')+
+   (ed?'<div class="row" style="gap:8px">'+B('Add combination','nr193add',{sm:1,i:'plus'})+B('Save','nr193save',{sm:1,p:1,i:'check'})+'</div>':'')+'</div>')+'</div>'};
+ CHG.nr193=el=>{const m=rows()[+el.dataset.i];if(!m)return;const s=new Set(m[el.dataset.k]||[]);el.checked?s.add(el.value):s.delete(el.value);m[el.dataset.k]=[...s]};
+ CHG.nr193r=el=>{const m=rows()[+el.dataset.i];if(m)m.reason=el.value};
+ ACT.nr193add=()=>{rows().push({npp:'',none:'Yes',reason:'',co:[],loc:[],ploc:[],lvl:[],typ:[]});render()};
+ ACT.nr193del=id=>{rows().splice(+id,1);render()};
+ ACT.nr193save=()=>{const bad=rows().filter(m=>m.none==='Yes').map((m,n)=>!m.reason?'Not registered '+(n+1)+': choose the reason.':!['co','loc','ploc','lvl','typ'].some(k=>(m[k]||[]).length)?'Not registered '+(n+1)+': tick at least one list.':'').filter(Boolean);
+  if(bad.length)return srvInfo('Not saved',bad);save();render()};
+ const _pg=page;page=function(){const h=_pg.apply(this,arguments);return typeof h==='string'&&S.v===KES&&SRVX[KES]&&!S.drawer&&h.includes('data-chg="nmsel"')?h+nrCard():h};
+}
