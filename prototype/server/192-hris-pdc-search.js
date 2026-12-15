@@ -24,3 +24,7 @@
   h=h.replace(/(<button[^>]*data-act="pdcfclr")/,btn+' $1');if(!h.includes('data-act="pdcgo"'))h=h.replace('<div class="sbox pdc-s">',btn+'<div class="sbox pdc-s">');
   if(!P.open&&!P.go)h=h.replace('No employee matches the filters.','Choose the filters, or type an employee ID or name, then click <b>Search</b> (or press Enter). Nothing is read before Search.').replace(/(<b style="color:var\(--ink\)">)0(<\/b> employees?)/,'$1–$2');
   return h}}
+/* Data Center buttons of other screens (Terminated Employee, contracts, org chart): open the profile of that employee, not
+   the empty search (the user, 15-12-2026) */
+{const o0=ACT.openemp;ACT.openemp=function(id){const P=pst(SRVPDC);if(!P.__all15){P.__all15=1;P.pf={};P.go=0;P.qa=''}
+ const r=o0.apply(this,arguments);const Q=pst(SRVPDC);Q.nik=id;Q.open=true;Q.row=0;render();window.scrollTo(0,0);return r}}
