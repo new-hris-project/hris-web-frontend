@@ -139,10 +139,15 @@ PMOK.xedsave=(o,M)=>{const nik=M.ctx.nik,e=empBy(nik),cur=xp(XED).cur||{},jobs=[
  {const x=(cur.LINK_PAYROLL||{})[nik],want=(o.link===true||o.link==='Yes'||o.link==='true'||o.link==='1')?'Yes':'No';if(x?x.code!==want:want==='No')jobs.push(['LINK_PAYROLL',want,x])}
  if(!jobs.length){S.modal=null;render();toast('Nothing changed.');return}
  if(jobs.some(j=>j[3]!=='end'&&j[2]&&j[2].effective_from&&j[2].effective_from>=o.start)){M.err={start:'The Start Date must be after the start of the record in force ('+jobs.filter(j=>j[2]).map(j=>dfmt(j[2].effective_from)).join(', ')+').'};M.vals=o;render();return}
- xDo(XED,'Saving…',async()=>{for(const [k,code,x,only] of jobs){if(only==='end'){await sapi('PUT','employees/'+e.id+'/records/'+k+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:end||null}});continue}
+ /* a refusal of the server shows under its field and the form stays open (the user, 15-12-2026) */
+ let at='';const fld=(k,f)=>f==='effective_from'?'start':k==='PTKP'?'ptkp':k==='LINK_PAYROLL'?'link':f==='effective_to'?'pph_end':'pph_template';
+ srvWork('Saving…',async()=>{try{for(const [k,code,x,only] of jobs){at=k;if(only==='end'){await sapi('PUT','employees/'+e.id+'/records/'+k+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:end||null}});continue}
    if(x&&!(x.effective_to&&x.effective_to<o.start))await sapi('PUT','employees/'+e.id+'/records/'+k+'/'+x.id,{version:x.version,is_active:true,data:{effective_to:dAdd(o.start,-1)}});
    await sapi('POST','employees/'+e.id+'/records/'+k,{data:Object.assign({code,effective_from:o.start},k==='PPH_TEMPLATE'&&end&&end>=o.start?{effective_to:end}:{})})}
-  if(typeof XRECS!=='undefined')delete XRECS[nik]},()=>'Saved: '+jobs.map(j=>XEDL[j[0]]+(j[3]==='end'?' end date':'')).join(', ')+'. Waiting for approval in Personal Data Change.')};
+  if(typeof XRECS!=='undefined')delete XRECS[nik]}
+  catch(x){const er={};Object.entries(x.errors||{}).forEach(([f,m])=>{const k=fld(at,String(f).split('.').pop());er[k]=er[k]||[].concat(m)[0]});if(!Object.keys(er).length)er[fld(at,'code')]=x.message;
+   return ()=>{M.err=er;M.vals=o;render();toast(esc(Object.values(er)[0]))}}
+  return ()=>{S.modal=null;xp(XED).sel=new Set();xAgain(XED);toast(esc('Saved: '+jobs.map(j=>XEDL[j[0]]+(j[3]==='end'?' end date':'')).join(', ')+'. Waiting for approval in Personal Data Change.'))}}).then(f=>f&&f())};
 /* the menu: one "PPh-21 Employee Define" in place of Employee PTKP, Employee PPh Method and Employee KPP */
 (function(){const walk=L=>{(L||[]).forEach(n=>{if(n.k){n.k=n.k.filter(x=>x.r!=='/employee_template_pph');walk(n.k)}if(n.r===XED)n.l='PPh-21 Employee Define';if(n.r===XKC)n.l='Employee KPP Changes'})};walk(NAV);if(IDX_R[XED])IDX_R[XED].l='PPh-21 Employee Define';if(IDX_R[XKC])IDX_R[XKC].l='Employee KPP Changes';if(CFG[XKC])CFG[XKC].ti='Employee KPP Changes'})();
 /* ---------- Employee KPP Changes (UAT 09-12-2026): every KPP record of all employees, one page from the server; a click opens the
