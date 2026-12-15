@@ -108,9 +108,9 @@ const LETTERS=/^(nama|nama_rekening|emg_name|nama_lengkap|nama_kontak|atas_nama)
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest('#frm')||t.tagName!=='INPUT'||!['text',''].includes(t.type||'text')&&t.type!=='tel')return;const n=t.name||'';if(!n||n==='kode')return;
  // letters only for the names of people: a master (a list with a status, such as Award Type or Department) names a thing, with digits and & ( ) /
  const master=!!(CFG[((typeof S!=='undefined'&&S.drawer)||{}).r]||{}).st;
- let v=t.value,c=v;if(DIGITS.test(n))c=v.replace(/[^\d]/g,'');else if(LETTERS.test(n)&&!master)c=v.replace(/[^A-Za-z\s.'\-,]/g,'');
+ let v=t.value,c=v;if(DIGITS.test(n)&&!LETTERS.test(n))c=v.replace(/[^\d]/g,'');else if(LETTERS.test(n)&&!master)c=v.replace(/[^A-Za-z\s.'\-,]/g,'');
  if(c!==v){const p=t.selectionStart-(v.length-c.length);t.value=c;try{t.setSelectionRange(p,p)}catch(x){}t.classList.add('guard');setTimeout(()=>t.classList.remove('guard'),600)}},true);
-document.addEventListener('focusin',e=>{const t=e.target;if(t.closest&&t.closest('#frm')&&t.tagName==='INPUT'&&DIGITS.test(t.name||''))t.setAttribute('inputmode','numeric')});
+document.addEventListener('focusin',e=>{const t=e.target;if(t.closest&&t.closest('#frm')&&t.tagName==='INPUT'&&DIGITS.test(t.name||'')&&!LETTERS.test(t.name||''))t.setAttribute('inputmode','numeric')});
 
 /* ---------- Mandatory fields across the HRIS: marked with a red * and checked before Save ---------- */
 (function(){const RQ=/^(kode|nama|nik)$|^tanggal_(efektif|mulai|peringatan|award|pengajuan|terminasi)$/;
