@@ -80,13 +80,13 @@
    recNote(isIt?"An interviewer gets the template of the PTK, else of the PTK's recruiter, else the default. Changes apply to interviewers added from now on; interviewers already added keep theirs.":
     "The MCU cover letter lists the template of the PTK, else of the PTK's recruiter, else the default. Letters read the template when they are generated, so changes apply to the next letter.");
   const tabs=isIt?[['scoring','Scale & Rules'],['criteria','Criteria'],['assignment','Assigned To']]:[['exams','Examinations'],['assignment','Assigned To']];
-  return head+'<div>'+top+recTabs(e.tab,tabs,'tptab',r)+(isIt?itBody(r,e):mtBody(r,e))+
+  return head+'<div>'+top+recTabs(e.tab,tabs,'rtptab',r)+(isIt?itBody(r,e):mtBody(r,e))+
    (e.err?'<div class="err" role="alert" style="margin-top:10px">'+esc(e.err)+'</div>':'')+'</div>'};
  /* the template opens as a dialog over the list, as in the old app (not closed by a click outside) */
  const _m79=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rectpl')return _m79();const P=xp(M.r);if(!P.ed)return '';
   return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+page(M.r,P)+'</div><div class="mf">'+B('Cancel','tpback',{id:M.r})+(xBtn(M.r,P.ed.id?'Edit':'Add')?B(P.ed.id?'Save Changes':'Save','tpsave',{p:1,i:'check',id:M.r}):'')+'</div></div></div>'};
  ACT.tpback=r=>{xp(r).ed=null;S.modal=null;render()};
- ACT.tptab=id=>{const [r,t]=id.split('|');harvest(r);E(r).tab=t;render()};
+ /* not tptab: that is the tabs of Salary Template (37q) */ACT.rtptab=id=>{const [r,t]=id.split('|');harvest(r);E(r).tab=t;render()};
  /* Copy From (only for a new template): the scale, rules, guide and the active criteria; for MCU the examinations */
  ACT.tpcopy=r=>{harvest(r);recPick({t:'Copy From',search:async q=>((await rpApi('GET',RMS[r].api+'/dropdown')).data||[]).filter(t=>!q||String(t.nama).toLowerCase().includes(q.toLowerCase())).map(t=>[String(t.id),t.nama+(recYes(t.is_default)?' (Default)':'')]),
   done:async(v,l)=>{try{const s=(await rpApi('GET',RMS[r].api+'/'+v)).data||{},e=E(r),d=e.d;e.copyId=+v;e.copyName=l;

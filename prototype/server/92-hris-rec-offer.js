@@ -35,13 +35,24 @@
   try{let j;try{j=await go()}catch(e){if(/^timeout/.test(e.message))j=await go();else throw e}ctx.cps=j.data||[];ctx.cpsErr=null}
   catch(e){ctx.cpsErr=/^timeout/.test(e.message)?e.message:'HTTP '+(e.status||'no response')+(e.message?': '+e.message:'');if(!ctx.cps)ctx.cps=null}};
  const loadOpt=async(ctx,co)=>{const q=co?'?kode_perusahaan='+enc(co):'';const d=(await rpApi('GET','candidates/'+enc(ctx.kode)+'/cnb-proposals/options'+q)).data||{};if(!co)ctx.opt=d;return d};
+ /* the HRIS settings the placement still misses (the user, 15-12-2026): a warning here, refused at Send to VP HR. Loaded after the page, it
+    asks HRIS through the portal; not asked once the placement is locked */
+ const loadHc=ctx=>{const o=ctx.opt;if(!canC()||!ready(o)||o.penempatan_terkunci){ctx.hc=null;return}
+  const n=ctx.hcN=(ctx.hcN||0)+1;rpApi('GET','candidates/'+enc(ctx.kode)+'/cnb-proposals/cek-penempatan').then(j=>j.data||null,e=>({ran:false,message:e.message,problems:[]}))
+   .then(d=>{if(ctx.hcN!==n||X.ctx()!==ctx)return;ctx.hc=d;render()})};
+ const hcBox=ctx=>{const h=ctx.hc;if(!h||ctx.pl||(ctx.opt||{}).penempatan_terkunci)return '';
+  if(!h.ran)return h.message?K.box('w','Kelengkapan setting di HRIS belum bisa dicek: '+esc(h.message))+B('Cek lagi','rochc',{sm:1,i:'refresh'}):'';
+  const l=h.problems||[];if(!l.length)return '';
+  return K.box('w','<b>'+l.length+' setting HRIS belum cocok untuk penempatan ini.</b> Proposal belum bisa dikirim ke VP HR sampai semuanya beres.<ul style="margin:6px 0 0;padding-left:18px">'+
+   l.map(p=>'<li><b>'+esc(p.bagian)+':</b> '+esc(p.pesan)+(p.menu?' Atur di <b>'+esc(p.menu)+'</b>.':'')+'</li>').join('')+'</ul>')+'<div style="margin:6px 0 12px">'+B('Cek lagi','rochc',{sm:1,i:'refresh'})+'</div>'};
+ ACT.rochc=()=>{const ctx=X.ctx();if(ctx){toast('Mengecek setting HRIS…');loadHc(ctx)}};
  let PT=null;const ptkps=()=>PT||(PT=rpApi('GET','candidate-masters').then(j=>((j.data||{}).tipe_ptkp||[]),()=>{PT=null;return []}));
  X.loaders.push(async ctx=>{const so=X.stepOf(ctx.step),hasCnb=!!so&&(so.s.forms||[]).some(f=>f.jenis_form==='cnb_form'),k=enc(ctx.kode);
   if(ctx.step!=='offering'&&!hasCnb){ctx.cnb=null;return}
   const jobs=[rpApi('GET','candidates/'+k+'/cnb').then(j=>{ctx.cnb=j.data||null},e=>{if(e.status===404){ctx.cnb=null;return}throw e})];
   if(ctx.step==='offering'){jobs.push(rpApi('GET','candidates/'+k+'/offerings').then(j=>{ctx.ofs=j.data||[]},e=>{ctx.ofs=[];toast(esc(e.message),'err')}));
    if(canV())jobs.push(loadCps(ctx),loadOpt(ctx).catch(e=>{ctx.optErr=e.message}),ptkps().then(r=>{ctx.ptkp=r}))}
-  await Promise.all(jobs)});
+  await Promise.all(jobs);if(ctx.step==='offering'&&canV())loadHc(ctx)});
 
  /* ---------- the candidate's C&B form (§4) ---------- */
  const payConf=c=>!!c&&c.status==='confirmed'&&!!c.payroll_confirmed_at;
@@ -268,7 +279,7 @@
  const cnbPending=ctx=>{const c=ctx.cnb;return !!c&&!!c.status&&!payConf(c)};
  const lockTip=p=>p.status==='submitted'?'Menunggu keputusan VP HR.':p.status==='approved'?'Sudah disetujui VP HR. Duplicate untuk mengubah angkanya.':'Versi ini dipakai offer letter. Duplicate untuk mengubah angkanya.';
  const proposalCard=ctx=>{const o=ctx.opt;if(!o&&!ctx.optErr)return '<p class="mut small" role="status">Loading…</p>';
-  let h=placement(ctx);const cps=ctx.cps,n=(cps||[]).length,ag=agreedOf(ctx),wait=(cps||[]).some(p=>p.status==='submitted'),rd=ready(ctx.opt);
+  let h=placement(ctx)+hcBox(ctx);const cps=ctx.cps,n=(cps||[]).length,ag=agreedOf(ctx),wait=(cps||[]).some(p=>p.status==='submitted'),rd=ready(ctx.opt);
   if(ctx.cpsErr)return h+K.box('e','The C&amp;B proposals could not be loaded ('+esc(ctx.cpsErr)+'). 403 = your role lacks hris_web.recruitment.recruitment_cnb_proposal.view in the API; 503 = the API could not reach the access service.')+B('Retry','rocpre',{sm:1,i:'refresh'});
   if(!cps)return h+K.box('g','The C&amp;B proposals have not been loaded yet.')+B('Retry','rocpre',{sm:1,i:'refresh'});
   let hint='';if(canC()){const c=ctx.cnb;
@@ -330,6 +341,9 @@
   let lines='';if(['submitted','approved','revision_requested'].includes(p.status)){lines+='<div class="small">Dikirim '+esc(K.date(p.submitted_at,1))+' oleh '+esc(p.submitted_by_nama||p.submitted_by||'-')+(p.catatan_kirim?': "'+esc(p.catatan_kirim)+'"':'')+'</div>';
    if(p.status!=='submitted')lines+='<div class="small">'+(p.status==='approved'?'Disetujui':'Dikembalikan')+' '+esc(K.date(p.decided_at,1))+' oleh '+esc(p.decided_by_nama||p.decided_by||'-')+(p.catatan_keputusan?': "'+esc(p.catatan_keputusan)+'"':'')+'</div>';
    if(p.status==='revision_requested')lines+='<div class="small" style="color:#B91C1C">Buat versi baru (Duplicate) lalu kirim lagi.</div>'}
+  /* why Send to VP HR is missing (UAT 14-12-2026: a version stayed "Belum dihitung" with no word on the reason) */
+  if(latest&&(p.status||'draft')==='draft'&&!calc&&valid){const o=ctx.opt||{},gap=[!(o.bpjs_tk_mapping&&o.bpjs_tk_mapping.kode)?'BPJS TK':'',!(o.bpjs_kes_mapping&&o.bpjs_kes_mapping.kode)?'BPJS Kes':''].filter(Boolean);
+   lines+='<div class="small" style="color:#B91C1C">Belum bisa dikirim ke VP HR: versi ini belum terhitung lengkap. '+(gap.length?esc(gap.join(' dan '))+' belum punya pemetaan untuk perusahaan dan lokasi payroll ini: atur membership-nya di HRIS (Payroll), atau Ubah perusahaan/lokasi, lalu Edit dan simpan lagi versi ini.':'Buka Edit, lengkapi yang masih kosong, lalu simpan.')+' Tombol Send to VP HR muncul setelah versi terhitung.</div>'}
   if(!valid)lines+='<div class="small" style="color:#B91C1C">Isian Offering berubah ('+esc(p.isian_berubah_teks||'-')+'): '+(p.locked?'buat versi baru (Duplicate)':'Edit lalu simpan, atau buat versi baru')+' supaya dihitung ulang.</div>';
   return '<div class="of-ver'+(valid?'':' bad')+'"><div class="of-v">v'+esc(p.versi)+'</div><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
    (ap?K.chip(ap[0],ap[1]):'')+(ans?K.chip(ans[0],ans[1]):'')+(p.locked?K.chip('Locked','#475569','#F1F5F9'):K.chip('Open','#2563EB'))+(calc?K.chip('Calculated','#16A34A'):K.chip('Belum dihitung','#DC2626'))+(!valid?K.chip('Tidak valid','#DC2626'):'')+'</div>'+

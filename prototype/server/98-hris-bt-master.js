@@ -92,20 +92,21 @@ const BTM={
   const res=P.res||{},rows=res.data||[],pages=Math.max(1,+res.total_page||1),pg=+res.current_page||P.pg;
   const canAdd=xBtn(r,'Add'),canEd=xBtn(r,'Edit'),canDel=!D.noDel&&xBtn(r,'Delete');
   const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search '+esc(D.l.toLowerCase())+'..." value="'+esc(P.q||'')+'" data-recinp="btq" data-r="'+esc(r)+'" aria-label="Search" style="min-width:260px">'+
-   '<span style="flex:1"></span>'+B('Refresh','btref',{i:'refresh',id:r})+(canAdd?' '+B('Add '+D.l,'btadd',{p:1,i:'plus',id:r}):'')+'</div>';
+   '<span style="flex:1"></span>'+B('Refresh','btmref',{i:'refresh',id:r})+(canAdd?' '+B('Add '+D.l,'btadd',{p:1,i:'plus',id:r}):'')+'</div>';
   const H=D.f.map(d=>[d[1],d[2].t==='num']).concat((D.col||[]).map(c=>[c[0]])).concat(D.noStatus?[]:[['Status']]).concat([['Updated'],['']]);
   const tr=(x,i)=>'<tr>'+D.f.map(d=>'<td'+(d[2].t==='num'&&!d[2].fmt?' class="r"':'')+'>'+cell(d,x)+'</td>').join('')+(D.col||[]).map(c=>'<td>'+c[1](x)+'</td>').join('')+
    (D.noStatus?'':'<td>'+btChip(btYes(x.active)?'Active':'Inactive',btYes(x.active)?'c-ok':'c-ba')+'</td>')+
    '<td class="mut small" title="'+esc('Created '+btDT(x.created_at)+(x.created_by?' by '+x.created_by:''))+'">'+esc(btDT(x.updated_at||x.created_at))+(x.updated_by||x.created_by?'<br>'+esc(x.updated_by||x.created_by):'')+'</td>'+
    '<td style="white-space:nowrap">'+(canEd?B('Edit','btedit',{sm:1,id:r+'|'+i}):'')+(canDel?' '+B('Delete','btdel',{sm:1,d:1,id:r+'|'+i}):'')+'</td></tr>';
   const pager='<div class="row" style="justify-content:space-between;gap:8px;margin-top:8px;align-items:center"><label class="mut small">Rows per page <select data-chg="btper" data-r="'+esc(r)+'">'+[10,25,50,100].map(n=>'<option'+(P.per===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
-   '<span class="row" style="gap:8px;align-items:center">'+(pg>1?B('Previous','btpg',{sm:1,id:r+'|'+(pg-1)}):'')+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+(pg<pages?B('Next','btpg',{sm:1,id:r+'|'+(pg+1)}):'')+'</span></div>';
+   '<span class="row" style="gap:8px;align-items:center">'+(pg>1?B('Previous','btmpg',{sm:1,id:r+'|'+(pg-1)}):'')+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+(pg<pages?B('Next','btmpg',{sm:1,id:r+'|'+(pg+1)}):'')+'</span></div>';
   return ph(D.l,D.sub)+(D.note?'<div class="card" role="note" style="padding:10px 14px;margin-bottom:10px;background:#FFFBEB;border-color:#FDE68A;color:#92400E;font-size:13px">'+esc(D.note)+'</div>':'')+bar+'<section class="card" style="overflow:hidden">'+xTable(H,rows.map(tr),P.q?'No '+D.l.toLowerCase()+' matches the search.':'No '+D.l.toLowerCase()+' yet.')+'</section>'+pager};
  const _page98=page;page=function(){const r=S.v;return BTM[r]&&SRV.ready&&S.auth&&canMenu(r)?view(r):_page98.apply(this,arguments)};
  RECINP.btq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;load(r)},400)};
  CHG.btper=el=>{const r=el.dataset.r,P=xp(r);P.per=+el.value;P.pg=1;load(r)};
- ACT.btpg=id=>{const [r,pg]=id.split('|');xp(r).pg=+pg;load(r)};
- ACT.btref=r=>load(r);
+ /* names of their own: 100 uses btpg and btref for the trip list and replaced these (UAT 15-12-2026) */
+ ACT.btmpg=id=>{const [r,pg]=id.split('|');xp(r).pg=+pg;load(r)};
+ ACT.btmref=r=>load(r);
  const rowOf=id=>{const [r,i]=id.split('|');return [r,((xp(r).res||{}).data||[])[+i]]};
 
  /* the form (DialogFormEss<Feature>): Kode once, on Add; a lookup opens the picker of the old app */
@@ -186,7 +187,7 @@ const BTM={
   const canAdd=xBtn(r,'Add'),canEd=xBtn(r,'Edit'),canDel=xBtn(r,'Delete');
   const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search NIK..." value="'+esc(P.q||'')+'" data-recinp="btcq" data-r="'+r+'" aria-label="Search" style="min-width:240px">'+
    '<select data-chg="btcf" data-r="'+r+'" aria-label="Status"><option value="">All status</option><option value="1"'+(P.f==='1'?' selected':'')+'>Active</option><option value="0"'+(P.f==='0'?' selected':'')+'>Inactive</option></select>'+
-   '<span style="flex:1"></span>'+B('Refresh','btref2',{i:'refresh',id:r})+(canAdd?' '+B('Add '+D.l,'btcadd',{p:1,i:'plus',id:r}):'')+'</div>';
+   '<span style="flex:1"></span>'+B('Refresh','btmref2',{i:'refresh',id:r})+(canAdd?' '+B('Add '+D.l,'btcadd',{p:1,i:'plus',id:r}):'')+'</div>';
   const H=D.cols.map(c=>[c[0]]).concat([['Status'],['Updated'],['']]);
   const tr=(x,i)=>'<tr>'+D.cols.map(c=>'<td>'+c[1](x)+'</td>').join('')+'<td>'+btChip(btYes(x.active)?'Active':'Inactive',btYes(x.active)?'c-ok':'c-ba')+'</td>'+
    '<td class="mut small" title="'+esc('Created '+btDT(x.created_at)+(x.created_by?' by '+x.created_by:''))+'">'+esc(btDT(x.updated_at||x.created_at))+(x.updated_by||x.created_by?'<br>'+esc(x.updated_by||x.created_by):'')+'</td>'+
@@ -199,7 +200,7 @@ const BTM={
  CHG.btcf=el=>{const r=el.dataset.r,P=xp(r);P.f=el.value;P.pg=1;load(r)};
  CHG.btcper=el=>{const r=el.dataset.r,P=xp(r);P.per=+el.value;P.pg=1;load(r)};
  ACT.btcpg=id=>{const [r,pg]=id.split('|');xp(r).pg=+pg;load(r)};
- ACT.btref2=r=>load(r);
+ ACT.btmref2=r=>load(r);
  const rowOf=id=>{const [r,i]=id.split('|');return [r,((xp(r).res||{}).data||[])[+i]]};
 
  /* the dialogs */
