@@ -30,7 +30,7 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
   dd.innerHTML=rows.length?rows.map((x,i)=>'<button type="button" role="option" class="es-o'+(i===idx?' on':'')+'" data-esi="'+i+'" aria-selected="'+(i===idx)+'">'+esRow(x.e,x.no,x.name)+'</button>').join('')+
    (hit.length>rows.length?'<div class="mut small es-f">Showing '+rows.length+' of '+hit.length.toLocaleString('id-ID')+' — keep typing to narrow down</div>':'')
    :'<div class="empty">'+(L.length?'No employee found.':'Type the employee ID or name.')+'</div>';place()};
- const choose=i=>{const x=rows[i],el=cur;if(!x||!el)return;el.value=x.o.v;close();quiet=true;try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}finally{quiet=false}};
+ const choose=i=>{const x=rows[i],el=cur;if(!x||!el)return;el.value=x.o.v;el.dataset.eschosen='1';close();quiet=true;try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}finally{quiet=false}};
  const start=el=>{if(quiet||!el||el.tagName!=='INPUT')return;if(!el.getAttribute('list')&&!el.dataset.eslist){if(!(el.dataset.chg&&/search[^]*employee/i.test(el.placeholder||'')))return;el.dataset.esf='1';el.setAttribute('autocomplete','off');cur=el;idx=0;moved=false;draw();return}const L=opts(el);if(!el.dataset.eslist&&!isEmp(L)&&!/employee/i.test(el.placeholder+' '+(el.getAttribute('aria-label')||'')))return;
   if(el.getAttribute('list')){el.dataset.eslist=el.getAttribute('list');el.removeAttribute('list')}el.setAttribute('autocomplete','off');cur=el;idx=0;draw()};
  document.addEventListener('focusin',ev=>start(ev.target));
