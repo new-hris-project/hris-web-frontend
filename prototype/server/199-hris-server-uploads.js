@@ -5,7 +5,7 @@
  * list" with the active codes and names of the masters. The file is read here and all rows are sent at once; the server
  * saves every row through the form (same rules, Personal Data Change or Open for approval) or nothing, and answers each
  * problem with its sheet, row and column. */
-const X199={'/personal_data_center':'pdc','/employee_bpjs_tk':'bpjs-tk','/employee_bpjs_kesehatan':'bpjs-kes','/employee_bank_account':'bank','/cnb_exception':'cnb-diary','/pph_income_master':'pph-income'};
+const X199={'/personal_data_center':'pdc','/employee_bpjs_tk':'bpjs-tk','/employee_bpjs_kesehatan':'bpjs-kes','/employee_bank_account':'bank','/cnb_exception':'cnb-diary','/pph_income_master':'pph-income','/tp_ik_rate':'tp-ik-rate'};
 const x199Head=c=>c.title+(c.type==='date'?' (dd-mm-yyyy)':'')+(c.required?' (*)':'');
 const x199Mk=s=>String(s==null?'':s).toLowerCase().replace(/\(dd-mm-yyyy\)/g,'').replace(/\(\*\)|\*/g,'').replace(/\s+/g,' ').trim();
 const x199Can=r=>!!X199[r]&&typeof xBtn==='function'&&xBtn(r,'Upload');
@@ -31,7 +31,7 @@ function x199Read(T,book){const bad=[],out={};let n=0;const names=Object.keys(bo
   const at={};s.columns.forEach(c=>{const j=H.indexOf(x199Mk(x199Head(c)));if(j<0)bad.push('Sheet '+s.name+': column “'+x199Head(c)+'” is missing. Download the Template again.');else at[c.key]=j});
   if(bad.length)return;
   rows.slice(1).forEach((r,i)=>{const a=Array.from(r||[]);if(!a.some(x=>cellS(x)!==''))return;const rn=(r&&r.rn)||i+2,v={};
-   s.columns.forEach(c=>{const raw=a[at[c.key]];v[c.key]=c.type==='date'?(cellS(raw)===''?'':(upDate(raw)||cellS(raw))):['money','num'].includes(c.type)&&raw&&typeof raw==='object'&&raw.num!=null?String(raw.num):cellS(raw)});
+   s.columns.forEach(c=>{const raw=a[at[c.key]];v[c.key]=c.type==='period'&&raw&&typeof raw==='object'&&upDate(raw)?upDate(raw).slice(0,7):c.type==='date'?(cellS(raw)===''?'':(upDate(raw)||cellS(raw))):['money','num'].includes(c.type)&&raw&&typeof raw==='object'&&raw.num!=null?String(raw.num):cellS(raw)});
    (out[s.name]=out[s.name]||[]).push({row:rn,values:v});n++})});
  if(!bad.length&&!n)bad.push('The file has no data rows under the header of a sheet of the template ('+T.sheets.map(s=>s.name).join(', ')+').');
  return {bad,sheets:out,n}}
