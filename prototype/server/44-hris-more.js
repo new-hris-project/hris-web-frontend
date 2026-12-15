@@ -90,3 +90,24 @@ function xSal1(date,nik){if(XSAL.d[date])return xSal(date);if(!nik)return true;c
   if(!/^\d{4}-\d\d-\d\d$/.test(date)||XSAL.d[date])return _va.apply(this,arguments);const ok=xSal1(date,nik);if(ok!==true)return Object.assign(_va.apply(this,arguments)||{},{tanggal_efektif:ok===false?'The salary of this date is still loading. Save again in a moment.':ok});
   XSAL.d[date]={__one:1};try{return _va.apply(this,arguments)}finally{delete XSAL.d[date]}};
  const _l=srvLoad;srvLoad=function(route){if(route===SKR||route===NEW)XSAL.e={};return _l.apply(this,arguments)}}
+/* Current Employee Salary (the user, 15-12-2026: "tdk ada tombol search, hanya bs loading; ini memberatkan sistem"): choose the
+   status, type an employee ID or name, then Search; the server reads only that page (25) of the chosen status */
+SRVX['/current_salary']=r=>{const P=xp(r);P.cst=P.cst||'Active';const pg=P.cpg||1,lim=25;
+ const head=ph('Current Employee Salary','Salary in force on '+esc(dfmt(TODAY))+' from posted salary decisions and new employees. Choose the status, type an employee ID or name, then Search. Items by criteria and by schedule are added in the payroll.');
+ const bar='<div class="tbar" style="gap:8px"><label class="row small" style="gap:6px">Status<select data-chg="xcsst" aria-label="Status" style="width:auto">'+['Active','Inactive','All'].map(v=>'<option value="'+v+'"'+(P.cst===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+  '<input id="xcsq" data-chg="xcsq" value="'+esc(P.cq||'')+'" placeholder="Search employee, then Enter" aria-label="Search employee" style="max-width:280px">'+B('Search','xcsgo',{sm:1,p:1,i:'srch'})+
+  (P.cres&&P.cres.total!=null?'<span class="mut small">'+P.cres.total+' employee(s)</span>':'')+'<span style="flex:1"></span>'+(xBtn(r,'Export')&&P.cres&&P.cres.rows&&P.cres.rows.length?B('Export','xcsal',{sm:1,i:'dl'}):'')+'</div>';
+ if(!P.cgo)return head+'<section class="card" style="overflow:hidden">'+bar+'<div class="empty">Choose Active, Inactive or All, type an employee ID or name (or leave it empty for all of that status), then Search.</div></section>';
+ const key=[P.cst,P.cq||'',pg].join('|');
+ if(P.ckey!==key){if(P.cbusy!==key){P.cbusy=key;sapi('GET','salaries?date='+TODAY+'&status='+P.cst+'&page='+pg+'&limit='+lim+(P.cq?'&search='+encodeURIComponent(P.cq):'')).then(d=>{P.cres=d;P.cerr=''},e=>{P.cerr=e.message;P.cres=null}).then(()=>{P.ckey=key;P.cbusy='';if(S.v===r)render()})}
+  return head+'<section class="card" style="overflow:hidden">'+bar+'<div class="empty" role="status">Loading from the server…</div></section>'}
+ if(P.cerr)return head+'<section class="card" style="overflow:hidden">'+bar+'<div class="banner" role="alert">'+esc(P.cerr)+'</div></section>';
+ const R=(P.cres.rows||[]).map(x=>{const s=Object.keys(x.items||{}).reduce((a,k)=>a+(indDed37(k)?-1:1)*(+x.items[k]||0),0);return {e:{nik:x.employee_no,nama:x.full_name,department:nmOf('/department',x.department_code)||x.department_code||'',tingkat_jabatan:nmOf('/tingkat_jabatan',x.job_level_code)||x.job_level_code||''},x,s}});P.rows=R;
+ const pages=Math.max(1,Math.ceil((P.cres.total||0)/lim));
+ return head+'<section class="card" style="overflow:hidden">'+bar+
+  xTable([['Employee ID'],['Name'],['Organization'],['Level'],['Salary Template'],['Basic Salary',1],['Individual Items',1],['Total',1]],R.map(z=>'<tr><td><button class="lnk" data-act="xcsdet" data-id="'+esc(z.e.nik)+'" title="Show the current salary">'+esc(z.e.nik)+'</button></td><td>'+esc(z.e.nama)+'</td><td>'+esc(z.e.department)+'</td><td>'+esc(z.e.tingkat_jabatan)+'</td><td>'+esc(nmOf('/template_gaji',z.x.template)||z.x.template||'-')+'</td><td class="r">'+xAmt(z.x.basic)+'</td><td class="r">'+xAmt(z.s)+'</td><td class="r"><b>'+xAmt((+z.x.basic||0)+z.s)+'</b></td></tr>'),'No employee found.')+
+  (pages>1?'<div class="tbar small" style="gap:8px">'+B('Previous','xcspg',{sm:1,id:pg-1,dis:pg<=1})+'<span>Page '+pg+' of '+pages+'</span>'+B('Next','xcspg',{sm:1,id:pg+1,dis:pg>=pages})+'</div>':'')+'</section>'};
+CHG.xcsst=el=>{const P=xp('/current_salary');P.cst=el.value;P.cpg=1;P.cgo=0;P.cres=null;P.ckey='';render()};
+CHG.xcsq=el=>{const P=xp('/current_salary');P.cq=el.value.trim();P.cpg=1;P.cgo=1;P.ckey='';render()};
+ACT.xcsgo=()=>{const P=xp('/current_salary'),i=document.getElementById('xcsq');if(i)P.cq=i.value.trim();P.cpg=1;P.cgo=1;P.ckey='';render()};
+ACT.xcspg=id=>{const P=xp('/current_salary');P.cpg=+id;render()};

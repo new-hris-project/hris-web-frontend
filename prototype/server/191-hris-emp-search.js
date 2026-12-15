@@ -19,7 +19,7 @@ document.addEventListener('input',ev=>{if(!ev.target||ev.target.id!=='umeq')retu
 
 /* 3. every employee box that used a browser datalist: the same list, drawn by HRIS */
 {let cur=null,dd=null,idx=0,rows=[],quiet=false,moved=false;
- const opts=inp=>{if(inp.dataset.chg==='slq'&&window.slRows)return slRows().map(x=>({v:String(x.nik),l:x.nama||''}));if(inp.dataset.esf==='1'){const rn=esRun(inp);if(rn!==undefined)return esRunOpts(inp,rn);return EMP().filter(e=>e&&e.nik).map(e=>({v:String(e.nik),l:e.nama||''}))}const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
+ const opts=inp=>{if(inp.dataset.chg==='slq'&&window.slRows)return slRows().map(x=>({v:String(x.nik),l:x.nama||''}));if(inp.dataset.esf==='1'&&inp.dataset.chg==='xcsq')return esCsOpts(inp);if(inp.dataset.esf==='1'){const rn=esRun(inp);if(rn!==undefined)return esRunOpts(inp,rn);return EMP().filter(e=>e&&e.nik).map(e=>({v:String(e.nik),l:e.nama||''}))}const dl=document.getElementById(inp.dataset.eslist||inp.getAttribute('list')||'');return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'')})):[]};
  const isEmp=L=>L.length>0&&L.slice(0,5).every(o=>/^\d{6,}/.test(o.v));
  const close=()=>{if(dd){dd.remove();dd=null}cur=null};
  const place=()=>{if(!dd||!cur)return;const r=cur.getBoundingClientRect();dd.style.left=Math.max(4,r.left)+'px';dd.style.top=(r.bottom+4)+'px';dd.style.width=Math.min(Math.max(r.width,560),innerWidth-8)+'px';dd.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.min(Math.max(r.width,560),innerWidth-8)-4))+'px'};
@@ -61,3 +61,7 @@ function esRunOpts(inp,run){const q=inp.value.trim();if(!run||q.length<2)return 
  if(c)return c==='wait'?[]:c;ESRUN[k]='wait';
  sapi('GET','payroll/runs/'+run+'/results?limit=8&page=1&search='+encodeURIComponent(q)).then(d=>{ESRUN[k]=((d&&d.rows)||[]).map(x=>({v:String(x.employee_no),l:x.full_name||''}))},()=>{ESRUN[k]=[]})
   .then(()=>{if(document.activeElement===inp&&inp.value.trim().toLowerCase()===q.toLowerCase())inp.dispatchEvent(new Event('input',{bubbles:true}))});return []}
+/* Current Employee Salary: the suggestions are the employees of the chosen status, from the server (the user, 15-12-2026) */
+const ESCS={};
+function esCsOpts(inp){const q=inp.value.trim(),st=(xp('/current_salary').cst||'Active');if(q.length<2)return [];const k=st+'|'+q.toLowerCase(),c=ESCS[k];if(c)return c==='wait'?[]:c;ESCS[k]='wait';
+ sapi('GET','employees?limit=8&page=1&search='+encodeURIComponent(q)+(st==='All'?'':st==='Active'?'&status=Active':'&status='+'Inactive')).then(d=>{ESCS[k]=((d&&d.rows)||[]).map(x=>({v:String(x.employee_no),l:x.full_name||''}))},()=>{ESCS[k]=[]}).then(()=>{if(document.activeElement===inp&&inp.value.trim().toLowerCase()===q.toLowerCase())inp.dispatchEvent(new Event('input',{bubbles:true}))});return []}
