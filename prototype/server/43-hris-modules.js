@@ -4,7 +4,10 @@
 const _srvMaster43=srvMaster;srvMaster=function(route,x,i){const r=_srvMaster43(route,x,i);Object.defineProperty(r,'__k',{value:x.record_key,enumerable:false,configurable:true});return r};
 const xMS=(route)=>(DB[dsOf(route)]||[]).filter(r=>r.aktif!=='Inactive'&&r.status!=='Inactive').map(r=>[String(r.__k||r.kode||r.nama||''),String(r.nama||r.kode||r.__k||'')]).filter(x=>x[0]);
 /* active = only employees not resigned by today (Last SPT, UAT 13-12-2026; a resign date before the join date is of an earlier hire) */
-const xEmps=active=>(DB[SRVPDC]||[]).filter(e=>{if(!active)return true;const g=String(e.tanggal_resign||''),j=String(e.tanggal_bergabung||'');return !g||g<j||g>=TODAY}).map(e=>[e.nik,e.nama]);
+/* active = the list shows active employees only (the user, 15-12-2026: lighter, and most forms are for active employees);
+   recent = also those who left since the first day of the previous month (last pay, offboarding); all = every employee */
+const xEmps=active=>{const from=(()=>{const d=new Date(TODAY.slice(0,7)+'-01T00:00:00');d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'})();
+ return (DB[SRVPDC]||[]).filter(e=>{if(!active||active==='all')return true;const g=String(e.tanggal_resign||''),j=String(e.tanggal_bergabung||''),on=e.status?e.status==='Active':(!g||g<j||g>=TODAY);return on||(active==='recent'&&g!==''&&g>=from)}).map(e=>[e.nik,e.nama])};
 /* a money field shows thousands separators (1.500.000) and sends the plain number (UAT 13-12-2026: Last SPT SPT 13 and 18) */
 const xMoneyOut=v=>{const t=String(v==null?'':v).trim();if(!/^-?\d+(\.\d+)?$/.test(t))return t;const [i,d]=t.split('.');return (+i<0||i.startsWith('-')?'-':'')+i.replace('-','').replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(d&&+d?','+d.replace(/0+$/,''):'')};
 const xMoneyIn=v=>{const t=String(v==null?'':v).trim().replace(/\s/g,'');if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))return t.replace(/\./g,'').replace(',','.');if(/^-?\d+,\d+$/.test(t))return t.replace(',','.');return t};
@@ -52,7 +55,7 @@ function xModule(r){const P=xp(r),m=XMOD[r],t=m.title||srvName(r),lst=!m.process
    (m.buttons.includes('Edit')&&(!m.process||x.status==='Open')?B('Edit','xmedit',{sm:1,id:x.id,r}):'')+(m.buttons.includes('Delete')&&(!(m.process||m.approval)||x.status==='Open')?B('Delete','xmdel',{sm:1,id:x.id,r}):'')+(m.approval&&XFLOW[m.approval]?xFlowBtns(m,x,r):m.process||!m.process?(XNEXT[x.status]||[]).filter(s=>xModBtn(m,x.status,s)).map(s=>B(XWORD[s==='Approved'&&x.status==='Closed'?'Open':s].replace('Unapprove',x.status==='Closed'?'Reopen':'Unapprove'),'xmst',{sm:1,id:x.id+'|'+s,r})).join(''):'')+'</div></td></tr>'),'No records yet.')+
   (n>1?'<div class="tbar">'+B('Previous','xmpg',{sm:1,r,id:pg-1,dis:pg<2})+'<span class="mut small">Page '+pg+' of '+n+'</span>'+B('Next','xmpg',{sm:1,r,id:pg+1,dis:pg>=n})+'</div>':'')+'</section>'}
 CHG.xmq=el=>{xp(el.dataset.r).q=el.value.trim();xp(el.dataset.r).lp=1};ACT.xmpg=(id,b)=>{xp(b.dataset.r).lp=+id;render()};
-const xModForm=(r,x)=>{const m=XMOD[r],rid=srvId(),fields=Object.assign(m.employee&&!x?{employee_no:{type:'emp',required:true,label:'Employee',active:r==='/employee_last_spt'}}:{},m.fields);
+const xModForm=(r,x)=>{const m=XMOD[r],rid=srvId(),fields=Object.assign(m.employee&&!x?{employee_no:{type:'emp',required:true,label:'Employee',active:m.employee_scope||'active'}}:{},m.fields);
  xForm({t:(x?'Edit ':'Add ')+(m.title||srvName(r)),route:r,r,fields,vals:x?x.data:null,note:x&&x.employee_no?x.employee_no+' - '+x.full_name:'',ok:async d=>{const no=d.employee_no;if(!x&&m.employee)delete d.employee_no;
   if(x)await sapi('PUT','modules/records/'+x.id,{version:x.version,data:d});else await sapi('POST','modules/records',Object.assign({collection:r,request_id:rid,data:d},m.employee?{employee_no:no}:{}));return 'Saved on the server.'}})};
 ACT.xmadd=r=>xModForm(r,null);ACT.xmedit=(id,b)=>{const x=xp(b.dataset.r).rows.find(z=>String(z.id)===String(id));if(x)xModForm(b.dataset.r,x)};

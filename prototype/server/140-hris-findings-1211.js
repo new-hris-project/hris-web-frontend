@@ -94,7 +94,7 @@ const x140W={t:0};
    return a+'<td><div class="row" style="gap:4px;flex-wrap:nowrap">'+b.join('')+'</div></td></tr>'});
   return h};
  const emp=no=>(DB[SRVPDC]||[]).find(e=>e.nik===no);
- ACT.x140bknew=()=>{xForm({t:'New Bank Account',route:EBA,r:EBA,fields:Object.assign({employee_no:{type:'emp',required:true,label:'Employee'}},bankF()),vals:{effective_from:today(),account_type:'TAB'},
+ ACT.x140bknew=()=>{xForm({t:'New Bank Account',route:EBA,r:EBA,fields:Object.assign({employee_no:{type:'emp',required:true,label:'Employee',active:'active'}},bankF()),vals:{effective_from:today(),account_type:'TAB'},
   ok:async d=>{const no=d.employee_no,e=emp(no);if(!e)throw Object.assign(new Error('This employee is not found.'),{errors:{employee_no:['This employee is not found.']}});delete d.employee_no;
    await sapi('POST','employees/'+e.id+'/records/BANK',{data:d});return done('The bank account is saved.')}})};
  ACT.x140bk=id=>{const [act,no]=String(id).split('|'),e=emp(no);if(!e)return toast('This employee is not found.','err');
