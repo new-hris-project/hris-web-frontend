@@ -19,7 +19,8 @@ CHG.xpeq=el=>{const P=xp(XED_R);P.q=el.value.trim();P.pg=1;P.ed=null;P.ls=null;x
 /* ---------- Editor ---------- */
 function xedEditor(P,run){
  /* the main page has no employee; a search lists them: the eye only shows, the pencil edits (the user, 14-12-2026) */
- if(!P.q||P.ed)return P.ed?xedCard(P,run):'';
+ /* UAT 14-12-2026 ("clicking it shows no data"): the empty main page now says what to do */
+ if(!P.q||P.ed)return P.ed?xedCard(P,run):'<div class="card empty" role="status" style="padding:24px">'+(run?'Type an employee ID or name in the box above (or choose one from the list that appears) and press Enter: the matching employees of '+esc(pfmt(P.per))+' are listed here. The eye shows the salary of an employee; Edit is in that window.':'The payroll of '+esc(pfmt(P.per))+' is not generated yet: generate it in Monthly Salary first, or choose another month.')+'</div>';
  const list=xTable([[''],['Employee ID'],['Name'],['Company'],['Take home pay',1],['Status']],P.res.rows.map(x=>'<tr'+(P.ed&&P.ed.d.employee_no===x.employee_no?' style="background:var(--sel,#eef4ff)"':'')+'><td style="white-space:nowrap"><button class="icb" data-act="xsvview" data-id="'+x.id+'" aria-label="View '+esc(x.full_name)+'" title="View">'+ic('eye',16)+'</button></td><td class="mut">'+esc(x.employee_no)+'</td><td><b style="font-weight:600">'+esc(x.full_name)+'</b></td><td>'+esc(x.company_code||'')+'</td><td class="r">'+xAmt(x.net)+'</td><td>'+chipFor(x.status)+'</td></tr>'),run?'No employee matches.':'Not generated yet.');
  return (P.ed?xedCard(P,run):'')+'<section class="card" style="overflow:hidden">'+list+xedPager(P,P.res.total,P.ps)+'</section>'}
 ACT.xpeopen=(id,b)=>{const P=xp(XED_R),edit=!!(b&&b.dataset&&b.dataset.edit);srvWork('Loading…',async()=>{const d=await sapi('GET','payroll/runs/'+P.run+'/results/'+id);
