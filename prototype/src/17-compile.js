@@ -6,6 +6,11 @@ function epText(e){return e?e.nama+' · '+e.nik:''}
 function epFind(q,lim){q=String(q||'').toLowerCase().trim();const T=q.split(/\s+/).filter(Boolean),R=[];
  for(const e of epList()){const s=(e.nik+' '+e.nama+' '+(e.posisi||'')+' '+(e.department||'')+' '+(e.nama_perusahaan||'')+' '+(e.kode_perusahaan||'')+' '+(e.lokasi_fisik||'')).toLowerCase();
   if(T.every(t=>s.includes(t))){R.push(e)}}
+ /* the user, 15-12-2026 (typed "sant", saw a whole company): when the ID or the name matches, only those; job title,
+    department, company or location count only when no ID or name matches */
+ const own=R.filter(e=>{const n=(e.nik+' '+e.nama).toLowerCase();return T.every(t=>n.includes(t))});if(own.length)R.splice(0,R.length,...own);
+ /* active employees first (the user, 15-12-2026) */
+ R.sort((a,b)=>(a.status==='Active'?0:1)-(b.status==='Active'?0:1));
  return {n:R.length,rows:R.slice(0,lim||8)}}
 function empPick(f,v,a,err){const e=v?empBy(v):null,id='f_'+f.k;
  return '<div class="ep" data-ep="'+f.k+'"><input type="hidden"'+a+' value="'+esc(v)+'">'+
