@@ -343,3 +343,18 @@ const _xPaySeq=xPay;xPay=function(r){const h=_xPaySeq.apply(this,arguments),P=xp
  return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;const id=(m.match(/data-id="([^"]+)"/)||[])[1];return id==='generate'||K.has(id)?m:''})};
 const _xPayLoadSeq=xPayLoad;xPayLoad=async function(r,P){await _xPayLoadSeq.apply(this,arguments);P.spay=P.spay||{};((P.res||{}).rows||[]).forEach(x=>{P.spay[x.employee_id]=x.payment||{}})};
 Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
+/* one button for Prepare transfer + Confirm payment, and one for Cancel payment + Cancel transfer; Upah and Non Upah stay apart
+ * (the user, 15-12-2026). A month left half way (transferred, not paid) still shows Confirm payment and Cancel transfer */
+function xBoth(r,steps,more){const P=xp(r),run=P.runs.find(x=>x.id===P.run),sel=P.sel.size?[...P.sel]:null;
+ return xDo(r,'Working on the server…',async()=>{let v=run.version,last=null;for(const s of steps){last=await sapi('POST','payroll/runs/'+run.id+'/'+s,Object.assign({version:v},sel?{employees:sel}:{},more||{}));v=last.version}return last},x=>x.employees+' employee(s). Status: '+x.status+'.')}
+const _xpayBoth=ACT.xpay;ACT.xpay=(id,b)=>{const nu=id.endsWith('~nu'),base=nu?id.slice(0,-3):id,sfx=nu?'~nu':'';
+ if(base==='transferpay'){_xpayBoth('transfer'+sfx,b);if(S.modal&&S.modal.ctx){S.modal.t=String(S.modal.t).replace('Prepare transfer','Transfer & pay');S.modal.ok='Transfer & pay';S.modal.ctx=Object.assign({},S.modal.ctx,{both:1});render()}return}
+ if(base==='cancelboth'){_xpayBoth('cancel-payment'+sfx,b);if(S.modal){S.modal.t=String(S.modal.t).replace('Cancel payment','Cancel payment & transfer');S.modal.b='The payment and the prepared transfer are canceled. After that the results can be unposted.';S.modal.ok='Cancel payment & transfer';S.modal.both=1;render()}return}
+ return _xpayBoth(id,b)};
+const _pmBoth=PMOK.xpaydate;PMOK.xpaydate=(o,M)=>{if(!(M.ctx&&M.ctx.both))return _pmBoth(o,M);xBoth(M.ctx.r,['transfer','pay'],Object.assign({date:o.date},M.ctx.nu?{part:'Non Upah'}:{}))};
+const _okBoth=ACT.xpayok;ACT.xpayok=(id,b)=>{const M=S.modal||{};if(!M.both)return _okBoth(id,b);xBoth(M.r||b.dataset.r,['cancel-payment','cancel-transfer'],M.nu?{part:'Non Upah'}:undefined)};
+const _xPayBothV=xPay;xPay=function(r){const h=_xPayBothV.apply(this,arguments);
+ return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;
+  if(/data-id="transfer(~nu)?"/.test(m))return m.replace(/data-id="transfer/,'data-id="transferpay').replace('Prepare transfer','Transfer &amp; pay');
+  if(/data-id="cancel-payment(~nu)?"/.test(m))return m.replace(/data-id="cancel-payment/,'data-id="cancelboth').replace('Cancel payment','Cancel payment &amp; transfer');return m})};
+Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
