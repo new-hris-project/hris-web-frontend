@@ -326,3 +326,20 @@ function xThrInfo(run){if(!run||run.type!=='THR'||!run.employees)return '';const
 function xThrDays(t,cut){const d=+((t&&t.data.prop_days)||0);if(d>0)return d;const y=+String(cut||'').slice(0,4);return y&&((y%4===0&&y%100!==0)||y%400===0)?366:365}
 function xThrCut(P,T){const code=xThrCode(P,T),run=(P.runs||[]).find(x=>x.period===P.per&&x.code===code),t=T.find(x=>x.data.kode===code),old=String((t&&(t.data.tgl_thr||t.data.cutoff))||'');
  return run&&run.cutoff_date?String(run.cutoff_date).slice(0,10):old.slice(0,4)===String(P.per).slice(0,4)?old.slice(0,10):''}
+/* the selected employees show only the next steps of their own sequence (the user, 15-12-2026): Generate → Post → transfer Upah →
+ * payment Upah → transfer Non Upah → payment Non Upah, and back in the reverse order: cancel payment Non Upah → cancel transfer
+ * Non Upah → cancel payment Upah → cancel transfer Upah → Unpost → Ungenerate */
+function xSelKeys(P,run,thr){const K=new Set();
+ for(const id of P.sel){const st=(P.sst||{})[id],p=(P.spay||{})[id]||{},u=p.Upah,nu=p['Non Upah'];
+  if(st==='Processed'){K.add('post');K.add('ungenerate');continue}
+  if(st!=='Posted')continue;
+  if(nu){if(nu==='Transferred'){K.add('pay~nu');K.add('cancel-transfer~nu')}else{K.add('cancel-payment~nu');if(run.nu_payment_date)K.add('bank~nu')}if(u&&u!=='Transferred'&&run.status==='Paid')K.add('bank');continue}
+  if(!u){K.add('unpost');if(['Posted','Transferred','Paid'].includes(run.status))K.add('transfer');continue}
+  if(u==='Transferred'){K.add('pay');K.add('cancel-transfer');continue}
+  K.add('cancel-payment');if(run.status==='Paid')K.add('bank');if(!thr&&['Transferred','Paid'].includes(run.status))K.add('transfer~nu')}
+ return K}
+const _xPaySeq=xPay;xPay=function(r){const h=_xPaySeq.apply(this,arguments),P=xp(r);if(P.st!=='ok'||!P.sel||!P.sel.size)return h;
+ const run=(P.runs||[]).find(x=>x.id===P.run);if(!run||run.is_historical)return h;const K=xSelKeys(P,run,XPAY[r][0]==='THR');
+ return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;const id=(m.match(/data-id="([^"]+)"/)||[])[1];return id==='generate'||K.has(id)?m:''})};
+const _xPayLoadSeq=xPayLoad;xPayLoad=async function(r,P){await _xPayLoadSeq.apply(this,arguments);P.spay=P.spay||{};((P.res||{}).rows||[]).forEach(x=>{P.spay[x.employee_id]=x.payment||{}})};
+Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
