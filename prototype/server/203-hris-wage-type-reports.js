@@ -26,13 +26,13 @@
    if(m.types){const want=P.typeName;const t=want?m.types.find(x=>x.nama===want||x.kode===want):null;if(t)P.typ=t.kode;if(!P.typ||!m.types.some(x=>x.kode===P.typ))P.typ=(m.types[0]||{}).kode||'';P.typeName=''}
    if(isEM(r)&&!P.items)P.items=(m.default_items||[]).slice()},e=>{W.err=e.message}).then(()=>{W.mbusy=0;if(S.v===r)render()})}
  const L2=a=>(a||[]).join(',');
- function q(r){const P=pst(r);return {per:P.per||'',typ:P.typ||'',grp:L2(P.grp),reg:L2(P.reg),co:L2(P.co),loc:L2(P.loc),items:L2(P.items),tab:P.tab||(isEM(r)?'detail':'rekap'),q:P.wq||'',page:+P.pg||1,size:SZ.includes(+P.ps)?+P.ps:25}}
- const url=(r,Q,more)=>(isEM(r)?'reports/employee-movement?items='+enc(Q.items)+'&tab='+Q.tab:'reports/wage-type?menu='+enc(r)+'&tab='+Q.tab+'&type='+enc(Q.typ))+'&period='+Q.per+'&grp='+enc(Q.grp)+'&reg='+enc(Q.reg)+'&co='+enc(Q.co)+'&loc='+enc(Q.loc)+'&q='+enc(Q.q)+'&page='+Q.page+'&size='+Q.size+(more||'');
+ function q(r){const P=pst(r);return {per:P.per||'',typ:P.typ||'',grp:L2(P.grp),reg:L2(P.reg),co:L2(P.co),loc:L2(P.loc),items:L2(P.items),tab:P.tab||(isEM(r)?'detail':'rekap'),q:P.wq||'',sort:P.ws||'group',dir:P.wd||'asc',page:+P.pg||1,size:SZ.includes(+P.ps)?+P.ps:25}}
+ const url=(r,Q,more)=>(isEM(r)?'reports/employee-movement?items='+enc(Q.items)+'&tab='+Q.tab:'reports/wage-type?menu='+enc(r)+'&tab='+Q.tab+'&type='+enc(Q.typ)+(r===REK?'&sort='+Q.sort+'&dir='+Q.dir:''))+'&period='+Q.per+'&grp='+enc(Q.grp)+'&reg='+enc(Q.reg)+'&co='+enc(Q.co)+'&loc='+enc(Q.loc)+'&q='+enc(Q.q)+'&page='+Q.page+'&size='+Q.size+(more||'');
  function xwtLoad(r){const W=ws(r),Q=q(r),key=JSON.stringify(Q);if(W.key===key)return;W.key=key;W.busy=1;W.err='';
   sapi('GET',url(r,Q)).then(d=>{if(W.key!==key)return;W.busy=0;W.d=d;if(d.page&&d.page!==Q.page){pst(r).pg=d.page;W.key=JSON.stringify(q(r))}},e=>{if(W.key===key){W.busy=0;W.err=e.message}}).then(()=>{if(S.v===r)render()})}
- /* every page of the filter (Excel, PDF) */
- async function all(r,tab){const Q=Object.assign(q(r),{page:1,size:2000},tab?{tab}:{});const d=await sapi('GET',url(r,Q,'&export=1'));if(!d.pages)return d;const rows=d.rows.slice();
-  while(Q.page<d.pages){Q.page++;rows.push(...(await sapi('GET',url(r,Q,'&export=1'))).rows)}return Object.assign({},d,{rows})}
+ /* every page of what the screen shows (Excel, PDF): Recap & Detail read the search as typed on the open tab (qby), in the chosen order (the user, 16-12-2026) */
+ async function all(r,tab){const more='&export=1'+(r===REK?'&qby='+q(r).tab:''),Q=Object.assign(q(r),{page:1,size:2000},tab?{tab}:{});const d=await sapi('GET',url(r,Q,more));if(!d.pages)return d;const rows=d.rows.slice();
+  while(Q.page<d.pages){Q.page++;rows.push(...(await sapi('GET',url(r,Q,more))).rows)}return Object.assign({},d,{rows})}
  /* ---- labels ---- */
  const typeOf=(M,k)=>(M.types||[]).find(t=>t.kode===k)||{kode:k,nama:k};
  const nameOf=(L,k)=>((L||[]).find(x=>x.kode===k)||{}).nama||k;
@@ -102,6 +102,8 @@
    (r===REK?'<div class="seg" role="tablist"><button class="'+(tab==='rekap'?'on':'')+'" data-act="xwttab" data-id="rekap" data-r="'+r+'">Recap</button><button class="'+(tab==='detail'?'on':'')+'" data-act="xwttab" data-id="detail" data-r="'+r+'">Detail</button></div>':'')+
    (em?'<div class="seg" role="tablist"><button class="'+(tab==='detail'?'on':'')+'" data-act="xwttab" data-id="detail" data-r="'+r+'">Employee Movement</button><button class="'+(tab==='recap'?'on':'')+'" data-act="xwttab" data-id="recap" data-r="'+r+'">EM Recap</button></div>':'')+
    (r===FUND||(em&&tab==='recap')?'':'<input type="search" data-chg="xwtf" data-r="'+r+'" data-k="wq" value="'+esc(P.wq||'')+'" placeholder="'+(r===REK&&tab==='rekap'?'Search company or location…':'Search Employee ID or name…')+'" aria-label="Search" style="width:220px">')+
+   /* the order works inside the groups: the subtotals per company and location stay */
+   (r===REK?sel(r,'ws',tab==='rekap'?[['group','Order: company and location'],['nik','Order: location code'],['nama','Order: location name'],['thp','Order: THP']]:[['group','Order: company and location'],['nik','Order: Employee ID'],['nama','Order: name'],['thp','Order: THP']],'Order',P.ws||'group')+sel(r,'wd',[['asc','Ascending'],['desc','Descending']],'Direction',P.wd||'asc'):'')+
    B('View','xwtview',{p:1,r,i:'search',dis:em&&!(P.items||[]).length})+'<span style="flex:1"></span>'+B(r===REK?'Excel (Recap + Detail)':'Excel','xwtxl',{i:'dl',r,dis:!P.view||!W.d})+(em?'':B('PDF','xwtpdf',{i:'file',r,dis:!P.view||!W.d}))+'</div>';
   let body;if(!P.view)body='<div class="card empty" role="status">'+(em?'Choose the month, the salary items and the filters, then press View.':'Choose the month, the type and the filters, then press View.')+'</div>';
   else{xwtLoad(r);const d=W.d;if(W.err)body='<div class="banner" role="alert">'+esc(W.err)+'</div>';else if(!d)body='<div class="card empty" role="status">Reading the report from the server…</div>';

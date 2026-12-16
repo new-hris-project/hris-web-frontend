@@ -12,9 +12,10 @@ function xwMeta(r){const W=xwS(r);if(W.meta||W.mbusy)return;W.mbusy=1;sapi('GET'
 function xwLoad(r){const W=xwS(r),q=xwQ(r),key=JSON.stringify(q);if(W.key===key)return;W.key=key;W.busy=1;W.err='';const t0=performance.now();
  sapi('GET',xwUrl(r,q)).then(d=>{if(W.key!==key)return;W.busy=0;W.d=d;W.ms=Math.round(performance.now()-t0);const P=pst(r);if(d.page!==q.page){P.pg=d.page;W.key=JSON.stringify(xwQ(r))}},e=>{if(W.key===key){W.busy=0;W.err=e.message}})
   .then(()=>{if(S.v===r)render()})}
-/* every page of the filter, in the order of the groups (Excel and PDF) */
-async function xwAll(r,tab){const q=Object.assign(xwQ(r),{tab,sort:'group',dir:'asc',size:2000,page:1});let d=await sapi('GET',xwUrl(r,q,'&export=1'));const rows=d.rows.slice();
- while(q.page<d.pages){q.page++;const n=await sapi('GET',xwUrl(r,q,'&export=1'));rows.push(...n.rows)}return Object.assign({},d,{rows})}
+/* every page of what the screen shows (Excel and PDF): the search as typed on the open tab (qby), in the chosen order with the
+ * subtotals of the groups (the user, 16-12-2026) */
+async function xwAll(r,tab){const by=xwQ(r).tab,q=Object.assign(xwQ(r),{tab,size:2000,page:1}),qb='&qby='+by;let d=await sapi('GET',xwUrl(r,q,'&export=1'+qb));const rows=d.rows.slice();
+ while(q.page<d.pages){q.page++;const n=await sapi('GET',xwUrl(r,q,'&export=1'+qb));rows.push(...n.rows)}return Object.assign({},d,{rows})}
 const xwLine=v=>v.map(nCell).join('');
 const xwTot=(l,v,span,cls)=>'<tr class="'+(cls||'sub')+'"><td></td><td colspan="'+span+'"><b>'+esc(l)+'</b></td>'+v.map(x=>'<td class="r num"><b>'+rpN(x)+'</b></td>').join('')+'</tr>';
 /* the rows of a table body: group headers where a company or location starts (continued at the top of a page), subtotals where it ends */
@@ -46,7 +47,7 @@ function xwView(r){const kind=xwKind(r),P=pst(r),W=xwS(r),title=xwRep(r);P.tab=P
  let body;if(!P.wview)body='<div class="card empty" role="status">Choose the month and the category, then press View.</div>';
  else{xwLoad(r);const d=W.d;if(W.err)body='<div class="banner" role="alert">'+esc(W.err)+'</div>';
   else if(!d)body='<div class="card empty" role="status">Reading the report from the server…</div>';
-  else body=(W.busy?'<div class="mut small" role="status" style="margin-bottom:6px">Reading…</div>':'')+(d.inc.length||!d.employees?'':rpNote('No salary component of type "'+kind+'" has an amount in this month.'))+xwCard(r,d,P,(P.ws||'group')==='group'&&(P.wd||'asc')==='asc',xwPager(r,d))}
+  else body=(W.busy?'<div class="mut small" role="status" style="margin-bottom:6px">Reading…</div>':'')+(d.inc.length||!d.employees?'':rpNote('No salary component of type "'+kind+'" has an amount in this month.'))+xwCard(r,d,P,true,xwPager(r,d))}
  return ph(title,sub)+bar+body}
 const _page200=page;page=function(){const r=S.v;if(SRV.me&&SRV.ready&&XWG.includes(r)){if(typeof xClear==='function')xClear();return xwView(r)}return _page200.apply(this,arguments)};
 /* opened again: the filters stay, the report is read again only after View */
