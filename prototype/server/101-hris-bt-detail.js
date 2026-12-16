@@ -513,12 +513,12 @@
   F.push(...agentF(al));
   if(LO.o)F.push({k:'origin_location',l:'Origin '+LN+' ('+(l.nama_origin_city||'-')+')',t:'sel',req:1,msg:'Pick the origin '+LN,opts:()=>LO.o.map(z=>[z.kode,'('+(z.short_code||'')+') '+z.nama])});
   if(LO.d)F.push({k:'destination_location',l:'Destination '+LN+' ('+(l.nama_destination_city||'-')+')',t:'sel',req:1,msg:'Pick the destination '+LN,opts:()=>LO.d.map(z=>[z.kode,'('+(z.short_code||'')+') '+z.nama])});
-  /* the order date of a hotel is the day of this click (15-12-2026) */
+  /* the order date of a hotel is the day of this click (15-12-2026); of a flight it starts as today and OM may change it (16-12-2026) */
   if(!h)F.push({k:'tanggal_pesan',l:rebook?'Rebook date':'Order date',t:'date',req:h||rebook,msg:rebook?'Rebook date is required':'Order date is required'});
   F.push({k:'files',l:h?'Voucher':'Booking file',t:'file',multi:10,maxMb:5,ext:['pdf','jpg','jpeg','png','webp'],accept:'.pdf,.jpg,.jpeg,.png,.webp',req:!rebook,msg:h?'Upload the voucher first':'Select the booking file first',w:1,
    hint:rebook?'PDF / JPG / PNG / WEBP (optional, keeps the current file)':'PDF / JPG / PNG / WEBP'});
   const d=Object.assign({kode_operator:x.kode_operator||x.kode_operator_requested||'',
-   tanggal_pesan:rebook?btYmd(new Date()):ymdOf(x.tanggal_pesan)},agentInit(x),!h&&!isAir(x)?provInit(x):{});
+   tanggal_pesan:btYmd(new Date())},agentInit(x),!h&&!isAir(x)?provInit(x):{});
   form({t:cardTitle(x,h),sub:rowWhen(x,h)+' · '+btTraveller(t),w:600,F,d,top,ok:no?'Send new offer':rebook?'Re-Book':'Book '+w,
    extra:()=>'<div class="bt-sum" style="grid-template-columns:1fr;margin:12px 0 0"><div style="font-size:11px;font-weight:700;color:#64748B">WHAT HAPPENS NEXT</div><div style="font-size:12.5px">1. The '+who+' gets this offer and accepts or rejects it.<br>2. Once accepted, you issue the '+(h?'booking':'ticket')+' and enter the price.</div></div>'+
     '<p class="mut small" style="margin:8px 0 0">The '+who+' answers this '+w+' only.</p>',
