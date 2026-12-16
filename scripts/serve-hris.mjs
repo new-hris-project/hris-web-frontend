@@ -47,6 +47,12 @@ const answer = (res, status, message) => { if (res.headersSent) { res.destroy();
 const PASS = ['accept', 'accept-encoding', 'content-type', 'content-length', 'cookie', 'origin', 'sec-fetch-site', 'user-agent', 'x-csrf-token'];
 // the bridge for ESS (exit clearance and exit interview) and the recruitment portal: on only with HRIS_BRIDGE=on in the backend
 const BRIDGE = /^\/hris-(ess|bridge)\/[a-z0-9/_-]+(\?[^#]*)?$/i;
+// the next requests go to the other PHP processes while this one works; the file is served as soon as it is done
+function settle(w, port) {
+  let done = false; const free = () => { if (!done) { done = true; busy[w]--; } };
+  const q = http.get({ host: HOST, port, path: '/robots.txt', timeout: 300000 }, (r) => { r.resume(); r.on('close', free); });
+  q.on('timeout', () => q.destroy()); q.on('error', free);
+}
 function proxy(req, res) {
   if (+req.headers['content-length'] > (UAT && req.url === '/hris-api/uat/save' ? 32 : /^\/hris-api\/business-trip\//.test(req.url) ? 16 : 2) * MB) { answer(res, 413, 'This is too large.'); req.resume(); return; }
   if (req.headers['transfer-encoding']) { answer(res, 411, 'Send the length of the data.'); req.resume(); return; }
@@ -64,10 +70,12 @@ function proxy(req, res) {
   if (/^\/hris-ess\/role-holders(\?|$)/.test(req.url) && req.headers['x-service-key'] !== undefined) headers['x-service-key'] = req.headers['x-service-key'];
   // API v1 for the other applications (full-api): their key, and the tag of a cached master answer
   if (/^\/hris-api\/v1\//.test(req.url)) for (const h of ['x-service-key', 'if-none-match']) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
-  busy[w]++; let done = false; const free = () => { if (!done) { done = true; busy[w]--; } };
+  // after some answers PHP still sends the emails (header x-hris-working): the process stays busy here until it answers a small file
+  busy[w]++; let done = false, working = false; const free = () => { if (!done) { done = true; if (working) settle(w, port); else busy[w]--; } };
   res.on('close', free);
   const up = http.request({ host: HOST, port, method: req.method, path: req.url, headers, timeout: 130000 }, (r) => {
     const out = { ...r.headers }; delete out['x-powered-by']; delete out.connection; delete out.host;
+    working = out['x-hris-working'] === '1'; delete out['x-hris-working'];
     if (!out['permissions-policy']) out['permissions-policy'] = SAFE['permissions-policy'];
     res.writeHead(r.statusCode, out); r.pipe(res);
   });

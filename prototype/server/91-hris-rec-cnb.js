@@ -4,7 +4,7 @@
 {const enc=encodeURIComponent,K=window.RCNB={};
  {const st=document.createElement('style');st.textContent=
   '.cb-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}'+
-  '.cb-box{border-radius:10px;padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}'+
+  '.cb-box{border-radius:10px;padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}.cb-box>svg{flex:none}'+
   '.cb-box.i{background:#EFF6FF;color:#1D4ED8}.cb-box.w{background:#FFFBEB;color:#B45309}.cb-box.e{background:#FEF2F2;color:#B91C1C}.cb-box.g{background:#F1F5F9;color:#475569}.cb-box.ok{background:#F0FDF4;color:#15803D}'+
   '.cb-sec{border:1px solid var(--line);border-left:4px solid var(--c,#2F6FED);border-radius:12px;margin-bottom:12px;overflow:hidden;background:var(--card,#fff)}'+
   '.cb-sh{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#F8FAFC;border-bottom:1px solid var(--line);cursor:default}.cb-sh b{font-size:13.5px}.cb-sh .s{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--c)}'+
@@ -38,9 +38,9 @@
   const sg=d>0?'+':d<0?'−':'±',cl=d>0?'u':d<0?'d':'';
   return '<span class="cb-var '+cl+'">'+sg+' '+rpx(d)+(cur?'<small>'+sg+K.pct(Math.abs(d)/Math.abs(cur)*100)+'%</small>':'')+'</span>'};
  /* the Basic Salary : Performance Allowance proportion (§6.9): I01 and I31, proposal */
- K.prop=(code,i01,i31)=>{if(code!=='I01'&&code!=='I31')return '';i01=N(i01);i31=N(i31);if(i01==null||i31==null||i01+i31<=0)return '';
+ K.prop=(code,i01,i31,en)=>{if(code!=='I01'&&code!=='I31')return '';i01=N(i01);i31=N(i31);if(i01==null||i31==null||i01+i31<=0)return '';
   const part=code==='I01'?i01:i31;
-  return '<span class="cb-pill" title="'+esc('Proporsi Basic Salary : Tunjangan Prestasi (Proposal)\nI01 '+rpx(i01)+' + I31 '+rpx(i31)+' = '+rpx(i01+i31))+'">'+K.pct(part/(i01+i31)*100)+'%</span>'};
+  return '<span class="cb-pill" title="'+esc((en?'Basic Salary : Tunjangan Prestasi proportion (Proposal)':'Proporsi Basic Salary : Tunjangan Prestasi (Proposal)')+'\nI01 '+rpx(i01)+' + I31 '+rpx(i31)+' = '+rpx(i01+i31))+'">'+K.pct(part/(i01+i31)*100)+'%</span>'};
  K.chip=(t,c,bg)=>'<span class="cb-chip" style="color:'+c+';background:'+(bg||c+'1a')+'">'+esc(t)+'</span>';
  K.box=(k,html,icon)=>'<div class="cb-box '+k+'">'+ic(icon||(k==='e'||k==='w'?'alert':'info'),15)+'<div>'+html+'</div></div>';
 
@@ -57,39 +57,41 @@
 
  /* ---------- the note dialog of the new flow (§0.5): optional date, reason and note, then a second confirmation ---------- */
  let ND=null;
- /* o={t,msg,body (html),color,action,date (label),dateMin,reason (kategori),noteLabel,noteReq,hint,confirm:{t,msg},go(note,reason,date)} */
+ /* o={t,msg,body (html),color,action,date (label),dateMin,reason (kategori),noteLabel,noteReq,hint,confirm:{t,msg},go(note,reason,date),en (dialog words in English: C&B Approval)} */
+ const ND_ID={reason:'Alasan',pick:'Pilih',note:'Catatan',opt:'(opsional)',cancel:'Batal',busy:'Menyimpan…',save:'Simpan',date:'Tanggal',req:' wajib diisi.',min:' tidak boleh sebelum '},
+  ND_EN={reason:'Reason',pick:'Choose',note:'Note',opt:'(optional)',cancel:'Cancel',busy:'Saving…',save:'Save',date:'Date',req:' is required.',min:' cannot be before '},ndw=d=>d.en?ND_EN:ND_ID;
  K.note=o=>{ND=Object.assign({v:{},e:{}},o);S.modal={k:'rcnote'};render();const me=ND;
   if(o.reason)rpApi('GET','alasan/dropdown?kategori='+enc(o.reason)).then(j=>{if(ND===me){me.rs=j.data||[];render()}},()=>{if(ND===me){me.rs=[];render()}})};
- {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rcnote'||!ND)return _m();const d=ND,v=d.v,c=d.color||'#2563EB',r=(d.rs||[]).find(a=>a.kode===v.alasan),req=d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1));
+ {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rcnote'||!ND)return _m();const d=ND,W=ndw(d),v=d.v,c=d.color||'#2563EB',r=(d.rs||[]).find(a=>a.kode===v.alasan),req=d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1));
    const lab=(t,e,html)=>'<label style="display:block;margin-top:10px"><span style="display:block;font-size:12.5px;margin-bottom:3px">'+t+'</span>'+html+(e?'<span class="err" style="display:block;font-size:11.5px">'+esc(e)+'</span>':'')+'</label>';
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(440px,100%)"><div class="mh">'+
     '<div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:'+c+'1a;color:'+c+'">'+ic(d.icon||'check',18)+'</span>'+
     '<div style="min-width:0"><h2 id="mdt" style="font-size:17px;font-weight:700;margin:0">'+esc(d.t)+'</h2><p class="mut small" style="margin:3px 0 0;line-height:1.45">'+esc(d.msg||'')+'</p></div></div>'+(d.body||'')+
     (d.date?lab(esc(d.date)+' <span style="color:#DC2626">*</span>',d.e.date,'<input type="date" data-recinp="rcnv" data-k="date" min="'+esc(d.dateMin||'')+'" value="'+esc(v.date||'')+'" style="width:100%"'+(d.busy?' disabled':'')+'>'):'')+
-    (d.reason?lab('Alasan <span style="color:#DC2626">*</span>',d.e.alasan,!d.rs?'<span class="mut small">Loading…</span>':'<select data-chg="rcnv" data-k="alasan" style="width:100%"'+(d.busy?' disabled':'')+'><option value="">Pilih</option>'+
+    (d.reason?lab(W.reason+' <span style="color:#DC2626">*</span>',d.e.alasan,!d.rs?'<span class="mut small">Loading…</span>':'<select data-chg="rcnv" data-k="alasan" style="width:100%"'+(d.busy?' disabled':'')+'><option value="">'+W.pick+'</option>'+
       d.rs.map(a=>'<option value="'+esc(a.kode)+'"'+(v.alasan===a.kode?' selected':'')+'>'+esc(a.nama)+'</option>').join('')+'</select>'):'')+
-    lab(esc(d.noteLabel||'Catatan')+(req?' <span style="color:#DC2626">*</span>':' <span class="mut">(opsional)</span>'),d.e.note,'<textarea data-recinp="rcnv" data-k="note" rows="3" placeholder="'+esc(d.hint||'')+'" style="width:100%"'+(d.busy?' disabled':'')+'>'+esc(v.note||'')+'</textarea>')+
+    lab(esc(d.noteLabel||W.note)+(req?' <span style="color:#DC2626">*</span>':' <span class="mut">'+W.opt+'</span>'),d.e.note,'<textarea data-recinp="rcnv" data-k="note" rows="3" placeholder="'+esc(d.hint||'')+'" style="width:100%"'+(d.busy?' disabled':'')+'>'+esc(v.note||'')+'</textarea>')+
     (d.err?'<div class="err" role="alert" style="margin-top:8px">'+esc(d.err)+'</div>':'')+
-    '</div><div class="mf">'+B('Batal','rcnx',{dis:d.busy})+B(d.busy?'Menyimpan…':(d.action||'Simpan'),'rcngo',{p:1,dis:d.busy}).replace('class="btn p"','class="btn p" style="background:'+c+';border-color:'+c+'"')+'</div></div></div>'}}
+    '</div><div class="mf">'+B(W.cancel,'rcnx',{dis:d.busy})+B(d.busy?W.busy:(d.action||W.save),'rcngo',{p:1,dis:d.busy}).replace('class="btn p"','class="btn p" style="background:'+c+';border-color:'+c+'"')+'</div></div></div>'}}
  RECINP.rcnv=el=>{if(ND){ND.v[el.dataset.k]=el.value;ND.e[el.dataset.k]=''}};
  CHG.rcnv=el=>{if(ND){ND.v[el.dataset.k]=el.value;ND.e[el.dataset.k]='';render()}};
  const ndClose=()=>{ND=null;S.modal=null;render()};
  ACT.rcnx=()=>{if(ND&&!ND.busy)ndClose()};
- ACT.rcngo=()=>{const d=ND;if(!d||d.busy)return;const v=d.v,note=String(v.note||'').trim(),E={},r=(d.rs||[]).find(a=>a.kode===v.alasan);
-  if(d.date&&!v.date)E.date=(d.date||'Tanggal')+' wajib diisi.';else if(d.date&&d.dateMin&&v.date<d.dateMin)E.date=(d.date||'Tanggal')+' tidak boleh sebelum '+rpDate(d.dateMin)+'.';
+ ACT.rcngo=()=>{const d=ND;if(!d||d.busy)return;const W=ndw(d),v=d.v,note=String(v.note||'').trim(),E={},r=(d.rs||[]).find(a=>a.kode===v.alasan);
+  if(d.date&&!v.date)E.date=(d.date||W.date)+W.req;else if(d.date&&d.dateMin&&v.date<d.dateMin)E.date=(d.date||W.date)+W.min+rpDate(d.dateMin)+'.';
   if(d.reason&&!v.alasan)E.alasan='Select a reason.';
-  if((d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1)))&&!note)E.note=(d.noteLabel||'Catatan')+' wajib diisi.';
+  if((d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1)))&&!note)E.note=(d.noteLabel||W.note)+W.req;
   d.e=E;if(Object.keys(E).length){render();return}
   const run=async()=>{d.busy=true;d.err='';S.modal={k:'rcnote'};render();try{const j=await d.go(note||null,v.alasan||null,v.date||null);if(ND!==d)return;ND=null;S.modal=null;if(j!==false)toast(esc(j&&j.message||'Data saved successfully'));if(d.after)d.after(j);else render()}
    catch(e){if(ND!==d)return;d.busy=false;d.err=e.message;render()}};
-  if(d.confirm)recAsk({t:d.confirm.t,msg:esc(d.confirm.msg),ok:d.action||'Simpan',d:d.color==='#DC2626',go:run});else run()};
+  if(d.confirm)recAsk({t:d.confirm.t,msg:esc(d.confirm.msg),ok:d.action||W.save,d:d.color==='#DC2626',go:run});else run()};
 
  /* ---------- Detail membership (§5.4) ---------- */
  let MB=null;
  K.membership=m=>{MB=m||{};S.modal={k:'rcmem'};render()};
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rcmem')return _m();const m=MB||{};
    const row=(l,x)=>'<div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px"><span style="width:170px;flex:none;color:var(--mut)">'+l+'</span><span>'+
-    (!x||!x.kode?'<span style="color:#DC2626">Belum di-mapping payroll</span>':esc(x.kode)+(x.nama?' · '+esc(x.nama):' <i class="mut"> · nama belum diisi di master</i>'))+'</span></div>';
+    (x&&x.tidak_terdaftar?'Tidak didaftarkan<small class="mut"> · tipe karyawan ini tanpa BPJS Kesehatan</small>':!x||!x.kode?'<span style="color:#DC2626">Belum di-mapping payroll</span>':esc(x.kode)+(x.nama?' · '+esc(x.nama):' <i class="mut"> · nama belum diisi di master</i>'))+'</span></div>';
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(560px,100%)"><div class="mh"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">Detail membership</h2>'+
     '<p class="mut small" style="margin:2px 0 10px">Dari mapping payroll: perusahaan, lokasi payroll, tingkat jabatan dan tipe karyawan. Kode · nama.</p>'+
     [['Jamsostek template','jamsostek_template'],['Jamsostek NPP','jamsostek_npp'],['BPJS template','bpjs_template'],['BPJS NPP','bpjs_npp'],['PPh template','pph_template'],['KPP','kpp']].map(([l,k])=>row(l,m[k])).join('')+
@@ -101,15 +103,15 @@
  K.ieLoad=(kode,force)=>{const c=IE[kode];if(c&&!force&&c.st!=='err')return c.p;const me=IE[kode]={st:'load'};
   me.p=rpApi('GET','candidates/'+enc(kode)+'/internal-equity').then(j=>{if(IE[kode]===me){me.st='ok';me.d=j.data||{}}},()=>{if(IE[kode]===me)me.st='err'}).then(()=>{if(IE[kode]===me&&me.redraw)me.redraw()});return me.p};
  const upText=d=>d&&d.uploaded_at?'Uploaded '+K.date(d.uploaded_at,1)+(d.uploaded_by_nama||d.uploaded_by?' by '+(d.uploaded_by_nama||d.uploaded_by):''):'Not uploaded yet';
- K.ieTable=d=>{const g=(d&&d.groups)||[];if(!g.length)return K.box('g','No Internal Equity uploaded yet.');
+ K.ieTable=(d,en)=>{const g=(d&&d.groups)||[];if(!g.length)return K.box('g','No Internal Equity uploaded yet.');
   const m=v=>N(v)==null?'–':rpx(v);
-  return g.map(x=>'<div class="cb-ie"><h4>'+esc(x.kelompok||'-')+'</h4><table class="cb-t"><thead><tr><th>Keterangan</th><th>GP</th><th>TP</th><th>GP + TP</th></tr></thead><tbody>'+
+  return g.map(x=>'<div class="cb-ie"><h4>'+esc(x.kelompok||'-')+'</h4><table class="cb-t"><thead><tr><th>'+(en?'Description':'Keterangan')+'</th><th>GP</th><th>TP</th><th>GP + TP</th></tr></thead><tbody>'+
    (x.rows||[]).map(r=>'<tr><td>'+esc(r.keterangan||'-')+'</td><td>'+m(r.gp)+'</td><td>'+m(r.tp)+'</td><td><b>'+m(r.gp_tp)+'</b></td></tr>').join('')+'</tbody></table></div>').join('')};
  /* the read-only card (version dialog, sheet, C&B approval) */
- K.ieCard=(kode,redraw)=>{if(!IE[kode])K.ieLoad(kode);const me=IE[kode];if(redraw)me.redraw=redraw;
+ K.ieCard=(kode,redraw,en)=>{if(!IE[kode])K.ieLoad(kode);const me=IE[kode];if(redraw)me.redraw=redraw;
   return '<div class="rs-card"><div class="rs-ch">'+ic('chart',16)+'<b>Internal Equity</b></div>'+
    (me.st==='load'?'<p class="mut small" role="status">Loading…</p>':me.st==='err'?K.box('e','Internal Equity cannot be loaded.'):
-    '<p class="mut small" style="margin:0 0 10px">Salary ranges to compare this proposal with. '+esc(upText(me.d))+'.</p>'+K.ieTable(me.d))+'</div>'};
+    '<p class="mut small" style="margin:0 0 10px">Salary ranges to compare this proposal with. '+esc(upText(me.d))+'.</p>'+K.ieTable(me.d,en))+'</div>'};
  /* the side panel with the template and the upload */
  let IP=null;
  K.iePanel=(kode,o={})=>{IP=Object.assign({kode},o);IP.back=S.modal&&S.modal.k!=='rcie'?S.modal:null;S.modal={k:'rcie'};
@@ -150,6 +152,9 @@
 
  /* ---------- the stored sheet, read only (§7) ---------- */
  const LBL={bpjs_jht:'BPJS JHT',bpjs_jp:'BPJS JP',bpjs_kes:'BPJS Kesehatan',tax:'PPh 21',nett_income:'Nett per bulan',nett_income_after_nett_allowances:'Nett + tunjangan nett',gross_income:'Gross setahun',bpjs:'BPJS setahun',total:'Total'};
+ /* o.en (C&B Approval): the fixed words of the sheet in English; component and benefit names come from the masters as they are */
+ const EN={'Nett per bulan':'Nett per month','Nett + tunjangan nett':'Nett + nett allowances','Gross setahun':'Gross per year','BPJS setahun':'BPJS per year','Total Gross Bulanan':'Total Gross Monthly','Potongan lain':'Other deductions','Potongan lain (pa)':'Other deductions (pa)','Tax komponen tahunan lain':'Tax of other yearly components','Total Pot Income':'Total Income Deductions'},
+  tr=(en,t)=>en&&EN[t]||t;
  const hum=k=>String(k).replace(/_/g,' ').replace(/^./,m=>m.toUpperCase());
  const lab=(k,r)=>(r&&r.nama)||LBL[k]||hum(k);
  const ent=o=>o&&typeof o==='object'?Object.keys(o).map(k=>[k,o[k]]).filter(([,v])=>v&&typeof v==='object'):[];
@@ -186,29 +191,29 @@
  K.nettMonthly=s=>s&&s.total_monthly&&(s.total_monthly.nett_income_after_nett_allowances||s.total_monthly.nett_income)||null;
  K.nettYearly=s=>s&&s.total_yearly&&s.total_yearly.nett_income||null;
  /* the benefit text of one side (§2.4) */
- K.benText=(n,t)=>{const p=[];if(n&&typeof n==='object'){if(n.ya_tidak!=null&&n.ya_tidak!=='')p.push(n.ya_tidak===true||n.ya_tidak===1||n.ya_tidak==='1'||n.ya_tidak==='ya'?'Ya':'Tidak');
-   if(N(n.jumlah)!=null)p.push(rpx(n.jumlah));if(N(n.hari)!=null)p.push(n.hari+' hari');if(N(n.tenor_tahun)!=null)p.push(n.tenor_tahun+' tahun');if(n.keterangan)p.push(n.keterangan)}
+ K.benText=(n,t,en)=>{const p=[];if(n&&typeof n==='object'){if(n.ya_tidak!=null&&n.ya_tidak!=='')p.push(n.ya_tidak===true||n.ya_tidak===1||n.ya_tidak==='1'||n.ya_tidak==='ya'?(en?'Yes':'Ya'):en?'No':'Tidak');
+   if(N(n.jumlah)!=null)p.push(rpx(n.jumlah));if(N(n.hari)!=null)p.push(n.hari+(en?' day'+(+n.hari===1?'':'s'):' hari'));if(N(n.tenor_tahun)!=null)p.push(n.tenor_tahun+(en?' year'+(+n.tenor_tahun===1?'':'s'):' tahun'));if(n.keterangan)p.push(n.keterangan)}
   return p.length?p.join(' · '):(t||'')};
- const rowHtml=(r,i01,i31,bandSys)=>{const hide=!r.tot&&!N(r.cur)&&!N(r.pro);if(hide)return '';
+ const rowHtml=(r,i01,i31,bandSys,en)=>{const hide=!r.tot&&!N(r.cur)&&!N(r.pro);if(hide)return '';
   const tip=r.ex?(r.ex.rule||'')+(r.ex.proposal?'\nProposal: '+r.ex.proposal:''):'';
-  return '<tr class="'+(r.tot?'tot':bandSys?'sys':'')+'"><td>'+(r.code&&!r.tot?'<span class="cb-code">'+esc(r.code)+'</span>':'')+esc(r.label)+(tip?' <span class="mut" title="'+esc(tip)+'" style="cursor:help">'+ic('info',12)+'</span>':'')+'</td>'+
-   '<td>'+K.money(r.cur)+'</td><td class="pro">'+K.prop(r.code,i01,i31)+K.money(r.pro)+'</td><td>'+K.variance(r.cur,r.pro)+'</td></tr>'};
- const card=(t,c,sum,body)=>'<div class="cb-sec" style="--c:'+c+'"><div class="cb-sh"><b>'+esc(t)+'</b>'+(sum?'<span class="s">'+sum+'</span>':'')+'</div>'+
-  '<div style="overflow:auto"><table class="cb-t"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th>Komponen</th><th>Current</th><th style="color:#1D4ED8">Proposal</th><th>Variance</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
- /* CnbSheetView (§7.2): o.benefits overrides sheet.benefits */
- K.sheetView=(s,o={})=>{if(!s)return K.box('g','Belum ada lembar tersimpan untuk versi ini.');const S2=K.sections(s),by=k=>(S2.find(x=>x.k===k)||{rows:[]}).rows;
+  return '<tr class="'+(r.tot?'tot':bandSys?'sys':'')+'"><td>'+(r.code&&!r.tot?'<span class="cb-code">'+esc(r.code)+'</span>':'')+esc(tr(en,r.label))+(tip?' <span class="mut" title="'+esc(tip)+'" style="cursor:help">'+ic('info',12)+'</span>':'')+'</td>'+
+   '<td>'+K.money(r.cur)+'</td><td class="pro">'+K.prop(r.code,i01,i31,en)+K.money(r.pro)+'</td><td>'+K.variance(r.cur,r.pro)+'</td></tr>'};
+ const card=(t,c,sum,body,en)=>'<div class="cb-sec" style="--c:'+c+'"><div class="cb-sh"><b>'+esc(t)+'</b>'+(sum?'<span class="s">'+sum+'</span>':'')+'</div>'+
+  '<div style="overflow:auto"><table class="cb-t"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th>'+(en?'Component':'Komponen')+'</th><th>Current</th><th style="color:#1D4ED8">Proposal</th><th>Variance</th></tr></thead><tbody>'+body+'</tbody></table></div></div>';
+ /* CnbSheetView (§7.2): o.benefits overrides sheet.benefits, o.en = English words */
+ K.sheetView=(s,o={})=>{const en=o.en,none=en?'No saved sheet for this version yet.':'Belum ada lembar tersimpan untuk versi ini.';if(!s)return K.box('g',none);const S2=K.sections(s),by=k=>(S2.find(x=>x.k===k)||{rows:[]}).rows;
   const all=[].concat(...S2.map(x=>x.rows)),f=c=>{const r=all.find(x=>x.code===c&&!x.tot);return r?r.pro:null},i01=f('I01'),i31=f('I31');
-  const body=(rows,sys)=>rows.map(r=>rowHtml(r,i01,i31,sys)).join('');
+  const body=(rows,sys)=>rows.map(r=>rowHtml(r,i01,i31,sys,en)).join('');
   let h='';const g=by('gross');const gt=g.filter(r=>r.tot).pop();
-  if(body(g))h+=card('Cash Monthly · Gross','#2F6FED',gt?'Total Gross '+K.money(gt.pro):'',body(g));
+  if(body(g))h+=card('Cash Monthly · Gross','#2F6FED',gt?'Total Gross '+K.money(gt.pro):'',body(g),en);
   const nt=body(by('nett')),pt=body(by('pot'),1),tb=body(by('totb'),1),nm=K.nettMonthly(s);
-  if(nt||pt||tb)h+=card('Cash Monthly · Nett','#16A34A',nm?'Nett after tax '+K.money(nm.proposal):'',nt+(pt?'<tr class="sub"><td colspan="4">Potongan</td></tr>'+pt:'')+tb);
-  const an=body(by('annual')),ny=K.nettYearly(s);if(an)h+=card('Annual Cash','#D97706',ny?'Nett Yearly '+K.money(ny.proposal):'',an);
-  const ben=(o.benefits||s.benefits||[]).map(b=>({n:b.nama||b.kode_field||'-',c:K.benText(b.nilai_current,b.teks_current),p:K.benText(b.nilai_proposal,b.teks_proposal)})).filter(b=>b.c||b.p);
-  if(ben.length)h+='<div class="cb-sec" style="--c:#7C3AED"><div class="cb-sh"><b>Other Benefits</b><span class="mut small">'+ben.length+' baris</span></div><div style="overflow:auto"><table class="cb-t"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>'+
-   '<thead><tr><th>Komponen</th><th>Current</th><th style="color:#1D4ED8">Proposal</th><th>Variance</th></tr></thead><tbody>'+
+  if(nt||pt||tb)h+=card('Cash Monthly · Nett','#16A34A',nm?'Nett after tax '+K.money(nm.proposal):'',nt+(pt?'<tr class="sub"><td colspan="4">'+(en?'Deductions':'Potongan')+'</td></tr>'+pt:'')+tb,en);
+  const an=body(by('annual')),ny=K.nettYearly(s);if(an)h+=card('Annual Cash','#D97706',ny?'Nett Yearly '+K.money(ny.proposal):'',an,en);
+  const ben=(o.benefits||s.benefits||[]).map(b=>({n:b.nama||b.kode_field||'-',c:K.benText(b.nilai_current,b.teks_current,en),p:K.benText(b.nilai_proposal,b.teks_proposal,en)})).filter(b=>b.c||b.p);
+  if(ben.length)h+='<div class="cb-sec" style="--c:#7C3AED"><div class="cb-sh"><b>Other Benefits</b><span class="mut small">'+ben.length+(en?' row'+(ben.length===1?'':'s'):' baris')+'</span></div><div style="overflow:auto"><table class="cb-t"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>'+
+   '<thead><tr><th>'+(en?'Component':'Komponen')+'</th><th>Current</th><th style="color:#1D4ED8">Proposal</th><th>Variance</th></tr></thead><tbody>'+
    ben.map(b=>'<tr><td>'+esc(b.n)+'</td><td style="white-space:normal">'+esc(b.c||'–')+'</td><td class="pro" style="white-space:normal">'+esc(b.p||'–')+'</td><td><span class="mut">–</span></td></tr>').join('')+'</tbody></table></div></div>';
-  return h||K.box('g','Belum ada lembar tersimpan untuk versi ini.')};
+  return h||K.box('g',none)};
  /* the two summary cards of a version (§5.5) */
  K.statCards=s=>{if(!s||!s.calculated)return '';const one=(t,r)=>{if(!r)return '';const c=N(r.current),p=N(r.proposal),d=(p||0)-(c||0);
    return '<div class="cb-stat"><span>'+esc(t)+'</span><b style="color:#1D4ED8">'+K.money(p)+'</b><small class="'+(d>0?'cb-var u':d<0?'cb-var d':'mut')+'">'+(c!=null&&p!=null?(d>=0?'+':'−')+rpx(d)+' dari sekarang '+K.money(c):'sekarang '+K.money(c))+'</small></div>'};

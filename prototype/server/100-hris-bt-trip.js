@@ -38,6 +38,8 @@ const btTravellerLabel=t=>btIsCand(t)?'Candidate '+((t.candidate||{}).nama||t.na
 const btReapproval=t=>btYes(t.ever_approved_final)&&/^Pending/.test(t.status||'');
 const btClosed=t=>['Rejected','Canceled','Finished'].includes(t&&t.status);
 /* a message of the server in the toast of the old app */
+/* a list that could not be read says so on the screen, with Try again: it must never look like "no data" (16-12-2026) */
+const btErr=(t,m,act)=>'<div class="banner" role="alert">'+ic('alert',18)+'<span><b>'+esc(t)+'</b> '+esc(m||'')+'</span></div><p style="margin:10px 0">'+B('Try again',act,{sm:1,i:'refresh'})+'</p>';
 const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err');
 {[['bed','<path d="M2 20V8M2 16h20M22 20v-8a2 2 0 0 0-2-2H10v6"/><circle cx="6" cy="12" r="2"/>'],['ticket','<path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M13 5v2M13 11v2M13 17v2"/>'],
   ['replay','<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'],['undo','<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'],['hist','<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>'],
@@ -106,11 +108,11 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   if(r===BTREQ)waiting(r);
   return btApi('GET','trn_dinas?'+params(r,P)).then(j=>{if(me!==P.rq)return;P.res=j;P.err='';
     if(P.sel&&P.chk&&!(j.data||[]).some(x=>String(x.id)===String(P.sel)))P.sel=null;P.chk=0},
-   e=>{if(me!==P.rq)return;P.err=e.message;btOops(e)}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===r)render()}})};
+   e=>{if(me!==P.rq)return;P.err=e.message||'Something went wrong. Try again.';if(!silent)P.res=null}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===r)render()}})};
  window.btReload=(r,silent)=>load(r||S.v,silent);
  /* a screen opened again (another menu, or the requester/manager acted meanwhile) reloads its list and queue counts quietly */
  const BTSTALE={};window.addEventListener('hashchange',()=>{BTSTALE[BTREQ]=BTSTALE[BTOM]=1});
- const fresh=r=>{const P=st(r);if(BTSTALE[r]&&P.res&&!P.busy&&P.tab!=='real'){BTSTALE[r]=0;load(r,1)}else BTSTALE[r]=0};
+ const fresh=r=>{const P=st(r);if(BTSTALE[r]&&P.res&&!P.busy&&P.tab!=='real'){BTSTALE[r]=0;load(r,1)}else{if(BTSTALE[r]&&!P.res&&!P.busy)P.err='';BTSTALE[r]=0}};
  const refetch=(r,chk)=>{const P=st(r);P.page=1;P.chk=chk?1:0;load(r)};
  const dateLabel=P=>{if(!P.from)return '';if(P.rng==='week')return 'Next 7 days';if(P.rng==='month')return 'This month';const y=new Date().getFullYear();
   const same=String(P.from).slice(0,4)==y&&String(P.to).slice(0,4)==y;return btD(P.from,same?0:1)+' - '+btD(P.to,same?0:1)};
@@ -134,16 +136,20 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const depart=v=>{const d=btDate(v);if(!d)return '';const n=Math.round((d-today())/864e5);
   const [t,k]=n<0?['Departed '+(-n)+' day'+(n===-1?'':'s')+' ago','red']:n===0?['Departs today','red']:n===1?['Departs tomorrow','red']:n<=3?['in '+n+' days','amber']:['in '+n+' days','grey'];
   const c=BTTONE[k];return '<span style="font-size:11.5px;white-space:nowrap;font-weight:'+(k==='grey'?500:600)+';color:'+(k==='grey'?'#64748B':c[0])+'">'+esc(t)+'</span>'};
- const sumChip=(side,s)=>{if(!s||!s.state||s.state==='not_requested')return '';const S_=side==='transport'?'Transport':'Hotel',open=(+s.active||0)-(+((s.counts||{}).issued)||0),n=open>1?' ('+open+')':'';
+ const sumChip=(side,s)=>{if(!s||!s.state||s.state==='not_requested')return '';const S_=side==='transport'?'Transport':'Hotel',cn=k=>+((s.counts||{})[k])||0,nn=k=>cn(k)>1?' ('+cn(k)+')':'',n=nn(s.state);
+  // A trip can have something to book and, at the same time, a rental car (or an accepted offer) to issue.
+  const also=['not_booked','needs_new_offer'].includes(s.state)&&cn('accepted_awaiting_issue')?btPill('Issue '+side+nn('accepted_awaiting_issue'),'green'):'';
   if(btYes(s.supplier_follow_up)&&['accepted_awaiting_issue','waiting_acceptance'].includes(s.state))return btPill('Cancel '+side+' with supplier','red');
-  return ({not_booked:btPill('Book '+side+n,'blue'),needs_new_offer:btPill('Book '+side+' again','red'),waiting_acceptance:btPill(S_+' waiting'+n,'amber'),
-   accepted_awaiting_issue:btPill('Issue '+side+n,'green'),issued:btPill(S_+' issued','grey')})[s.state]||btPill(S_+': '+s.state,'grey')};
+  return (({not_booked:btPill('Book '+side+n,'blue'),needs_new_offer:btPill('Book '+side+' again','red'),waiting_acceptance:btPill(S_+' waiting'+n,'amber'),
+   accepted_awaiting_issue:btPill('Issue '+side+n,'green'),issued:btPill(S_+' issued','grey')})[s.state]||btPill(S_+': '+s.state,'grey'))+also};
  const listPanel=r=>{const P=st(r),j=P.res,rows=(j&&j.data)||[],af=active(r),om=r===BTOM;
   let body;
   if(!j&&P.busy)body='<div class="bt-emp" role="status">Loading…</div>';
+  else if(P.err&&!j)body=btErr('The trips could not be loaded.',P.err,'btref');
   else if(!rows.length)body='<div class="bt-emp">'+esc(om&&!hist(r)?'No trips to process.\nTry another travel date or search.':'No trips match these filters.\nTry another status or travel date.')+'</div>';
   else if(om)body=rows.map(t=>tile(r,t,String(t.id)===String(P.sel))).join('');
   else{let cur=null;body='';rows.forEach(t=>{const d=btDate(t.start_date),g=d?BTMONL[d.getMonth()]+' '+d.getFullYear():'Other';if(g!==cur){cur=g;body+='<div class="bt-mg">'+esc(g)+'</div>'}body+=tile(r,t,String(t.id)===String(P.sel))})}
+  if(P.err&&j)body=btErr('This list may be out of date.',P.err,'btref')+body;
   const pages=Math.max(1,+(j&&j.total_page)||1),pg=+(j&&j.current_page)||P.page;
   const pager=pages<=1&&P.limit<=10?'':'<div class="bt-pg"><label>Rows <select data-chg="btlim" aria-label="Rows per page">'+[5,10,20,50].map(n=>'<option'+(n===P.limit?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
    '<span>'+(pg>1?B('‹','btpg',{sm:1,id:pg-1}):'')+' '+pg+' / '+pages+' '+(pg<pages?B('›','btpg',{sm:1,id:pg+1}):'')+'</span></div>';
@@ -165,7 +171,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    '<div class="db">'+b+'</div><div class="df">'+B('Reset filters','btclr',{sm:1})+'</div></div></div>'};
  /* ---------- Accommodation & Transport: the queue cards (DinasQueueCards) ---------- */
  const QC=[['needs_booking','To book','Not booked yet','blue','ticket'],['needs_new_offer','Book again','Rejected or city changed','red','replay'],['waiting_acceptance','Waiting for requester','Offer sent, not answered yet','amber','hour'],
-  ['ready_to_issue','To issue','Accepted, enter ticket and price','green','plane'],['supplier_follow_up','Cancellation','Cancel with the supplier','red','money'],['reschedule_to_process','Reschedule','Approved, book the new schedule','amber','eventr']];
+  ['ready_to_issue','To issue','Accepted or rental car, enter the price','green','plane'],['supplier_follow_up','Cancellation','Cancel with the supplier','red','money'],['reschedule_to_process','Reschedule','Approved, book the new schedule','amber','eventr']];
  const queueCards=r=>{const P=st(r),Q=((P.res||{}).summary||{}).queues;if(!Q)return '';const cs=QC.filter(q=>q[0] in Q);if(!cs.length)return '';
   return '<div class="bt-qc">'+cs.map(q=>{const n=+Q[q[0]]||0,on=P.queue===q[0],c=BTTONE[q[3]];
    return '<button type="button" class="bt-q" data-act="btqc" data-id="'+q[0]+'" aria-pressed="'+on+'" title="'+esc(on?'Show all trips':'Show only: '+q[2])+'" style="'+(on?'background:'+c[1]+';border:1.6px solid '+c[3]:'')+'">'+
@@ -189,7 +195,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  /* ---------- events ---------- */
  ACT.btsel=id=>{const P=st(S.v);P.sel=String(P.sel)===String(id)?P.sel:id;render()};
  window.btSelect=(r,id)=>{st(r).sel=id;render()};
- ACT.btref=()=>{load(S.v);if(window.btDetailReload)window.btDetailReload()};
+ ACT.btref=()=>{load(S.v);render();if(window.btDetailReload)window.btDetailReload()};
  ACT.btpg=p=>{st(S.v).page=+p;load(S.v)};
  CHG.btlim=el=>{const P=st(S.v);P.limit=+el.value;P.page=1;load(S.v)};
  RECINP.btq=el=>{const r=S.v,P=st(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{const v=el.value.trim();if(v===P.text)return;P.text=v;refetch(r,!!v)},400)};
@@ -217,7 +223,8 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  /* the approvals list only carries ids and NIKs: the trip detail adds names, the trip and the item (UAT 12-12-2026) */
  const rsaTrips=me=>{[...new Set(me.rows.map(x=>x.id_dinas).filter(id=>id&&!(id in me.trip)))].forEach(id=>{me.trip[id]=null;
    btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(RSA!==me)return;me.trip[id]=j.data||j;render()},()=>{})})};
- const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err='';rsaTrips(me)},e=>{if(RSA===me){me.rows=[];btOops(e)}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
+ const rsaLoad=()=>{const me=RSA;me.busy=1;btApi('GET','dinas_request/reschedule/approvals').then(j=>{if(RSA!==me)return;me.rows=j.data||[];me.err='';rsaTrips(me)},e=>{if(RSA===me){me.rows=[];me.err=e.message||'Something went wrong. Try again.'}}).finally(()=>{if(RSA===me){me.busy=0;render()}})};
+ ACT.btrsr=()=>{if(RSA&&!RSA.busy){rsaLoad();render()}};
  ACT.btrsa=()=>{RSA={rows:[],busy:1,doing:null,trip:{}};openModal({k:'btrsa'});rsaLoad()};
  const rsaItem=(t,x)=>{for(const d of (t&&t.destinations)||[])for(const i of (x.item_type==='hotel'?d.hotels:d.transports)||[])if(String(i.id)===String(x.item_id))return {d,i};return null};
  const rsaIni=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
@@ -228,9 +235,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    const trav=t?(t.nama_employee||(t.candidate&&(t.candidate.nama||t.candidate.nama_lengkap))||''):'',travK=t?(t.nik||t.kode_candidate||''):'';
    const other=t&&trav&&(String(travK)!==String(t.created_by)||trav!==t.nama_requester);
    let item='<b>-</b>';if(f){const i=f.i;item=hot?'<b>'+esc(i.nama_hotel||i.hotel_lainnya||'-')+'</b><i>'+esc(rsaJoin([f.d.nama_destination_city,i.jumlah_kamar?i.jumlah_kamar+' room'+(+i.jumlah_kamar===1?'':'s'):'']))+'</i>':
-    '<b>'+esc(rsaJoin([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' ')])||'-')+'</b><i>'+esc(i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:(f.d.nama_origin_city||'')+' → '+(f.d.nama_destination_city||''))+'</i>'}
+    '<b>'+esc(rsaJoin([i.nama_transport_type,[i.nama_operator,i.flight_number].filter(v=>!btEmpty(v)).join(' ')])||'-')+'</b><i>'+esc(i.kode_transport_type==='AIRPLANE'&&i.short_code_origin_location&&i.short_code_destination_location?i.short_code_origin_location+' → '+i.short_code_destination_location:i.nama_origin_location&&i.nama_destination_location?i.nama_origin_location+' → '+i.nama_destination_location:(f.d.nama_origin_city||'')+' → '+(f.d.nama_destination_city||''))+'</i>'}
    const rows=Object.keys(rq).map(k=>{const same=String(og[k]??'')===String(rq[k]??'');
-    return '<tr class="'+(same?'':'x')+'"><td>'+esc(RSL[k]||k)+'</td><td class="o">'+esc(rsaVal(k,og[k]))+'</td><td class="n">'+esc(rsaVal(k,rq[k]))+(same?' <span class="s">no change</span>':'')+'</td></tr>'}).join('');
+    return '<tr class="'+(same?'':'x')+'"><td>'+esc(f&&f.i.kode_transport_type==='RENTAL'&&{departure_at:'Pick up',return_at:'Drop off'}[k]||RSL[k]||k)+'</td><td class="o">'+esc(rsaVal(k,og[k]))+'</td><td class="n">'+esc(rsaVal(k,rq[k]))+(same?' <span class="s">no change</span>':'')+'</td></tr>'}).join('');
    return '<article class="bt-rq" aria-label="'+esc((hot?'Hotel':'Transport')+' reschedule '+(x.id_dinas||''))+'">'+
     '<div class="hd"><div class="av" aria-hidden="true">'+esc(rsaIni(who||nik))+'</div><div class="nm"><b>'+esc(who||nik)+'</b><span>'+esc(rsaJoin(['NIK '+nik,x.id_dinas]))+'</span></div>'+
      '<span class="ch '+(hot?'h':'t')+'">'+ic(hot?'bed':'plane',13)+(hot?'Hotel':'Transport')+'</span></div>'+
@@ -242,7 +249,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
     (btEmpty(x.reason)?'':'<div class="why"><span>Reason</span>'+esc(x.reason)+'</div>')+
     '<div class="ft">'+B('Reject','btrsno',{sm:1,i:'xx',id:x.id,dis})+B('Approve','btrsok',{sm:1,ok:1,i:'check',id:x.id,dis})+'</div></article>'};
  {const _m100=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btrsa'||!RSA)return _m100();
-   const body=RSA.busy&&!RSA.rows.length?'<div class="card empty" role="status">Loading…</div>':!RSA.rows.length?'<div class="bt-emp">No reschedule is waiting for you</div>':
+   const body=RSA.busy&&!RSA.rows.length?'<div class="card empty" role="status">Loading…</div>':RSA.err?btErr('The reschedules could not be loaded.',RSA.err,'btrsr'):!RSA.rows.length?'<div class="bt-emp">No reschedule is waiting for you</div>':
     RSA.rows.map(rsaCard).join('');
    const n=RSA.rows.length;
    return '<div class="ov bt-sd" data-close="1"><aside class="drw" role="dialog" aria-modal="true" aria-labelledby="mdt">'+
@@ -263,7 +270,9 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   .then(([a,b])=>{P.cnt={transport:a,hotel:b};if(S.v===BTOM)render()})};
  const rload=()=>{const P=RS(),me=P.rq=(P.rq||0)+1;P.busy=1;P.chk=new Set();
   const q='type='+P.type+'&status='+P.st+'&page='+P.page+'&limit='+P.limit+(P.text?'&text='+enc(P.text):'')+(P.from&&P.to?'&from='+P.from+'&to='+P.to:'');
-  btApi('GET','dinas_realization?'+q).then(j=>{if(me===P.rq){P.res=j;P.err=''}},e=>{if(me===P.rq){P.err=e.message;btOops(e)}}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===BTOM)render()}})};
+  btApi('GET','dinas_realization?'+q).then(j=>{if(me===P.rq){P.res=j;P.err=''}},e=>{if(me===P.rq){P.err=e.message||'Something went wrong. Try again.';P.res=null}}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===BTOM)render()}})};
+ /* a failed load is tried again when the menu is opened again */
+ window.addEventListener('hashchange',()=>{const P=RS();if(!P.res&&!P.busy)P.err=''});
  window.btRealOpen=()=>{rload();counts()};
  window.btRealCount=()=>{const c=RS().cnt;return (+c.transport||0)+(+c.hotel||0)};
  /* the badge of the tab is filled when the screen opens (the old controller is made with the screen) */
@@ -275,8 +284,8 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btRp(x.harga),1],
   ['Refund',x=>btEmpty(x.biaya_refund)?'-':btRp(x.biaya_refund),1],['COA',x=>x.coa],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const HC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
-  ['Room Price',x=>btRp(x.harga),1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
-  ['Laundry Charge',x=>(+x.nights||0)>=3?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
+  ['Room Price',x=>btEmpty(x.harga)?btPill('Price pending','amber','Enter the price from the hotel invoice'):esc(btRp(x.harga)),1,1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
+  ['Laundry Charge',x=>/^Company/.test(x.cover_laundry)?btPill('Company Charge','blue'):btPill('Personal Charge','grey'),0,1],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const realView=()=>{const P=RS();if(!P.res&&!P.busy&&!P.err)rload();const iss=btCan('om.issue'),rows=(P.res&&P.res.data)||[],C=P.type==='hotel'?HC:TC;
   const seg=(k,a,lab,i,badge)=>'<button type="button" class="'+(P[k]===a?'on':'')+'" aria-pressed="'+(P[k]===a)+'" data-act="btrseg" data-id="'+k+'|'+a+'">'+ic(i,15)+esc(lab)+(badge>0?'<span class="bd">'+badge+'</span>':'')+'</button>';
   const top='<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:12px"><div class="bt-seg lt" role="group" aria-label="Type">'+seg('type','transport','Ticket','plane',P.cnt.transport)+seg('type','hotel','Hotel','bed',P.cnt.hotel)+'</div>'+
@@ -295,15 +304,15 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    (iss?'<td>'+(P.st==='pending'?B('Realise','btrone',{sm:1,id}):'<span class="row" style="gap:4px;flex-wrap:nowrap">'+B('Edit realisation','btrone',{sm:1,id})+B('Cancel realisation','btrcx1',{sm:1,d:1,id})+'</span>')+'</td>':'')+'</tr>'});
   const emp=P.st==='realized'?'Nothing realised in this period yet':P.type==='hotel'?'Every issued hotel booking is realised':'Every issued ticket is realised';
   const pages=Math.max(1,+(P.res&&P.res.total_page)||1),pg=+(P.res&&P.res.current_page)||P.page;
-  const pager='<div class="bt-pg"><label>Rows per page <select data-chg="btrlim">'+[5,10,20,50].map(k=>'<option'+(k===P.limit?' selected':'')+'>'+k+'</option>').join('')+'</select></label><span>'+
+  const pager=P.err&&!P.res?'':'<div class="bt-pg"><label>Rows per page <select data-chg="btrlim">'+[5,10,20,50].map(k=>'<option'+(k===P.limit?' selected':'')+'>'+k+'</option>').join('')+'</select></label><span>'+
    (pg>1?B('Previous','btrpg',{sm:1,id:pg-1}):'')+' Page '+pg+' of '+pages+' '+(pg<pages?B('Next','btrpg',{sm:1,id:pg+1}):'')+'</span></div>';
   return '<div class="bt-real">'+top+bar+bulk+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'" aria-busy="'+(P.busy?'true':'false')+'">'+
-   (P.busy&&!P.res?'<div class="card empty" role="status">Loading…</div>':xTable(H,R_,emp))+'</section>'+pager+'</div>'};
+   (P.busy&&!P.res?'<div class="card empty" role="status">Loading…</div>':P.err&&!P.res?'<div style="padding:14px">'+btErr('The realisations could not be loaded.',P.err,'btrref')+'</div>':xTable(H,R_,emp))+'</section>'+pager+'</div>'};
  ACT.btrseg=id=>{const [k,v]=id.split('|'),P=RS();if(P[k]===v)return;P[k]=v;P.page=1;P.res=null;rload()};
  RECINP.btrq=el=>{const P=RS();clearTimeout(P.tq);P.tq=setTimeout(()=>{const v=el.value.trim();if(v===P.text)return;P.text=v;P.page=1;rload()},400)};
  CHG.btrdt=el=>{const P=RS();P[el.dataset.k]=el.value;if(P.from&&P.to){if(P.to<P.from){toast('The end date cannot be before the start date.','warn');return}P.page=1;rload()}};
  ACT.btrdx=()=>{const P=RS();P.from=P.to='';P.page=1;rload()};
- ACT.btrref=()=>{rload();counts()};
+ ACT.btrref=()=>{rload();counts();render()};
  ACT.btrpg=p=>{RS().page=+p;rload()};
  CHG.btrlim=el=>{const P=RS();P.limit=+el.value;P.page=1;rload()};
  ACT.btrck=id=>{const P=RS();P.chk.has(id)?P.chk.delete(id):P.chk.add(id);render()};
@@ -313,10 +322,11 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  let PM=null;const payMethods=()=>PM?Promise.resolve(PM):btApi('GET','dinas_types').then(j=>(PM=((j.data||j).payment_methods||[]).map(x=>[String(x.kode),x.nama])),()=>[]);
  window.btPayMethods=payMethods;
  const realise=async rows=>{const P=RS(),hotel=P.type==='hotel',one=rows.length===1,x=rows[0],editing=one&&!btEmpty(x.tanggal_realisasi);
+  if(!one&&rows.some(z=>btEmpty(z.harga))){toast('Enter the price first: '+esc(rows.filter(z=>btEmpty(z.harga)).map(z=>(z.nama_hotel||'-')+' ('+pax(z)+')').join(', ')),'warn');return}
   const pm=one?await payMethods():[];
   const total=rows.reduce((a,z)=>a+(+z.harga||0)+(hotel?+z.biaya_laundry||0:0),0);
   const sum=one?'<div class="bt-sum">'+(hotel?[['Stay',btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking no.',x.nomor_booking],['GL',x.no_gl]]:[['Ticket no.',x.nomor_tiket],['Class',x.nama_dinas_kelas_maskapai],['Media',x.nama_dinas_media]])
-    .concat([['Price at issue',btRp(x.harga)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
+    .concat([[hotel&&btEmpty(x.harga)?'Price':'Price at issue',btEmpty(x.harga)?'Not entered yet':btRp(x.harga)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
     .map(([l,v])=>'<div><span>'+esc(l)+'</span><b>'+esc(btEmpty(v)?'-':v)+'</b></div>').join('')+'</div>':
    '<div style="border:1px solid #E2E8F0;border-radius:12px;margin-bottom:14px">'+rows.map(z=>'<div style="display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:12.5px"><div style="flex:1;min-width:0"><b>'+esc(pax(z))+'</b><div class="mut small">'+
     esc(hotel?(z.nama_hotel||'-')+' · '+btD(z.check_in)+' – '+btD(z.check_out)+' · '+nights(z):(z.origin||'-')+' → '+(z.destination||'-')+' · '+(z.nomor_tiket||'-'))+'</div></div><b>'+esc(btRp((+z.harga||0)+(hotel?+z.biaya_laundry||0:0)))+'</b></div>').join('')+'</div>';
@@ -330,7 +340,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    kode_dinas_metode_pembayaran:x.kode_dinas_metode_pembayaran||'',catatan_biaya:x.catatan_biaya||''});
   window.recForm({t:(editing?'Edit realisation':'Step 4 · Realise')+' — '+(one?(hotel?x.nama_hotel||'Hotel':(x.nama_operator||'Ticket')+' · '+(x.origin||'-')+' → '+(x.destination||'-')):'Realise '+rows.length+(hotel?' hotel bookings':' tickets')),
    sub:one?pax(x)+' · '+(x.id_dinas||'-'):'Total '+btRp(total),w:600,F,d,ok:editing?'Save':one?'Realise':'Realise '+rows.length,top:()=>sum,
-   extra:v=>(one&&hotel?'<p class="mut small" style="margin:6px 0 0">'+esc((+x.nights||0)+' nights: laundry is '+((+x.nights||0)>=3?'Company Charge':'Personal Charge')+' (3 nights or more = company).')+'</p>':'')+
+   extra:v=>(one&&hotel?'<p class="mut small" style="margin:6px 0 0">'+esc((+x.nights||0)+' nights: laundry is '+(x.cover_laundry||'Personal Charge')+'.')+'</p>':'')+
     '<p class="mut small" style="margin:10px 0 0">Realised lines go into the purchase report.</p>',
    body:v=>({type:P.type,items:rows.map(z=>{const it={id:String(z.id),tanggal_realisasi:v.tanggal_realisasi};if(!hotel)it.coa=String(v.coa||'').trim();
     if(one){it.harga=String(v.harga).replace(/[^\d]/g,'');it.catatan_biaya=String(v.catatan_biaya||'').trim();if(v.kode_dinas_metode_pembayaran)it.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(hotel)it.biaya_laundry=String(v.biaya_laundry||'').replace(/[^\d]/g,'')}

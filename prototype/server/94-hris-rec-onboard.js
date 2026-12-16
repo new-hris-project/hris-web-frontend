@@ -278,8 +278,9 @@
    const hc=d.hris_check||{},rj=rejected(d),bl=cdBlk(d),why=[];
    if(!hc.ran)why.push('the HRIS check did not run'+(hc.message?' ('+hc.message+')':''));else if(rj.length||!hc.ok)why.push('HRIS rejects '+(rj.length?rj.map(x=>x.title||secLab(x.key)).join(', '):'the data'));
    if((d.missing||[]).length)why.push('required data missing: '+(d.missing||[]).map(m=>MISS[m]||m).join(', '));
+   const sp=(d.sections||[]).find(x=>spBad(d,x));if(sp)why.push('the candidate is Belum Nikah but has a husband or wife in Family');
    if(d.problem)why.push(d.problem);if(bl.length)why.push(blkText(bl));
-   if(why.length){CD={id:o.id,name:nm(ctx),kode:ctx.kode,sel:null,d,st:'ok'};if(rj.length)CD.sel=rj[0].key;else CD.sel='_notes';S.modal={k:'obcd'};render();
+   if(why.length){CD={id:o.id,name:nm(ctx),kode:ctx.kode,sel:null,d,st:'ok'};if(rj.length)CD.sel=rj[0].key;else if(sp)CD.sel=sp.key;else CD.sel='_notes';S.modal={k:'obcd'};render();
     return toast('Pass is not possible: the Confirmation Data is not complete ('+esc(why.join('; '))+').','err')}
    passAsk(ctx,o)})};
  const passAsk=(ctx,o)=>{
@@ -301,23 +302,58 @@
  const fl=k=>FLB[k]||String(k).replace(/_/g,' ');
  const KVS=['employee_profile','address','pph_status','bpjs_tk','bpjs_kes','last_spt','poh','bank_account','emergency_contact'];
  let CD=null;
+ /* already in HRIS: the check compares the candidate with their own New Employee ("this number is already used by another new
+    employee"), so its refusals say nothing any more (UAT 15-12-2026) */
+ const cdSent=d=>{if(d.hris_draft_id==null)return;(d.sections||[]).forEach(s=>{s.errors=[]});d.hris_check={ran:true,ok:true}};
  const cdLoad=()=>{const me=CD;me.st='load';me.err='';render();
-  rpApi('GET','onboardings/'+me.id+'/hris-preview').then(j=>{if(CD!==me)return;me.d=j.data||{};me.st='ok';
-   if(me.sel==null){const s=(me.d.sections||[]).find(x=>(x.errors||[]).length);me.sel=s?s.key:((me.d.sections||[])[0]||{}).key||'_notes'}render()},
+  rpApi('GET','onboardings/'+me.id+'/hris-preview').then(j=>{if(CD!==me)return;me.d=j.data||{};me.st='ok';cdSent(me.d);
+   if(me.sel==null){const s=(me.d.sections||[]).find(x=>(x.errors||[]).length||spBad(me.d,x));me.sel=s?s.key:((me.d.sections||[])[0]||{}).key||'_notes'}render()},
    e=>{if(CD!==me)return;me.st='err';me.err=e.message||'Confirmation data cannot be loaded.';render()})};
  ACT.obcd=()=>{const ctx=X.ctx(),o=ctx&&ctx.ob;if(!o)return;CD={id:o.id,name:nm(ctx),kode:ctx.kode,sel:null};S.modal={k:'obcd'};cdLoad()};
  ACT.obcdsel=k=>{if(CD){CD.sel=k;render()}};
  ACT.obcdre=()=>{if(CD)cdLoad()};
  ACT.obcdx=()=>{CD=null;S.modal=null;render()};
  const nameOf=(d,f,v)=>{const m=(d.names||{})[f];return m&&v!=null&&m[String(v)]!=null?m[String(v)]:null};
- const val=(d,f,v,byH)=>{if(v==null||v==='')return '<span class="ob-v e">'+(byH?'diisi HRIS':'–')+'</span>';
+ const typed=(d,f,v)=>v==null||v===''?(d.typed||{})[f]||'':'';   /* typed by the candidate under Others, no master code yet */
+ const val=(d,f,v,byH)=>{if(v==null||v==='')return '<span class="ob-v e">'+(typed(d,f,v)?esc('"'+typed(d,f,v)+'" (Lainnya)'):byH?'diisi HRIS':'–')+'</span>';
   if(Array.isArray(v))return '<span class="ob-v">'+esc(v.map(x=>{const n=nameOf(d,f,x);return n==null?String(x):x+' ('+n+')'}).join(', ')||'–')+'</span>';
   const t=typeof v==='object'?JSON.stringify(v):String(v),n=nameOf(d,f,v);return '<span class="ob-v">'+esc(t===''?'–':t)+(n!=null?'<small>'+esc(n)+'</small>':'')+'</span>'};
  const errsOf=(s,i)=>((s.errors||[]).find(e=>+e.row===i)||{}).messages||[];
  const rejected=d=>(d.sections||[]).filter(s=>(s.errors||[]).length);
  const cdBlk=d=>(d.blockers||[]).filter(b=>b!=='not_draft');
+ /* "Perbaiki data": what comes from the Candidate Detail is corrected here, without leaving the Confirmation Data (the user, 15-12-2026).
+    Section -> [field of HRIS, field of the form]; the first empty one is shown first. The right is the Edit of the candidate profile. */
+ const FIX={employee_profile:[['kode_kota','tempat_lahir'],['tanggal_lahir','tanggal_lahir'],['jekel','jenis_kelamin'],['kode_status_pernikahan','kode_status_pernikahan'],['kode_agama','kode_agama'],['kode_negara','kewarganegaraan']],
+  formal_education:[['kode_institusi','kode_institusi_pendidikan'],['kode_jurusan_pendidikan','kode_jurusan_pendidikan'],['tingkat_edukasi','jenjang'],['tahun_mulai','tahun_mulai'],['tahun_akhir','tahun_selesai']],
+  address:[['alamat_domisili','alamat_saat_ini']],identity_card:[['nomor_kartu','no_identitas']],emergency_contact:[['nama_kontak','darurat_nama']]};
+ const canFix=()=>recCan(AK+'edit_profile')||recCan('recruitment_candidate_personal_data_center.edit');
+ const fixBtn=(d,s)=>{const F=FIX[s.key];if(!F||!X.inProc()||d.hris_draft_id!=null)return '';
+  if(s.key==='identity_card'){ // the numbers of the approved documents win over the profile
+   const q=((X.ctx()||{}).docs||[]).filter(x=>x.status!=='cancelled').sort((a,b)=>b.id-a.id)[0],doc=k=>((q&&q.items)||[]).find(i=>i.kode_dokumen===k&&i.status==='approved'),ktp=doc('KTP'),kk=doc('KK');
+   if(!canFix())return note('','info','Kalau nomornya salah, minta recruiter memperbaikinya, lalu Muat ulang. Akun Anda tidak punya hak Edit data kandidat.');
+   // always offered: HRIS cannot see a wrong digit by itself
+   return '<div style="margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap">'+(ktp&&(ktp.data||{}).nik?B('Perbaiki data KTP','obcddoc',{sm:1,p:1,i:'edit',id:q.id+'|'+ktp.id}):B('Perbaiki data KTP','obcdfix',{sm:1,p:1,i:'edit',id:'no_identitas'}))+
+    (kk?B('Perbaiki data KK','obcddoc',{sm:1,p:1,i:'edit',id:q.id+'|'+kk.id}):'')+'</div>'+(kk?'':note('','info','Nomor Kartu Keluarga bisa diisi setelah dokumennya diunggah dan disetujui di Administration Form.'))}
+  const r=(s.rows||[])[0]||{},gap=F.find(([h])=>r[h]==null||r[h]==='');
+  // the company, position and the like of the Employee Profile come from the offer, not from the candidate
+  if(!gap&&(s.key==='employee_profile'||s.sent&&!(s.errors||[]).length))return '';
+  return canFix()?'<div style="margin:0 0 10px">'+B('Perbaiki data','obcdfix',{sm:1,p:1,i:'edit',id:(gap||F[0])[1]})+'</div>':
+   note('','info','Minta recruiter memperbaikinya di profil kandidat (Candidate Detail › Edit), lalu Muat ulang. Akun Anda tidak punya hak Edit data kandidat.')};
+ ACT.obcddoc=v=>{const me=CD;if(me)X.fixDoc(v,{back:{k:'obcd'},saved:()=>{if(CD!==me)return;S.modal={k:'obcd'};cdLoad()}})};
+ ACT.obcdfix=f=>{const me=CD;if(!me)return;recProf.editDetail(me.kode,{focus:f,back:{k:'obcd'},saved:()=>{if(CD!==me)return;S.modal={k:'obcd'};cdLoad();X.reload()}})};
+ /* Belum Nikah with a husband or wife (the user, 15-12-2026): shown in both sections, with the button of where the status comes from
+    (the approved KTP document wins over the profile). HRIS refuses it. */
+ const spBad=(d,s)=>!!d.pasangan_belum_nikah&&d.hris_draft_id==null&&['employee_profile','family'].includes(s.key);
+ const spNote=d=>{const x=d.pasangan_belum_nikah,q=((X.ctx()||{}).docs||[]).filter(r=>r.status!=='cancelled').sort((a,b)=>b.id-a.id)[0],ktp=((q&&q.items)||[]).find(i=>i.kode_dokumen==='KTP'&&i.status==='approved');
+  return note('r','alert','Status pernikahan kandidat Belum Nikah'+(x.sumber==='ktp'?' (dari data KTP)':'')+', tetapi di Family ada '+(x.relasi||'pasangan')+(x.nama?' ('+x.nama+')':'')+'. HRIS menolak data ini. Perbaiki status pernikahannya, atau hapus baris pasangan di Candidate Detail › Family Member, lalu Muat ulang.')+
+   (!canFix()||!X.inProc()?note('','info','Minta recruiter memperbaikinya. Akun Anda tidak punya hak Edit data kandidat.'):'<div style="margin:0 0 10px">'+
+    (x.sumber==='ktp'&&ktp?B('Perbaiki data KTP','obcddoc',{sm:1,p:1,i:'edit',id:q.id+'|'+ktp.id}):B('Perbaiki data','obcdfix',{sm:1,p:1,i:'edit',id:'kode_status_pernikahan'}))+'</div>')};
  const secView=(d,s)=>{const rows=s.rows||[],byH=s.by_hris||[],errs=(s.errors||[]).flatMap(e=>[].concat(e.messages||[]));let h='';
+  if(spBad(d,s))h+=spNote(d);
   if(errs.length)h+=note('r','alert','HRIS menolak bagian ini'+(errs.length?': '+errs.slice(0,3).join('; '):'')+'. Perbaiki datanya, lalu Muat ulang.');
+  const ty=[...new Set(rows.flatMap(r=>Object.keys(r||{}).filter(f=>typed(d,f,r[f]))))];
+  if(ty.length)h+=note('a','info',ty.map(f=>fl(f)+' "'+d.typed[f]+'" diketik kandidat di pilihan Lainnya, belum ada kode masternya. Pilih yang sesuai dari daftar.').join('\n'));
+  if(!spBad(d,s))h+=fixBtn(d,s);
   if(!s.sent)h+=note('a','info','Bagian ini tidak dikirim ke HRIS.');
   const sk=(d.dilewati||[]).filter(x=>x.bagian===s.key);if(sk.length)h+=note('a','info',sk.map(x=>x.alasan).filter(Boolean).join('\n')||'Dilewati.');
   if(byH.length)h+=note('','info','Diisi HRIS dari mapping (kosong di sini): '+byH.map(fl).join(', ')+'.');
@@ -336,23 +372,23 @@
    (lines.length?lines.map(l=>'<div style="font-size:12.5px;margin-bottom:4px;color:'+(col||'inherit')+'">• '+esc(l)+'</div>').join(''):'<div class="mut" style="font-size:12.5px">Tidak ada.</div>')+'</div>';
   const byH=(d.sections||[]).filter(s=>(s.by_hris||[]).length).map(s=>(s.title||secLab(s.key))+': '+s.by_hris.map(fl).join(', '));
   return '<h3 style="font-size:15px;margin:0">Catatan</h3>'+(!hc.ran||!hc.ok?grp('Cek HRIS',[hc.message||'HRIS rejected the data.'],hc.ran?'#DC2626':null):'')+
-   grp('Data wajib kurang (Pass ditolak)',(d.missing||[]).map(m=>MISS[m]||m),'#DC2626')+(d.problem?grp('Masalah isian onboarding',[d.problem],'#DC2626'):'')+
+   grp('Data wajib kurang (Pass ditolak)',(d.missing||[]).map(m=>MISS[m]||m),'#DC2626')+(d.problem?grp('Masalah isian onboarding',[d.problem],'#DC2626'):'')+(d.pasangan_belum_nikah&&d.hris_draft_id==null?grp('Data kandidat tidak cocok',['Belum Nikah tetapi ada '+(d.pasangan_belum_nikah.relasi||'pasangan')+' '+(d.pasangan_belum_nikah.nama||'')+' di Family.'],'#DC2626'):'')+
    grp('Pass belum bisa',bl.length?[blkText(bl)]:[])+grp('Dilewati (tidak dikirim)',(d.dilewati||[]).map(x=>secLab(x.bagian)+' — '+(x.alasan||'')))+grp('Diisi HRIS dari mapping (kosong di sini)',byH)};
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='obcd'||!CD)return _m();const me=CD,d=me.d||{};
    const head='<div style="display:flex;gap:10px;align-items:center;padding:18px 20px 14px 24px;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><h2 id="mdt" style="font-size:19px;font-weight:700;margin:0">Confirmation Data · New Employee HRIS</h2>'+
-    '<p class="mut small" style="margin:2px 0 0">'+esc(me.name+' · '+me.kode)+' — data yang akan dikirim ke HRIS saat Pass, dari data onboarding yang tersimpan. Belum ada yang dikirim.</p></div>'+B('','obcdx',{sm:1,i:'x'}).replace('<button','<button title="Tutup" aria-label="Tutup"')+'</div>';
+    '<p class="mut small" style="margin:2px 0 0">'+esc(me.name+' · '+me.kode)+(d.hris_draft_id!=null?' · data ini sudah dikirim ke HRIS. Koreksi berikutnya dilakukan di New Employee (draft '+esc(String(d.hris_draft_id))+').':' · data yang akan dikirim ke HRIS saat Pass, dari data onboarding yang tersimpan. Belum ada yang dikirim.')+'</p></div>'+B('','obcdx',{sm:1,i:'x'}).replace('<button','<button title="Tutup" aria-label="Tutup"')+'</div>';
    let body;
    if(me.st==='load'&&!me.d)body='<div class="card empty" role="status" style="margin:24px">Loading…</div>';
    else if(me.st==='err'&&!me.d)body='<div style="padding:24px">'+K.box('e',esc(me.err||'Confirmation data cannot be loaded.'))+'</div>';
-   else{const hc=d.hris_check||{},rj=rejected(d),bl=cdBlk(d),skS=new Set((d.sections||[]).filter(s=>!s.sent).map(s=>s.key).concat((d.dilewati||[]).map(x=>x.bagian)));
+   else{const hc=d.hris_check||{},rj=rejected(d),bl=cdBlk(d),sp=(d.sections||[]).some(x=>spBad(d,x)),skS=new Set((d.sections||[]).filter(s=>!s.sent).map(s=>s.key).concat((d.dilewati||[]).map(x=>x.bagian)));
     // the first three tiles count problems: none shows ✓ ("0 · Lolos cek HRIS" read as nothing passed)
     const card=(c,v,t)=>'<div class="ob-sc" style="--c:'+c+'"><b>'+esc(v)+'</b><span>'+esc(t)+'</span></div>';
-    const sum='<div class="ob-sum">'+card(!hc.ran?'#2563EB':rj.length?'#DC2626':'#16A34A',hc.ran?(rj.length?String(rj.length):'✓'):'–',!hc.ran?'Cek HRIS tidak berjalan: '+(hc.message||'-'):rj.length?'Ditolak cek HRIS · '+rj.map(s=>s.title||secLab(s.key)).join(', '):'Lolos cek HRIS (stage 1 & 2)')+
+    const sum='<div class="ob-sum">'+card(!hc.ran?'#2563EB':rj.length?'#DC2626':'#16A34A',hc.ran?(rj.length?String(rj.length):'✓'):'–',!hc.ran?'Cek HRIS tidak berjalan: '+(hc.message||'-'):rj.length?'Ditolak cek HRIS · '+rj.map(s=>s.title||secLab(s.key)).join(', '):d.hris_draft_id!=null?'Sudah diterima HRIS':'Lolos cek HRIS (stage 1 & 2)')+
      card((d.missing||[]).length?'#DC2626':'#16A34A',(d.missing||[]).length?String((d.missing||[]).length):'✓',(d.missing||[]).length?'Data wajib kurang: Pass akan ditolak':'Data wajib lengkap')+
-     card(d.hris_draft_id!=null?'#2563EB':bl.length?'#B45309':'#16A34A',d.hris_draft_id!=null?'✓':bl.length?String(bl.length):'✓',d.hris_draft_id!=null?'Sudah dikirim ke HRIS (draft '+d.hris_draft_id+')':bl.length?'Pass belum bisa: '+blkText(bl):'Pass bisa dilakukan')+
+     card(d.hris_draft_id!=null?'#2563EB':sp?'#DC2626':bl.length?'#B45309':'#16A34A',d.hris_draft_id!=null?'✓':sp||bl.length?String(bl.length+(sp?1:0)):'✓',d.hris_draft_id!=null?'Sudah dikirim ke HRIS (draft '+d.hris_draft_id+')':sp||bl.length?'Pass belum bisa: '+(sp?['Belum Nikah tetapi ada pasangan di Family']:[]).concat(bl.length?[blkText(bl)]:[]).join('; '):'Pass bisa dilakukan')+
      card('#2563EB',String(skS.size),'Bagian dilewati / sebagian diisi HRIS')+'</div>';
-    const nNotes=(d.missing||[]).length+(d.dilewati||[]).length+(d.problem?1:0)+(hc.ran&&!hc.ok||!hc.ran?1:0);
-    const nav='<nav class="ob-nav" aria-label="Bagian">'+(d.sections||[]).map(s=>{const c=(s.errors||[]).length?'#DC2626':s.sent?'#16A34A':'#94A3B8';
+    const nNotes=(d.missing||[]).length+(d.dilewati||[]).length+(d.problem?1:0)+(sp?1:0)+(hc.ran&&!hc.ok||!hc.ran?1:0);
+    const nav='<nav class="ob-nav" aria-label="Bagian">'+(d.sections||[]).map(s=>{const c=(s.errors||[]).length||spBad(d,s)?'#DC2626':s.sent?'#16A34A':'#94A3B8';
       return '<button type="button" data-act="obcdsel" data-id="'+esc(s.key)+'" class="'+(me.sel===s.key?'on':'')+'"><i style="background:'+c+'"></i>'+esc(s.title||secLab(s.key))+'<small>'+((s.rows||[]).length||'–')+'</small></button>'}).join('')+
      '<button type="button" data-act="obcdsel" data-id="_notes" class="'+(me.sel==='_notes'?'on':'')+'"><i style="background:#64748B"></i>Catatan<small>'+nNotes+'</small></button></nav>';
     const s=(d.sections||[]).find(x=>x.key===me.sel);

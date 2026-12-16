@@ -546,6 +546,7 @@
   '#ov.bt-side .ov.c>.md>.mf{position:sticky;bottom:0;margin-top:auto;z-index:1}'+
   /* pickers (recPick) keep a fixed 360px list: in a full-height panel the list fills it */
   '#ov.bt-side .ov.c>.md>.mh [style*="max-height:360px"]{max-height:calc(100vh - 170px)!important}'+
+  '#ov.bt-still .ov.c,#ov.bt-still .ov.c>.md{animation:none!important}'+
   '@media (max-width:560px){#ov.bt-side .ov.c>.md{border-radius:0}}@media (prefers-reduced-motion:reduce){#ov.bt-side .ov.c>.md{animation:none}}';
  document.head.appendChild(st);
  /* Except approve / reject (the user, 12-12-2026): in Business Trip a decision dialog (approve, reject, accept, decline)
@@ -554,5 +555,6 @@
  const DECIDE=/\b(approve|approval|reject|accept|decline|setujui|tolak)\b/i;
  const decision=o=>{const md=o.querySelector('.ov.c>.md');if(!md)return false;const t=(md.querySelector('#mdt')||{}).textContent||'';
   return DECIDE.test(t)||[...md.querySelectorAll('.mf button')].some(b=>DECIDE.test(b.textContent||''))};
- const _rbt=render;render=function(){const o=document.getElementById('ov');if(o)o.classList.toggle('bt-side',!!(S&&BTSIDE(S.v)));const r=_rbt.apply(this,arguments);
+ /* a panel that is already open is only drawn again: without this it slid in again at every choice in a form (16-12-2026) */
+ const _rbt=render;render=function(){const o=document.getElementById('ov');if(o){o.classList.toggle('bt-side',!!(S&&BTSIDE(S.v)));o.classList.toggle('bt-still',!!(S&&S.modal&&o.querySelector('.ov.c>.md')))}const r=_rbt.apply(this,arguments);
   const o2=document.getElementById('ov');if(o2&&S&&BTMENU(S.v)&&decision(o2))o2.classList.remove('bt-side');return r};}

@@ -13,7 +13,7 @@
   '.sh-wrap{max-width:1328px}.sh-top{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.sh-top h1{font-size:19px;margin:0}'+
   '.sh-ov{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;font-size:13px}.sh-ov>div{display:flex;gap:10px}.sh-ov span{width:170px;flex:none;color:var(--mut)}@media(max-width:820px){.sh-ov{grid-template-columns:1fr}}'+
   '.sh-t{width:100%;min-width:940px;border-collapse:collapse;font-size:12.5px}.sh-t th{position:sticky;top:0;background:#fff;z-index:1;font-size:11px;color:var(--mut);font-weight:600;text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:pre-line;line-height:1.25}'+
-  '.sh-t th.k,.sh-t td.k{text-align:left}.sh-t td{padding:6px 10px;border-bottom:1px solid #F1F5F9;text-align:right;vertical-align:middle;white-space:nowrap}.sh-t td.k{white-space:normal}.sh-t td.m{width:34px;padding:4px}'+
+  '.sh-t th.k,.sh-t td.k{text-align:left}.sh-t td{padding:6px 10px;border-bottom:1px solid #F1F5F9;text-align:right;vertical-align:middle;white-space:nowrap}.sh-t td.k{white-space:normal}.sh-t tr.sh-top-row>td{vertical-align:top;padding-top:16px}.sh-t tr.sh-top-row>td.m{padding-top:11px}.sh-t tr.sh-top-row>td.pro{padding-top:6px}.sh-t td.m{width:34px;padding:4px}'+
   '.sh-t td.pro{background:#F8FBFF}.sh-t th.pro{color:#1D4ED8}.sh-t td.ex,.sh-t th.ex{background:#FAFAF9}.sh-t tr.sys td{background:#F8FAFC}.sh-t tr.tot td{background:#EFF4FF;font-weight:700}'+
   '.sh-t tr.sub td{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mut);text-align:left;padding-top:10px}.sh-t tr.add td{text-align:left;background:#fff}'+
   '.sh-t input.rp{width:140px;text-align:right}.sh-meta{display:block;font-size:11px;color:var(--mut);margin-top:1px}.sh-meta.r{color:#DC2626}'+
@@ -26,7 +26,7 @@
  const open=async me=>{try{const [opt]=await Promise.all([rpApi('GET',base()+'/options').then(j=>j.data||{})]);if(!live(me))return;me.opt=opt;
    if(me.versi){let d=null;try{d=(await rpApi('GET',base()+'/'+me.versi)).data}catch(e){if(e.status!==404)throw e}if(!live(me))return;
     if(!d){me.st='err';me.err='Versi '+me.versi+' tidak ditemukan.';redraw();return}me.ver=d;
-    (d.proposal||[]).forEach(l=>{if(N(l.jumlah))me.typed[l.kode_komponen_gaji]=String(+l.jumlah)});me.seedBen=d.benefits||[];me.cr0=null}
+    (d.proposal||[]).forEach(l=>{if(N(l.jumlah))me.typed[l.kode_komponen_gaji]=idn(+l.jumlah)});me.seedBen=d.benefits||[];me.cr0=null}
    else{try{me.pre=(await rpApi('GET',base()+'/prefill')).data||{}}catch(e){if(!live(me))return;me.st='err';me.err='C&B Form kandidat belum dikonfirmasi HR.';redraw();return}}
    me.st='ok';me.canEdit=recCan(P+'create')&&!(me.ver&&me.ver.locked);redraw();if(opt.kode_template_gaji)gen(me,false)}
   catch(e){if(!live(me))return;me.st='err';me.err='Pilihan C&B proposal tidak bisa dimuat.';me.err2=e.message;redraw()}};
@@ -36,6 +36,13 @@
  const grp=r=>isDed(r)?'nett':r.periode==='tahunan'?'annual':r.bagian==='nett'?'nett':'gross';
  const codesOf=f=>Array.isArray(f)?f:String(f||'').split('+').map(x=>x.trim()).filter(Boolean);
  const editable=r=>(r.mode==='input'||r.mode==='potongan')&&!r.locked;
+ /* amounts of the Proposal column shown as "Rp 1.000.000" while typing (UAT 14-12-2026); typed keeps "1.000.000" (dots = thousands,
+    comma = decimals), as typedOf reads it */
+ const idn=n=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2});
+ const rpTxt=v=>{if(v==null||v==='')return '';if(typeof v==='number')return 'Rp '+idn(v);const s=String(v),neg=/^\s*(Rp\s*)?-/.test(s),c=s.replace(/[^\d,]/g,''),i=c.indexOf(','),ip=(i<0?c:c.slice(0,i)).replace(/^0+(?=\d)/,''),dp=i<0?null:c.slice(i+1).replace(/,/g,'').slice(0,2);
+  if(ip===''&&dp==null)return neg?'Rp -':'';return 'Rp '+(neg?'-':'')+(ip||'0').replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(dp!=null?','+dp:'')};
+ const rpFmt=el=>{const old=el.value,pos=el.selectionStart==null?old.length:el.selectionStart,n=old.slice(0,pos).replace(/[^\d,-]/g,'').length;el.value=rpTxt(old);
+  let c=0,at=el.value.length;if(n===0)at=el.value.startsWith('Rp ')?3:0;else for(let k=0;k<el.value.length;k++){if(/[\d,-]/.test(el.value[k])&&++c===n){at=k+1;break}}try{el.setSelectionRange(at,at)}catch(e){}};
  const typedOf=k=>{const v=SH.typed[k];if(v==null||v==='')return null;const n=+String(v).replace(/\./g,'').replace(',','.');return isNaN(n)?null:n};
  const proOf=r=>{if(r.mode==='formula'){const cs=codesOf(r.formula);return (SH.rows||[]).filter(x=>x.mode!=='formula'&&cs.includes(x.kode)).reduce((a,x)=>a+(proOf(x)||0),0)}
   if(!editable(r))return N(r.proposal);return typedOf(r.kode)||0};
@@ -50,7 +57,7 @@
    if(!live(me))return;
    const old=me.bens||[],seed=me.seedBen||[];me.seedBen=null;
    (d.dropped||[]).forEach(x=>{delete me.typed[x.kode]});
-   me.rows=d.rows||[];me.others=d.others||[];me.ign=d.diabaikan||[];me.cr=d.current_rumus||{};me.rows.forEach(r=>{if(editable(r)&&r.proposal&&me.typed[r.kode]==null)me.typed[r.kode]=String(r.proposal)});
+   me.rows=d.rows||[];me.others=d.others||[];me.ign=d.diabaikan||[];me.cr=d.current_rumus||{};me.rows.forEach(r=>{if(editable(r)&&r.proposal&&me.typed[r.kode]==null)me.typed[r.kode]=idn(+r.proposal)});
    me.vis=new Set(me.rows.filter(shownInit).map(r=>r.kode));
    const key=b=>(b.kode_field||b.nama)+'|'+(b.urutan||1);
    me.bens=(d.benefits||[]).map(b=>{const k=key(b),prev=me.benP[k]||(seed.find(s=>key(s)===k)||{}).nilai_proposal;
@@ -143,7 +150,7 @@
    m==='kejadian'?'<span class="sh-meta">Tidak ditawarkan di proposal · isian kandidat</span>':m==='potongan'?'<span class="sh-meta">Potongan · diisi payroll, mengurangi Nett Income</span>':
    m==='potongan_rumus'?'<span class="sh-meta">Potongan · dihitung payroll saat penggajian</span>':r.peran?'<span class="sh-meta">'+(r.peran==='thr'?'THR':'Bantuan Perjalanan Cuti')+'</span>':'';
   const p=proOf(r);
-  const pcell=editable(r)?prop(me,r)+'<input class="rp" inputmode="numeric" placeholder="Rp 0" data-recinp="shtyp" data-k="'+esc(r.kode)+'" value="'+esc(me.typed[r.kode]||'')+'"'+(me.canEdit?'':' disabled')+'>':
+  const pcell=editable(r)?prop(me,r)+'<input class="rp" inputmode="numeric" placeholder="Rp 0" data-recinp="shtyp" data-k="'+esc(r.kode)+'" value="'+esc(rpTxt(me.typed[r.kode]))+'"'+(me.canEdit?'':' disabled')+'>':
    ic('lock',12)+' '+prop(me,r)+(m==='formula'||m==='kriteria'||N(r.proposal)?fmt(p):'<span class="mut">–</span>');
   const vcell=['input','potongan'].includes(m)?K.variance(amt(r.current),typedOf(r.kode)):m==='formula'||m==='kriteria'?K.variance(amt(r.current),p):'<span class="mut">–</span>';
   const menu=me.canEdit&&(!isDed(r)||(r.koreksi||[]).some(k=>k.id)||me.added.has(r.kode))?B('⋮','shmenu',{sm:1,id:'c|'+r.kode}).replace('<button','<button title="Menu" aria-label="Menu baris '+esc(r.kode)+'"'):'';
@@ -205,15 +212,25 @@
  /* Other Benefits (§6.10) */
  const BTL={amount:'Nominal',ya_tidak:'Ya / Tidak',hari:'Jumlah hari',teks:'Teks',ya_tidak_teks:'Ya / Tidak + keterangan',ya_tidak_amount_tenor:'Ya / Tidak + nominal + tenor'};
  const benIn=(me,key,t,np,locked,free)=>{if(locked)return ic('lock',12)+' '+esc(K.benText(np)||'–');const d=me.canEdit?'':' disabled',k=(free?'f|':'b|')+key,v=np||{};
-  if(/^ya_tidak/.test(t||'ya_tidak'))return '<select data-chg="shben" data-k="'+esc(k)+'|ya_tidak"'+d+'><option value="">–</option><option value="1"'+(v.ya_tidak===true?' selected':'')+'>Ya</option><option value="0"'+(v.ya_tidak===false?' selected':'')+'>Tidak</option></select>'+
-   (t==='ya_tidak_teks'||t==='ya_tidak_amount_tenor'?' <input data-recinp="shben" data-k="'+esc(k)+'|keterangan" value="'+esc(v.keterangan||'')+'" placeholder="Keterangan" style="width:140px"'+d+'>':'');
+  if(/^ya_tidak/.test(t||'ya_tidak')){
+   /* Ya/Tidak first; the keterangan next to it; nominal + tenor (Car Ownership Program kind) on a second line, only once Ya is chosen,
+      as the candidate fills them (UAT 14-12-2026: the fields ran out of the column) */
+   /* one grid of 252px: line 1 = Ya/Tidak (96) + keterangan (150), line 2 = nominal (152) + tenor (52) + "tahun" (36), so both lines end at the same edge */
+   const box='width:100%;box-sizing:border-box;min-width:0',
+    sel='<select data-chg="shben" data-k="'+esc(k)+'|ya_tidak" style="'+box+'"'+d+'><option value="">–</option><option value="1"'+(v.ya_tidak===true?' selected':'')+'>Ya</option><option value="0"'+(v.ya_tidak===false?' selected':'')+'>Tidak</option></select>',
+    ket=t==='ya_tidak_teks'||t==='ya_tidak_amount_tenor'?'<input data-recinp="shben" data-k="'+esc(k)+'|keterangan" value="'+esc(v.keterangan||'')+'" placeholder="Keterangan" style="'+box+'"'+d+'>':'',
+    amt2=t==='ya_tidak_amount_tenor'&&v.ya_tidak===true?'<div style="display:grid;grid-template-columns:152px 52px 36px;gap:6px;align-items:center"><input class="rp" inputmode="numeric" placeholder="Nominal (Rp)" title="Nominal" style="'+box+'" data-recinp="shben" data-k="'+esc(k)+'|jumlah" value="'+esc(rpTxt(v.jumlah))+'"'+d+'>'+
+     '<input inputmode="numeric" placeholder="0" title="Tenor (tahun)" style="'+box+';text-align:right" data-recinp="shben" data-k="'+esc(k)+'|tenor_tahun" value="'+esc(v.tenor_tahun==null?'':v.tenor_tahun)+'"'+d+'><span class="mut small">tahun</span></div>':'';
+   return '<div style="display:grid;gap:6px;justify-content:end"><div style="display:grid;grid-template-columns:'+(ket?'96px 150px':'96px')+';gap:6px;justify-content:end">'+sel+ket+'</div>'+amt2+'</div>'}
   if(t==='hari')return '<input class="rp" style="width:90px" inputmode="numeric" data-recinp="shben" data-k="'+esc(k)+'|hari" value="'+esc(v.hari==null?'':v.hari)+'"'+d+'> hari';
-  if(t==='amount')return '<input class="rp" inputmode="numeric" placeholder="Rp 0" data-recinp="shben" data-k="'+esc(k)+'|jumlah" value="'+esc(v.jumlah==null?'':v.jumlah)+'"'+d+'>';
+  if(t==='amount')return '<input class="rp" inputmode="numeric" placeholder="Rp 0" data-recinp="shben" data-k="'+esc(k)+'|jumlah" value="'+esc(rpTxt(v.jumlah))+'"'+d+'>';
   return '<input data-recinp="shben" data-k="'+esc(k)+'|keterangan" value="'+esc(v.keterangan||'')+'" style="width:180px"'+d+'>'};
  const benefitCard=(me,cols,head)=>{const bs=me.bens||[],ex=me.showExp,n=bs.length+me.free.length;
   let h=bs.map(b=>{const np=me.benP[b.key];const tags=b.locked?'<span class="sh-tag" style="color:#2563EB;background:#DBEAFE">Dari pengaturan</span>':'';
    const menu=me.canEdit&&!b.locked&&!String(b.kode_field||'').startsWith('#')?B('⋮','shmenu',{sm:1,id:'b|'+b.kode_field+'|'+(b.urutan||1)}).replace('<button','<button title="Menu" aria-label="Menu benefit"'):'';
-   return '<tr><td class="m">'+menu+'</td><td class="k">'+esc(b.nama)+tags+'<span class="sh-meta">'+esc(b.locked?(b.sumber||''):BTL[b.cnb_isian]||'')+'</span></td><td style="white-space:normal">'+esc(K.benText(b.current)||'–')+'</td><td class="pro">'+benIn(me,b.key,b.cnb_isian,np,b.locked)+'</td>'+
+   /* a row whose proposal takes two lines (Ya + nominal/tenor): every cell from the top, so the name stands next to the Ya line (UAT 14-12-2026) */
+   const two=!b.locked&&b.cnb_isian==='ya_tidak_amount_tenor'&&np&&np.ya_tidak===true;
+   return '<tr'+(two?' class="sh-top-row"':'')+'><td class="m">'+menu+'</td><td class="k">'+esc(b.nama)+tags+'<span class="sh-meta">'+esc(b.locked?(b.sumber||''):BTL[b.cnb_isian]||'')+'</span></td><td style="white-space:normal">'+esc(K.benText(b.current)||'–')+'</td><td class="pro">'+benIn(me,b.key,b.cnb_isian,np,b.locked)+'</td>'+
     '<td>'+(b.cnb_isian==='amount'?K.variance(amt(b.current),np&&np.jumlah):'<span class="mut">–</span>')+'</td>'+(ex?'<td class="ex" style="white-space:normal">'+esc(K.benText(b.expected)||'–')+'</td>':'')+'</tr>'}).join('');
   h+=me.free.map((f,i)=>'<tr><td class="m">'+(me.canEdit?B('⋮','shmenu',{sm:1,id:'f|'+i}).replace('<button','<button title="Menu" aria-label="Menu benefit"'):'')+'</td><td class="k">'+esc(f.nama)+'<span class="sh-tag" style="color:#16A34A;background:#DCFCE7">Ditambah payroll</span><span class="sh-meta">'+esc(BTL[f.cnb_isian]||'')+'</span></td><td><span class="mut">–</span></td><td class="pro">'+benIn(me,i,f.cnb_isian,f.np,false,1)+'</td><td><span class="mut">–</span></td>'+(ex?'<td class="ex">–</td>':'')+'</tr>').join('');
   if(me.canEdit)h+='<tr class="add"><td></td><td colspan="'+(cols-1)+'">'+B('Tambah benefit','shbadd',{sm:1,i:'plus'})+'</td></tr>';
@@ -221,15 +238,15 @@
    (me.fold.ben?'':'<div style="overflow:auto"><table class="sh-t">'+head+'<tbody>'+h+'</tbody></table></div>')+'</div>'};
 
  /* ---------- typing (800 ms debounce) ---------- */
- RECINP.shtyp=el=>{const me=SH;if(!me)return;me.typed[el.dataset.k]=el.value.replace(/[^\d,.-]/g,'');me.dirty=true;
+ RECINP.shtyp=el=>{const me=SH;if(!me)return;rpFmt(el);me.typed[el.dataset.k]=el.value.replace(/[^\d,.-]/g,'');me.dirty=true;
   const r=(me.rows||[]).find(x=>x.kode===el.dataset.k),v=document.querySelector('[data-var="'+CSS.escape(el.dataset.k)+'"]');if(r&&v)v.innerHTML=K.variance(amt(r.current),typedOf(r.kode));
   const g=document.querySelector('[data-gtot]');if(g){const rs=(me.rows||[]).filter(x=>grp(x)==='gross'&&visible(x));g.textContent=fmt(rs.reduce((a,x)=>a+(proOf(x)||0),0))}
   if(el.dataset.k==='I01'||el.dataset.k==='I31'){clearTimeout(me.pt);me.pt=setTimeout(()=>{if(SH===me&&!S.modal){const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,pos=a&&a.selectionStart;render();if(k){const n=document.querySelector('[data-recinp="shtyp"][data-k="'+CSS.escape(k)+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}},400)}
   calcSoon()};
- const benSet=(k,val)=>{const me=SH;const [w,key,f]=k.split('|');const tgt=w==='f'?me.free[+key]:null;let np=w==='f'?(tgt.np||{}):Object.assign({},me.benP[key]||{});
-  if(f==='ya_tidak')np.ya_tidak=val===''?null:val==='1';else if(f==='jumlah'||f==='hari'){const n=String(val).replace(/[^\d]/g,'');np[f]=n===''?null:+n}else np[f]=val||null;
+ const benSet=(k,val)=>{const me=SH;/* the key of a template row is kode_field|urutan, itself with a '|' (UAT 14-12-2026: Ya/Tidak went to the wrong field) */const i1=k.indexOf('|'),i2=k.lastIndexOf('|'),w=k.slice(0,i1),key=k.slice(i1+1,i2),f=k.slice(i2+1);const tgt=w==='f'?me.free[+key]:null;let np=w==='f'?(tgt.np||{}):Object.assign({},me.benP[key]||{});
+  if(f==='ya_tidak'){np.ya_tidak=val===''?null:val==='1';if(np.ya_tidak!==true){delete np.jumlah;delete np.tenor_tahun}}else if(f==='jumlah'||f==='hari'||f==='tenor_tahun'){const n=String(val).replace(/[^\d]/g,'');np[f]=n===''?null:+n}else np[f]=val||null;
   if(w==='f')tgt.np=np;else me.benP[key]=np;me.dirty=true;calcSoon()};
- RECINP.shben=el=>{if(SH)benSet(el.dataset.k,el.value)};
+ RECINP.shben=el=>{if(SH){if(el.classList.contains('rp'))rpFmt(el);benSet(el.dataset.k,el.value)}};
  CHG.shben=el=>{if(SH){benSet(el.dataset.k,el.value);render()}};
 
  /* ---------- menus, pickers and corrections (§6.4, §6.6, §6.7, §6.10) ---------- */

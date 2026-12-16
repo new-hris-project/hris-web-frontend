@@ -35,13 +35,28 @@
   try{let j;try{j=await go()}catch(e){if(/^timeout/.test(e.message))j=await go();else throw e}ctx.cps=j.data||[];ctx.cpsErr=null}
   catch(e){ctx.cpsErr=/^timeout/.test(e.message)?e.message:'HTTP '+(e.status||'no response')+(e.message?': '+e.message:'');if(!ctx.cps)ctx.cps=null}};
  const loadOpt=async(ctx,co)=>{const q=co?'?kode_perusahaan='+enc(co):'';const d=(await rpApi('GET','candidates/'+enc(ctx.kode)+'/cnb-proposals/options'+q)).data||{};if(!co)ctx.opt=d;return d};
+ /* the HRIS settings the placement still misses (the user, 15-12-2026): a warning here, refused at Send to VP HR. Loaded after the page, it
+    asks HRIS through the portal; not asked once the placement is locked */
+ const loadHc=ctx=>{const o=ctx.opt;if(!canC()||!ready(o)||o.penempatan_terkunci){ctx.hc=null;return}
+  const n=ctx.hcN=(ctx.hcN||0)+1;rpApi('GET','candidates/'+enc(ctx.kode)+'/cnb-proposals/cek-penempatan').then(j=>j.data||null,e=>({ran:false,message:e.message,problems:[]}))
+   .then(d=>{if(ctx.hcN!==n||X.ctx()!==ctx)return;ctx.hc=d;render()})};
+ /* the HRIS menu that fixes a problem, for the button next to it */
+ const HCR={kpp:'/kpp',bpjs_tk:'/npp_bpjs_tk',bpjs_kes:'/npp_bpjs_kes',bpjs_kes_magang:'/npp_bpjs_kes',pph:'/pph_template'};
+ const hcBox=ctx=>{const h=ctx.hc;if(!h||ctx.pl||(ctx.opt||{}).penempatan_terkunci)return '';
+  if(!h.ran)return h.message?K.box('w','Kelengkapan setting di HRIS belum bisa dicek: '+esc(h.message))+B('Cek lagi','rochc',{sm:1,i:'refresh'}):'';
+  const l=h.problems||[];if(!l.length)return '';
+  return K.box('w','<b>'+l.length+' setting HRIS belum cocok untuk penempatan ini.</b> Proposal belum bisa dikirim ke VP HR sampai semuanya beres.<ul style="margin:6px 0 0;padding-left:18px">'+
+   l.map(p=>'<li><b>'+esc(p.bagian)+':</b> '+esc(p.pesan)+(p.menu?' Atur di <b>'+esc(p.menu)+'</b>.':'')+(HCR[p.kode]&&!canMenu(HCR[p.kode])?' <span class="mut">Anda tidak punya akses menu ini; minta admin HRIS atau payroll yang mengaturnya.</span>':'')+'</li>').join('')+'</ul>')+
+   '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0 12px">'+[...new Map(l.filter(p=>HCR[p.kode]&&canMenu(HCR[p.kode])).map(p=>[HCR[p.kode],p])).values()].map(p=>B('Buka '+p.menu.split(' › ')[0],'rochcgo',{sm:1,p:1,i:'edit',id:HCR[p.kode]})).join('')+B('Cek lagi','rochc',{sm:1,i:'refresh'})+'</div>'};
+ ACT.rochcgo=r=>go(r);
+ ACT.rochc=()=>{const ctx=X.ctx();if(ctx){toast('Mengecek setting HRIS…');loadHc(ctx)}};
  let PT=null;const ptkps=()=>PT||(PT=rpApi('GET','candidate-masters').then(j=>((j.data||{}).tipe_ptkp||[]),()=>{PT=null;return []}));
  X.loaders.push(async ctx=>{const so=X.stepOf(ctx.step),hasCnb=!!so&&(so.s.forms||[]).some(f=>f.jenis_form==='cnb_form'),k=enc(ctx.kode);
   if(ctx.step!=='offering'&&!hasCnb){ctx.cnb=null;return}
   const jobs=[rpApi('GET','candidates/'+k+'/cnb').then(j=>{ctx.cnb=j.data||null},e=>{if(e.status===404){ctx.cnb=null;return}throw e})];
   if(ctx.step==='offering'){jobs.push(rpApi('GET','candidates/'+k+'/offerings').then(j=>{ctx.ofs=j.data||[]},e=>{ctx.ofs=[];toast(esc(e.message),'err')}));
    if(canV())jobs.push(loadCps(ctx),loadOpt(ctx).catch(e=>{ctx.optErr=e.message}),ptkps().then(r=>{ctx.ptkp=r}))}
-  await Promise.all(jobs)});
+  await Promise.all(jobs);if(ctx.step==='offering'&&canV())loadHc(ctx)});
 
  /* ---------- the candidate's C&B form (§4) ---------- */
  const payConf=c=>!!c&&c.status==='confirmed'&&!!c.payroll_confirmed_at;
@@ -268,7 +283,7 @@
  const cnbPending=ctx=>{const c=ctx.cnb;return !!c&&!!c.status&&!payConf(c)};
  const lockTip=p=>p.status==='submitted'?'Menunggu keputusan VP HR.':p.status==='approved'?'Sudah disetujui VP HR. Duplicate untuk mengubah angkanya.':'Versi ini dipakai offer letter. Duplicate untuk mengubah angkanya.';
  const proposalCard=ctx=>{const o=ctx.opt;if(!o&&!ctx.optErr)return '<p class="mut small" role="status">Loading…</p>';
-  let h=placement(ctx);const cps=ctx.cps,n=(cps||[]).length,ag=agreedOf(ctx),wait=(cps||[]).some(p=>p.status==='submitted'),rd=ready(ctx.opt);
+  let h=placement(ctx)+hcBox(ctx);const cps=ctx.cps,n=(cps||[]).length,ag=agreedOf(ctx),wait=(cps||[]).some(p=>p.status==='submitted'),rd=ready(ctx.opt);
   if(ctx.cpsErr)return h+K.box('e','The C&amp;B proposals could not be loaded ('+esc(ctx.cpsErr)+'). 403 = your role lacks hris_web.recruitment.recruitment_cnb_proposal.view in the API; 503 = the API could not reach the access service.')+B('Retry','rocpre',{sm:1,i:'refresh'});
   if(!cps)return h+K.box('g','The C&amp;B proposals have not been loaded yet.')+B('Retry','rocpre',{sm:1,i:'refresh'});
   let hint='';if(canC()){const c=ctx.cnb;
@@ -290,7 +305,7 @@
   const Q=ctx.pl;
   if(!Q){const m=x=>x&&x.kode?esc(x.kode+' · '+(x.nama||'')):'<span style="color:#DC2626">No mapping</span>';
    return '<div class="of-strip">'+[['Perusahaan',o.kode_perusahaan?esc(o.kode_perusahaan+(o.nama_perusahaan?' · '+o.nama_perusahaan:'')):'–'],['Lokasi payroll',esc(optLab(o.lokasi_payroll,o.kode_lokasi_payroll)||'–')],
-    ['Tingkat jabatan',esc(optLab(o.tingkat_jabatan,o.kode_tingkat_jabatan)||'–')],['Salary template',esc(optLab(o.templates,o.kode_template_gaji)||'–')],['PTKP',esc(o.kode_tipe_ptkp||'–')],['BPJS TK',m(o.bpjs_tk_mapping)],['BPJS Kes',m(o.bpjs_kes_mapping)]]
+    ['Tingkat jabatan',esc(optLab(o.tingkat_jabatan,o.kode_tingkat_jabatan)||'–')],['Salary template',esc(optLab(o.templates,o.kode_template_gaji)||'–')],['PTKP',esc(o.kode_tipe_ptkp||'–')],['BPJS TK',m(o.bpjs_tk_mapping)],['BPJS Kes',o.bpjs_kes_tidak_terdaftar?'Tidak didaftarkan':m(o.bpjs_kes_mapping)]]
     .map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('')+'<span style="flex:1"></span>'+B('Detail membership','rocpmem',{sm:1})+
     (canC()?B('Ubah','rocpedit',{sm:1,i:'edit',dis:!!o.penempatan_terkunci}).replace('<button','<button title="'+esc(o.penempatan_terkunci||'Ubah isian proposal')+'"'):'')+'</div>'}
   const v=Q.v,src=Q.o||o,cos=(typeof refRows==='function'?refRows('/perusahaan'):[]).filter(c=>c.kode),sel=(k,list,lb)=>'<select data-chg="rocpv" data-k="'+k+'"'+(Q.busy?' disabled':'')+'><option value="">Pilih</option>'+
@@ -315,7 +330,7 @@
   if(n)recAsk({t:'Ubah isian C&B proposal',ok:'Lanjutkan',msg:'Sudah ada '+n+' versi C&amp;B proposal yang dihitung dengan isian lama. Versi itu menjadi tidak valid: Edit lalu simpan, atau buat versi baru supaya dihitung ulang. Lanjutkan?',go});else go()};
  /* the version tile (§5.3) */
  const totOf=v=>v==null?null:typeof v==='object'?N(v.nett_tahunan):N(v);
- const verTile=(ctx,p,latest)=>{const cps=ctx.cps||[],ag=agreedOf(ctx),wait=cps.some(x=>x.status==='submitted'),valid=p.valid!==false,calc=!!p.dihitung_at;
+ const verTile=(ctx,p,latest)=>{const cps=ctx.cps||[],ag=agreedOf(ctx),wait=cps.some(x=>x.status==='submitted'),/* a finished offering has no version left to recalculate */valid=p.valid!==false||!!(ag&&ag.status==='passed'),calc=!!p.dihitung_at;
   const ap={submitted:['Menunggu VP HR','#B45309'],approved:['Disetujui VP HR','#16A34A'],revision_requested:['Dikembalikan','#DC2626']}[p.status];
   const ans={setuju:['Kandidat setuju','#16A34A'],nego:['Kandidat nego','#4F46E5'],tolak:['Kandidat menolak','#DC2626']}[p.jawaban_kandidat];
   const src=p.versi_sumber||(p.id_sumber&&(cps.find(x=>x.id===p.id_sumber)||{}).versi);
@@ -330,6 +345,9 @@
   let lines='';if(['submitted','approved','revision_requested'].includes(p.status)){lines+='<div class="small">Dikirim '+esc(K.date(p.submitted_at,1))+' oleh '+esc(p.submitted_by_nama||p.submitted_by||'-')+(p.catatan_kirim?': "'+esc(p.catatan_kirim)+'"':'')+'</div>';
    if(p.status!=='submitted')lines+='<div class="small">'+(p.status==='approved'?'Disetujui':'Dikembalikan')+' '+esc(K.date(p.decided_at,1))+' oleh '+esc(p.decided_by_nama||p.decided_by||'-')+(p.catatan_keputusan?': "'+esc(p.catatan_keputusan)+'"':'')+'</div>';
    if(p.status==='revision_requested')lines+='<div class="small" style="color:#B91C1C">Buat versi baru (Duplicate) lalu kirim lagi.</div>'}
+  /* why Send to VP HR is missing (UAT 14-12-2026: a version stayed "Belum dihitung" with no word on the reason) */
+  if(latest&&(p.status||'draft')==='draft'&&!calc&&valid){const o=ctx.opt||{},gap=[!(o.bpjs_tk_mapping&&o.bpjs_tk_mapping.kode)?'BPJS TK':'',!o.bpjs_kes_tidak_terdaftar&&!(o.bpjs_kes_mapping&&o.bpjs_kes_mapping.kode)?'BPJS Kes':''].filter(Boolean);
+   lines+='<div class="small" style="color:#B91C1C">Belum bisa dikirim ke VP HR: versi ini belum terhitung lengkap. '+(gap.length?esc(gap.join(' dan '))+' belum punya pemetaan untuk perusahaan dan lokasi payroll ini: atur membership-nya di HRIS (Payroll), atau Ubah perusahaan/lokasi, lalu Edit dan simpan lagi versi ini.':'Buka Edit, lengkapi yang masih kosong, lalu simpan.')+' Tombol Send to VP HR muncul setelah versi terhitung.</div>'}
   if(!valid)lines+='<div class="small" style="color:#B91C1C">Isian Offering berubah ('+esc(p.isian_berubah_teks||'-')+'): '+(p.locked?'buat versi baru (Duplicate)':'Edit lalu simpan, atau buat versi baru')+' supaya dihitung ulang.</div>';
   return '<div class="of-ver'+(valid?'':' bad')+'"><div class="of-v">v'+esc(p.versi)+'</div><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
    (ap?K.chip(ap[0],ap[1]):'')+(ans?K.chip(ans[0],ans[1]):'')+(p.locked?K.chip('Locked','#475569','#F1F5F9'):K.chip('Open','#2563EB'))+(calc?K.chip('Calculated','#16A34A'):K.chip('Belum dihitung','#DC2626'))+(!valid?K.chip('Tidak valid','#DC2626'):'')+'</div>'+
@@ -345,7 +363,8 @@
  ACT.rocpview=v=>{const ctx=X.ctx();if(!ctx)return;srvWork('Loading…',async()=>{try{const d=(await rpApi('GET','candidates/'+ctxK()+'/cnb-proposals/'+enc(v))).data||{};VD={d,kode:ctx.kode};S.modal={k:'rocpv'};render()}catch(e){toast(esc(e.message),'err')}})};
  K.versionHtml=(d,kode,redraw)=>{const ch=[['Salary template',d.kode_template_gaji],['PTKP',d.kode_tipe_ptkp],['Tingkat jabatan',d.kode_tingkat_jabatan],['BPJS TK',d.kode_bpjs_tk],['BPJS Kesehatan',d.kode_bpjs_kes]].filter(x=>x[1]).map(([l,x])=>K.chip(l+' '+x,'#475569','#F1F5F9')).join(' ');
   const bl=(d.blocked_by||[]).map(c=>(d.blocked_by_messages||{})[c]||c);
-  return {chips:ch,body:(bl.length?K.box('w','Belum dihitung lengkap: '+esc(bl.join(' '))):'')+K.statCards(d.sheet)+K.ieCard(kode,redraw)+K.sheetView(d.sheet,{benefits:d.benefits&&d.benefits.length?d.benefits:null})}};
+  const wn=((d.sheet&&d.sheet.info&&d.sheet.info.warnings)||[]).filter(w=>w.jenis==='bpjs_kes_tidak_terdaftar').map(w=>K.box('i',esc(w.pesan))).join('');
+  return {chips:ch,body:wn+(bl.length?K.box('w','Belum dihitung lengkap: '+esc(bl.join(' '))):'')+K.statCards(d.sheet)+K.ieCard(kode,redraw)+K.sheetView(d.sheet,{benefits:d.benefits&&d.benefits.length?d.benefits:null})}};
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rocpv'||!VD)return _m();const d=VD.d,v=K.versionHtml(d,VD.kode,()=>{if(S.modal&&S.modal.k==='rocpv')render()});
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(1080px,100%);height:min(760px,94vh);display:flex;flex-direction:column">'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">C&amp;B Proposal v'+esc(d.versi)+'</h2>'+

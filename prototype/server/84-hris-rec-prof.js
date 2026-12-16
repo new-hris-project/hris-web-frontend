@@ -162,7 +162,7 @@
   if(!E[f.k]&&f.chk){const m=f.chk(FM.v);if(m)E[f.k]=m}b[f.k]=x});return [b,E]};
  const frame=(w,body,foot)=>'<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+w+'px,100%);max-height:92vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+body+'</div><div class="mf">'+foot+'</div></div></div>';
  const hd=(t,s)=>'<h2 id="mdt" style="font-size:18px;font-weight:700;margin:0">'+esc(t)+'</h2>'+(s?'<p class="mut small" style="margin:2px 0 12px">'+esc(s)+'</p>':'');
- const field=f=>{const v=FM.v[f.k],e=FM.e[f.k],dis=FM.busy?' disabled':'',lab=esc(f.l)+(f.req?' *':(FM.opt&&f.t!=='tog'?' <span class="mut">(Optional)</span>':''));
+ const field=f=>{const v=FM.v[f.k],e=FM.e[f.k],dis=FM.busy?' disabled':'',lab=esc(f.lf?f.lf(FM.v):f.l)+(f.req?' *':(FM.opt&&f.t!=='tog'?' <span class="mut">(Optional)</span>':''));
   /* File picker: the browser's own "No file chosen" text never sees the files kept in FM.files, so it is hidden behind our own button + count. */
   const pfPick=(f,dis,multi,n,name)=>'<label class="pf-pick'+(dis?' off':'')+'"><input type="file"'+(multi?' multiple':'')+' data-chg="pffile" data-k="'+esc(f.k)+'"'+(f.accept?' accept="'+esc(f.accept)+'"':'')+dis+'><span class="pf-pbtn">'+(multi?'Choose files':'Choose file')+'</span><span class="pf-pst'+(n?' on':'')+'">'+esc(name||(n?n+(n>1?' files':' file')+' selected':'No file selected'))+'</span></label>';
   let c;
@@ -283,9 +283,15 @@
   Promise.all([rpApi('GET','applied-candidates/'+enc(c.kode_applied_candidate)).then(j=>j.data||null,()=>null),doms(),srcs()]).then(([a])=>{if(FM===fm)open(a)})};
 
  /* Candidate Detail */
- ACT.pfde=()=>{if(!PF)return;const me=PF;masters().then(()=>{if(PF!==me)return;const d=me.det;
-  form({t:'Candidate Detail',sub:full(me.c),w:820,F:DETAIL(),d:d||{},opt:1,prep:v=>{if(!v.kode_negara_saat_ini)v.kode_negara_saat_ini=INA;if(!v.kode_negara_ktp)v.kode_negara_ktp=INA},
-   go:b=>rpApi('PUT',base()+'/detail',b),after})},e=>toast(e.message,'err'))};
+ const detailForm=(me,x={})=>{const d=me.det;
+  form(Object.assign({t:'Candidate Detail',sub:full(me.c),w:820,F:DETAIL(),d:d||{},opt:1,prep:v=>{if(!v.kode_negara_saat_ini)v.kode_negara_saat_ini=INA;if(!v.kode_negara_ktp)v.kode_negara_ktp=INA},
+   go:b=>rpApi('PUT',base()+'/detail',b),after},x))};
+ ACT.pfde=()=>{if(!PF)return;const me=PF;masters().then(()=>{if(PF===me)detailForm(me)},e=>toast(e.message,'err'))};
+ /* the Candidate Detail form over another dialog (Confirmation Data): Cancel goes back to it, after a save o.saved() runs; o.focus =
+    the field shown first (the user, 15-12-2026) */
+ window.recProf.editDetail=(kode,o={})=>{const me=PF;if(!me||me.kode!==kode||me.st!=='ok')return toast('Data kandidat masih dimuat. Coba lagi sebentar.','err');
+  masters().then(()=>{if(PF!==me)return;detailForm(me,{back:o.back,after:()=>{after();if(o.saved)o.saved()}});
+   if(o.focus)setTimeout(()=>{const el=document.querySelector('.md [data-act="pffpk"][data-id="'+o.focus+'"],.md [data-k="'+o.focus+'"]');if(el){el.scrollIntoView({block:'center'});el.focus()}},60)},e=>toast(e.message,'err'))};
  ACT.pfdclr=()=>{if(!PF)return;recAsk({t:'Delete Detail',ok:'Yes',d:1,msg:'Clear the candidate detail of '+esc(full(PF.c))+'?',
   go:()=>srvWork('Deleting…',async()=>{try{const j=await rpApi('DELETE',base()+'/detail');toast(j.message||'Data saved successfully');after()}catch(e){toast(e.message,'err')}})})};
  /* the lists */

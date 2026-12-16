@@ -30,6 +30,8 @@
  const DATA=[['nik','NIK'],['nama','Name'],['tempat_lahir','Place of birth',v=>LB[v]||v],['tanggal_lahir','Date of birth',v=>rD(v)],['jenis_kelamin','Gender',v=>v==='L'?'Male':v==='P'?'Female':v],['alamat','Address'],
   ['kode_agama','Religion',v=>mn('agama',v)],['kode_status_pernikahan','Marital status',v=>mn('status_pernikahan',v)],['kewarganegaraan','Nationality',v=>mn('negara',v)],['no_kk','Family card no.'],['tanggal_nikah','Marriage date',v=>rD(v)],
   ['warga_negara','Citizenship (WNI: KTP as NPWP)'],['no_npwp','NPWP'],['kode_bank','Bank',v=>mn('bank',v)],['nomor_rekening','Account no.'],['atas_nama','Account holder'],['nomor_kartu','BPJS Kesehatan no.'],['nomor_kpj','KPJ no.'],['ipk','GPA']];
+ /* the typed data of an approved KTP / KK stays correctable until the candidate is sent to HRIS (the user, 15-12-2026) */
+ const canFixDoc=(r,i)=>['KTP','KK'].includes(i.kode_dokumen)&&i.status==='approved'&&['open','passed'].includes(r.status)&&X.inProc()&&(can('edit_profile')||recCan('recruitment_candidate_personal_data_center.edit'));
  const openReq=ctx=>(ctx.docs||[]).find(r=>r.status==='open');
  X.form.administration_form=(ctx,f,step)=>{const so=X.stepOf(step),rev=so&&so.s.progress!=='passed',ip=X.inProc(),req=openReq(ctx);
   const items=req?req.items||[]:[],up=items.filter(i=>i.status==='uploaded'),ok=items.filter(i=>['uploaded','approved'].includes(i.status));
@@ -46,7 +48,7 @@
       '<div class="mut small">'+esc(i.uploaded_at||i.nama_file?(i.nama_file||'File')+' · uploaded '+rD(i.uploaded_at,1):'Not uploaded yet')+'</div>'+
       (i.status==='rejected'?'<div class="small" style="color:#B91C1C">Sent back: '+esc(i.alasan_ditolak||'-')+'</div>':'')+
       (grid?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 12px;margin-top:6px">'+grid+'</div>':'')+'</div>'+
-      '<div style="display:flex;gap:4px;align-items:flex-start">'+tag(s[0],s[1])+(i.has_file?B('Download','rddview',{sm:1,id:r.id+'|'+i.id}):'')+(can_up?B('Upload for the candidate','rddup',{sm:1,id:r.id+'|'+i.id}):'')+'</div></div>'}).join('')+'</div>'}).join('');
+      '<div style="display:flex;gap:4px;align-items:flex-start">'+tag(s[0],s[1])+(i.has_file?B('Download','rddview',{sm:1,id:r.id+'|'+i.id}):'')+(can_up?B('Upload for the candidate','rddup',{sm:1,id:r.id+'|'+i.id}):'')+(canFixDoc(r,i)?B('Correct Data','rddfix',{sm:1,i:'edit',id:r.id+'|'+i.id}):'')+'</div></div>'}).join('')+'</div>'}).join('');
   return '<div class="rs-card"><div class="rs-ch">'+ic('clip',16)+'<b>Administration Form</b>'+tag(FS[0],FS[1])+'<span style="flex:1"></span>'+acts+'</div>'+
    (ctx.docs&&ctx.docs.length?tiles:'<p class="mut small" style="margin:0">Waiting for this step to start: the candidate then uploads the documents in Portal 2.</p>')+'</div>'};
  const item=v=>{const [r,i]=String(v).split('|'),ctx=X.ctx(),q=(ctx.docs||[]).find(x=>String(x.id)===r);return [q,q&&(q.items||[]).find(x=>String(x.id)===i)]};
@@ -80,6 +82,13 @@
    go:async b=>{const body={approve:1,_files:{file:await recFile64(b.file)}};
     if(F.length){const data={};F.forEach(f=>{const x=b[f.k];if(x!==null&&x!==undefined&&x!=='')data[f.k]=f.t==='dec'?+x:String(x).trim()});body.data=data}
     return rpApi('POST','document-administrations/'+r.id+'/documents/'+i.id+'/upload',body)},after:()=>X.reload()})};
+ /* o = {back, saved} when it opens over the Confirmation Data */
+ X.fixDoc=async(v,o={})=>{const [r,i]=item(v);if(!i||!canFixDoc(r,i))return;const F=DOCF[i.kode_dokumen],d=Object.assign({},i.data||{}),lab={};
+  try{await masters();if(d.tempat_lahir)lab.tempat_lahir=LB[d.tempat_lahir]||((await rpApi('GET','candidate-masters/kota?kode='+enc(d.tempat_lahir))).data||[{}])[0]?.nama||d.tempat_lahir}catch(e){return toast(esc(e.message),'err')}
+  recForm({t:'Correct Data · '+((i.dokumen||{}).nama||i.kode_dokumen),sub:'Type what the uploaded file shows. The file stays; the change is recorded in the candidate history.',w:F.length>2?640:480,d,lab,F,back:o.back,
+   go:async b=>{const data={};F.forEach(f=>{const x=b[f.k];if(x!==null&&x!==undefined&&x!=='')data[f.k]=String(x).trim()});return rpApi('PUT','document-administrations/'+r.id+'/documents/'+i.id+'/data',{data})},
+   after:()=>{if(o.saved)o.saved();X.reload()}})};
+ ACT.rddfix=v=>X.fixDoc(v);
  ACT.rddok=()=>{const ctx=X.ctx(),r=openReq(ctx);if(!r)return;const up=(r.items||[]).filter(i=>i.status==='uploaded'),miss=(r.items||[]).filter(i=>i.wajib!==false&&!['uploaded','approved'].includes(i.status)).length;
   recAsk({t:'Confirm Documents',ok:'Yes',msg:'Approve the '+up.length+' uploaded document(s)?'+(miss===0?' Document administration then passes.':' '+miss+(miss===1?' required document is':' required documents are')+' not uploaded yet; the step passes once they are approved.'),
    go:()=>srvWork('Saving…',async()=>{let n=0;try{for(const i of up){await rpApi('POST','document-administrations/'+r.id+'/documents/'+i.id+'/approve',{uploaded_at:i.uploaded_at});n++}toast(n+' document(s) approved.')}catch(e){toast(esc(e.message),'err')}X.reload()})})};
@@ -102,7 +111,7 @@
   if(!list.length)return '<div class="rs-card">'+head+join+'<p class="mut small">No MCU yet</p></div>';
   const tiles=list.map(m=>{const s=MST[m.hasil]||[m.hasil,'#64748B'],isCur=m===cur,lab=m.lab||{};
    const b=(m.has_report?B('Report','rmrep',{sm:1,id:m.id}):'')+(m.hasil!=='cancelled'&&can('issue_mcu_letter')?B('Cover Letter','rmlet',{sm:1,id:m.id}):'')+
-    (m.hasil==='scheduled'?(can('schedule_mcu')?B('Edit','rmedit',{sm:1,id:m.id}):'')+(can('record_mcu_result')?B('Result','rmres',{sm:1,p:1,id:m.id}):'')+(can('cancel_mcu')?B('Cancel','rmcan',{sm:1,d:1,id:m.id}):''):'')+
+    (m.hasil==='scheduled'?(can('schedule_mcu')?B('Edit','rmmcued',{sm:1,id:m.id}):'')+(can('record_mcu_result')?B('Result','rmres',{sm:1,p:1,id:m.id}):'')+(can('cancel_mcu')?B('Cancel','rmcan',{sm:1,d:1,id:m.id}):''):'')+
     (m.hasil!=='scheduled'&&m.hasil!=='cancelled'&&isCur&&!dec&&can('record_mcu_result')?B('Correct','rmcor',{sm:1,id:m.id}):'')+
     (m.hasil==='unfit'&&isCur&&!dec&&can('mcu_second_opinion')?B('Second Opinion','rmsec',{sm:1,id:m.id}):'');
    return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+tag(s[0],s[1])+(m.id_mcu_sebelumnya?tag('Second opinion','#4F46E5'):'')+
@@ -118,7 +127,7 @@
    prep:v=>{if(!v.dt)v.dt=recToday()+'T09:00'},
    body:(v,b)=>({tanggal:String(b.dt).replace('T',' ').slice(0,16)+':00',kode_lab:b.kode_lab,alamat:b.alamat||null}),
    go:b=>mode==='edit'?rpApi('PATCH','mcus/'+m.id,b):mode==='second'?rpApi('POST','mcus/'+m.id+'/second-opinion',b):rpApi('POST','candidates/'+enc(ctx.kode)+'/mcus',b),after:()=>X.reload()})};
- ACT.rmnew=()=>schedule(null,'new');ACT.rmedit=id=>schedule(mcu(id),'edit');ACT.rmsec=id=>schedule(mcu(id),'second');
+ ACT.rmnew=()=>schedule(null,'new');/* not rmedit: that is the Edit of the recruitment masters (77); the same name broke it (UAT 15-12-2026) */ACT.rmmcued=id=>schedule(mcu(id),'edit');ACT.rmsec=id=>schedule(mcu(id),'second');
  ACT.rmcan=id=>{const m=mcu(id);if(!m)return;recAsk({t:'Cancel MCU',ok:'Yes',d:1,msg:m.id_mcu_sebelumnya?'Cancel this second opinion? The earlier Unfit stands again.':'Cancel this MCU?',go:()=>X.act('Saving…',()=>rpApi('POST','mcus/'+m.id+'/cancel'))})};
  ACT.rmrep=id=>dl('mcus/'+id+'/report','mcu-report-'+id+'.pdf');
  ACT.rmlet=id=>{const ctx=X.ctx();if(!ctx.c.kode_perusahaan)return toast('The company is not picked yet: payroll picks it on the C&amp;B proposal (Offering).','err');const had=!!ctx.c.nomor_mcu;
