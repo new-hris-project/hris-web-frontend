@@ -281,7 +281,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  const nights=x=>{const n=+x.nights||0;return n+' night'+(n===1?'':'s')};
  const realPill=x=>btEmpty(x.tanggal_realisasi)?btPill('Not yet','amber'):btPill(btD(x.tanggal_realisasi),'green');
  const TC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Passenger',pax],['Company',x=>x.nama_perusahaan],['Route',x=>(x.origin||'-')+' → '+(x.destination||'-')],['Departure',x=>btDTm(x.departure_at)],
-  ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btRp(x.harga),1],
+  ['Airline / Flight',x=>[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ')||'-'],['Class',x=>x.nama_dinas_kelas_maskapai],['Ticket No.',x=>x.nomor_tiket],['Price',x=>btEmpty(x.harga)?btPill('Price pending','amber','Enter the price before the realisation'):esc(btRp(x.harga)),1,1],['Additional',x=>btEmpty(x.harga_tambahan)?'-':btRp(x.harga_tambahan),1],
   ['Refund',x=>btEmpty(x.biaya_refund)?'-':btRp(x.biaya_refund),1],['COA',x=>x.coa],['Payment',x=>x.nama_dinas_metode_pembayaran],['Media',x=>x.nama_dinas_media],['Issued',x=>btD(x.issued_at)]];
  const HC=[['Trip',x=>esc(x.id_dinas||'-')+(x.item_canceled?'<br>'+btPill('Canceled','red','This booking was canceled: realise the refund line'):''),0,1],['Guest',pax],['Company',x=>x.nama_perusahaan],['Hotel',x=>x.nama_hotel],['Stay',x=>btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking No.',x=>x.nomor_booking],
   ['Room Price',x=>btEmpty(x.harga)?btPill('Price pending','amber','Enter the price from the hotel invoice'):esc(btRp(x.harga)),1,1],['Laundry',x=>btEmpty(x.biaya_laundry)?'-':btRp(x.biaya_laundry),1],['Total',x=>btRp((+x.harga||0)+(+x.biaya_laundry||0)),1],
@@ -322,18 +322,18 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  let PM=null;const payMethods=()=>PM?Promise.resolve(PM):btApi('GET','dinas_types').then(j=>(PM=((j.data||j).payment_methods||[]).map(x=>[String(x.kode),x.nama])),()=>[]);
  window.btPayMethods=payMethods;
  const realise=async rows=>{const P=RS(),hotel=P.type==='hotel',one=rows.length===1,x=rows[0],editing=one&&!btEmpty(x.tanggal_realisasi);
-  if(!one&&rows.some(z=>btEmpty(z.harga))){toast('Enter the price first: '+esc(rows.filter(z=>btEmpty(z.harga)).map(z=>(z.nama_hotel||'-')+' ('+pax(z)+')').join(', ')),'warn');return}
+  if(!one&&rows.some(z=>btEmpty(z.harga))){toast('Enter the price first: '+esc(rows.filter(z=>btEmpty(z.harga)).map(z=>(z.nama_hotel||(z.origin||'-')+' → '+(z.destination||'-'))+' ('+pax(z)+')').join(', ')),'warn');return}
   const pm=one?await payMethods():[];
-  const total=rows.reduce((a,z)=>a+(+z.harga||0)+(hotel?+z.biaya_laundry||0:0),0);
+  const total=rows.reduce((a,z)=>a+(+z.harga||0)+(hotel?+z.biaya_laundry||0:+z.harga_tambahan||0),0);
   const sum=one?'<div class="bt-sum">'+(hotel?[['Stay',btD(x.check_in)+' – '+btD(x.check_out)+' · '+nights(x)],['Booking no.',x.nomor_booking],['GL',x.no_gl]]:[['Ticket no.',x.nomor_tiket],['Class',x.nama_dinas_kelas_maskapai],['Media',x.nama_dinas_media]])
-    .concat([[hotel&&btEmpty(x.harga)?'Price':'Price at issue',btEmpty(x.harga)?'Not entered yet':btRp(x.harga)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
+    .concat([[btEmpty(x.harga)?'Price':'Price at issue',btEmpty(x.harga)?'Not entered yet':btRp(x.harga)]]).concat(btEmpty(x.harga_tambahan)?[]:[['Additional price',btRp(x.harga_tambahan)]]).concat(btEmpty(x.biaya_refund)?[]:[['Refund',btRp(x.biaya_refund)]]).concat(btEmpty(x.biaya_reschedule)?[]:[['Reschedule',btRp(x.biaya_reschedule)]])
     .map(([l,v])=>'<div><span>'+esc(l)+'</span><b>'+esc(btEmpty(v)?'-':v)+'</b></div>').join('')+'</div>':
    '<div style="border:1px solid #E2E8F0;border-radius:12px;margin-bottom:14px">'+rows.map(z=>'<div style="display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:12.5px"><div style="flex:1;min-width:0"><b>'+esc(pax(z))+'</b><div class="mut small">'+
-    esc(hotel?(z.nama_hotel||'-')+' · '+btD(z.check_in)+' – '+btD(z.check_out)+' · '+nights(z):(z.origin||'-')+' → '+(z.destination||'-')+' · '+(z.nomor_tiket||'-'))+'</div></div><b>'+esc(btRp((+z.harga||0)+(hotel?+z.biaya_laundry||0:0)))+'</b></div>').join('')+'</div>';
+    esc(hotel?(z.nama_hotel||'-')+' · '+btD(z.check_in)+' – '+btD(z.check_out)+' · '+nights(z):(z.origin||'-')+' → '+(z.destination||'-')+' · '+(z.nomor_tiket||'-'))+'</div></div><b>'+esc(btRp((+z.harga||0)+(hotel?+z.biaya_laundry||0:+z.harga_tambahan||0)))+'</b></div>').join('')+'</div>';
   const F=[{k:'tanggal_realisasi',l:'Realisation date',t:'date',req:1,msg:'Realisation date is required'}];
   if(!hotel)F.push({k:'coa',l:one?'COA':'COA (all selected tickets)',t:'text',max:30});
-  if(one){F.push({k:'harga',l:hotel?'Room price (final)':'Ticket price (final)',t:'text',req:1,msg:'Price is required',chk:v=>/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.harga).trim())?'':'Invalid price'});
-   if(hotel)F.push({k:'biaya_laundry',l:'Laundry',t:'text',chk:v=>!String(v.biaya_laundry||'').trim()||/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.biaya_laundry).trim())?'':'Invalid price'});
+  if(one){F.push({rp:1,k:'harga',l:hotel?'Room price (final)':'Ticket price (final)',t:'text',req:1,msg:'Price is required',chk:v=>/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.harga).trim())?'':'Invalid price'});
+   if(hotel)F.push({rp:1,k:'biaya_laundry',l:'Laundry',t:'text',chk:v=>!String(v.biaya_laundry||'').trim()||/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v.biaya_laundry).trim())?'':'Invalid price'});
    F.push({k:'kode_dinas_metode_pembayaran',l:'Payment method',t:'sel',opts:()=>pm},{k:'catatan_biaya',l:'Note',t:'area',max:500,w:1})}
   const d={tanggal_realisasi:editing?String(x.tanggal_realisasi).slice(0,10):btYmd(new Date()),coa:one&&!btEmpty(x.coa)?x.coa:'750.10.10001'};
   if(one)Object.assign(d,{harga:x.harga==null?'':String(Math.round(+x.harga)),biaya_laundry:x.biaya_laundry==null?'':String(Math.round(+x.biaya_laundry)),
