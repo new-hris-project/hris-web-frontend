@@ -30,23 +30,23 @@ async function xPayLoad(r,P){const [type]=XPAY[r];P.runs=await sapi('GET','payro
 /* Prepare transfer needs every employee generated in this run posted (USER DECISION A, 13-12-2026); a disabled button says why */
 function xTrHint(h,run,open,all,may){const why=run.is_historical?'Recorded payroll history has no transfer.':!open?'This payroll is '+run.status+'.':!run.employees?'No employee is generated in this run.':!all?(run.employees-run.posted)+' of the '+run.employees+' employee(s) generated in this run are not posted yet. Post them first.':!may?'You have no access to Post.':'';
  return why?h.replace('<button ','<button title="'+esc(why)+'" ')+'<span class="mut small">'+esc(why)+'</span>':h}
-/* the selected employees of a posted, transferred or paid month: their own transfer and payment, Upah and Non Upah; the
+/* the selected employees of a posted, transferred or paid month: their own transfer and payment, per wage type (Upah, Non Upah, IK); the
  * server refuses a step that does not fit and says why (the user, 15-12-2026) */
 function xSelPay(b,run,U,may){const st=run.status,tr=['Posted','Transferred','Paid'].includes(st),pd=['Transferred','Paid'].includes(st),
  g=(sfx,lbl,on)=>b('Prepare transfer'+lbl+' selected','transfer'+sfx,on&&may('Post'),{i:'dl'})+b('Confirm payment'+lbl+' selected','pay'+sfx,pd&&may('Post'),{i:'check'})+
   b('Cancel payment'+lbl+' selected','cancel-payment'+sfx,pd&&may('Unpost'),{i:'undo'})+b('Cancel transfer'+lbl+' selected','cancel-transfer'+sfx,pd&&may('Unpost'),{i:'undo'})+
-  ((sfx?run.nu_payment_date:st==='Paid')?b('Bank file'+lbl+' selected','bank'+sfx,may('Export'),{i:'dl'}):'');
- return g('',U,tr)+(U&&pd?g('~nu',' Non Upah',true):'')}
-function xPayCell(p){p=p||{};const k=Object.keys(p);return k.length?k.map(x=>(k.length>1||x!=='Upah'?esc(x)+': ':'')+esc(p[x])).join('<br>'):'<span class="mut">-</span>'}
+  (wtPartPaid(run,sfx?sfx.slice(1):'')?b('Bank file'+lbl+' selected','bank'+sfx,may('Export'),{i:'dl'}):'');
+ return g('',U,tr)+(U&&pd?wtOtherParts(run).map(p=>g('~'+p.code,' '+p.name,true)).join(''):'')}
+function xPayCell(p){p=p||{};const k=Object.keys(p);return k.length?k.map(x=>(k.length>1||x!==wtMain()?esc(wtName(x))+': ':'')+esc(p[x])).join('<br>'):'<span class="mut">-</span>'}
 function xPay(r){const P=xp(r),[type,title]=XPAY[r],sub='The server calculates. 1 Generate → 2 Post → 3 Transfer → 4 Payment → bank file.';if(!xLoad(r,p=>xPayLoad(r,p)))return xWait(r,title,sub);
  const run=P.runs.find(x=>x.id===P.run),open=!run||(!run.is_historical&&['Processed','Posted'].includes(run.status)),b=(l,a,on,o)=>B(l,'xpay',Object.assign({sm:1,r,id:a,dis:!on},o||{}));
- const all=run&&run.posted===run.employees&&run.employees>0,U=type==='THR'?'':' Upah',n=P.sel.size,may=x=>xBtn(r,x),ed=open||(n>0&&run&&!run.is_historical);
+ const all=run&&run.posted===run.employees&&run.employees>0,U=type==='THR'?'':' '+wtName(wtMain()),n=P.sel.size,may=x=>xBtn(r,x),ed=open||(n>0&&run&&!run.is_historical);
  const head='<div class="card tbar" style="margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<input type="month" data-chg="xpper" data-r="'+r+'" value="'+esc(P.per)+'" style="width:170px"></label>'+
   (type==='THR'?'<select data-chg="xprun" data-r="'+r+'" aria-label="THR type" style="width:auto">'+(P.runs.filter(x=>x.period===P.per).map(x=>'<option value="'+x.id+'"'+(x.id===P.run?' selected':'')+'>'+esc(x.code||'THR')+'</option>').join('')||'<option value="">No THR in this month</option>')+'</select>':'')+
-  (run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted'+(n?' · '+n+' selected':'')+xThrInfo(run)+(run.transfer_date?' · transfer'+U+' '+esc(dfmt(run.transfer_date)):'')+(run.payment_date?' · paid'+U+' '+esc(dfmt(run.payment_date)):'')+(run.nu_transfer_date?' · transfer Non Upah '+esc(dfmt(run.nu_transfer_date)):'')+(run.nu_payment_date?' · paid Non Upah '+esc(dfmt(run.nu_payment_date)):'')+'</span>':'<span class="mut small">Not generated yet</span>')+'</div>'+
+  (run?chipFor(run.status)+'<span class="mut small">'+run.posted+' of '+run.employees+' posted'+(n?' · '+n+' selected':'')+xThrInfo(run)+(run.transfer_date?' · transfer'+U+' '+esc(dfmt(run.transfer_date)):'')+(run.payment_date?' · paid'+U+' '+esc(dfmt(run.payment_date)):'')+(type==='THR'?'':wtOtherParts(run).map(p=>(p.transfer_date?' · transfer '+esc(p.name)+' '+esc(dfmt(p.transfer_date)):'')+(p.payment_date?' · paid '+esc(p.name)+' '+esc(dfmt(p.payment_date)):'')).join(''))+'</span>':'<span class="mut small">Not generated yet</span>')+'</div>'+
   '<div class="row" style="gap:6px;flex-wrap:wrap">'+(run&&!open&&run.is_historical?'':b('Generate','generate',open&&may('Add')&&!all,{p:1,i:'play'}))+(run?b(n?'Post selected':'Post all','post',ed&&may('Post')&&run.posted<run.employees,{i:'lock'})+b(n?'Unpost selected':'Unpost all','unpost',ed&&may('Unpost')&&run.posted>0,{i:'undo'})+b(n?'Ungenerate selected':'Ungenerate all','ungenerate',ed&&may('Unpost')&&(n>0||run.posted<run.employees),{i:'x'})+
-   (n&&!run.is_historical?xSelPay(b,run,U,may):run.status==='Transferred'?b('Confirm payment'+U,'pay',may('Post'),{i:'check'})+b('Cancel transfer'+U,'cancel-transfer',may('Unpost')&&!run.nu_transfer_date,{i:'undo'}):run.status==='Paid'?b('Bank file'+U,'bank',may('Export'),{i:'dl'})+b('Cancel payment'+U,'cancel-payment',may('Unpost')&&!run.is_historical&&!run.nu_transfer_date,{i:'undo'}):xTrHint(b('Prepare transfer'+U,'transfer',open&&all&&may('Post'),{i:'dl'}),run,open,all,may('Post')))+
-   (!n&&U&&['Transferred','Paid'].includes(run.status)?(!run.nu_transfer_date?b('Prepare transfer Non Upah','transfer~nu',may('Post')&&!run.is_historical,{i:'dl'}):!run.nu_payment_date?b('Confirm payment Non Upah','pay~nu',may('Post'),{i:'check'})+b('Cancel transfer Non Upah','cancel-transfer~nu',may('Unpost'),{i:'undo'}):b('Bank file Non Upah','bank~nu',may('Export'),{i:'dl'})+b('Cancel payment Non Upah','cancel-payment~nu',may('Unpost')&&!run.is_historical,{i:'undo'})):''):'')+B('Reload','xagain',{sm:1,id:r})+'</div></div>';
+   (n&&!run.is_historical?xSelPay(b,run,U,may):run.status==='Transferred'?b('Confirm payment'+U,'pay',may('Post'),{i:'check'})+b('Cancel transfer'+U,'cancel-transfer',may('Unpost')&&!wtOtherParts(run).some(p=>p.transfer_date),{i:'undo'}):run.status==='Paid'?b('Bank file'+U,'bank',may('Export'),{i:'dl'})+b('Cancel payment'+U,'cancel-payment',may('Unpost')&&!run.is_historical&&!wtOtherParts(run).some(p=>p.transfer_date),{i:'undo'}):xTrHint(b('Prepare transfer'+U,'transfer',open&&all&&may('Post'),{i:'dl'}),run,open,all,may('Post')))+
+   (!n&&U&&['Transferred','Paid'].includes(run.status)?wtOtherParts(run).map(p=>{const s='~'+p.code,L=' '+p.name;return !p.transfer_date?b('Prepare transfer'+L,'transfer'+s,may('Post')&&!run.is_historical,{i:'dl'}):!p.payment_date?b('Confirm payment'+L,'pay'+s,may('Post'),{i:'check'})+b('Cancel transfer'+L,'cancel-transfer'+s,may('Unpost'),{i:'undo'}):b('Bank file'+L,'bank'+s,may('Export'),{i:'dl'})+b('Cancel payment'+L,'cancel-payment'+s,may('Unpost')&&!run.is_historical,{i:'undo'})}).join(''):''):'')+B('Reload','xagain',{sm:1,id:r})+'</div></div>';
  const pages=Math.max(1,Math.ceil(P.res.total/(P.ps||25))),ck=!run||!run.is_historical;
  return ph(title,sub)+head+'<section class="card" style="overflow:hidden"><div class="tbar"><input id="xpq" data-chg="xpq" data-r="'+r+'" value="'+esc(P.q)+'" placeholder="Search employee, then Enter" aria-label="Search employee" style="max-width:280px"><select data-chg="xpf" data-r="'+r+'" aria-label="Status" style="width:auto"><option value="">All</option>'+['Processed','Posted'].map(x=>'<option'+(P.f===x?' selected':'')+'>'+x+'</option>').join('')+'</select></div>'+
   /* the eye (details) is the first column, before the selection, so it is seen without scrolling right (the user, 09-12-2026) */
@@ -60,16 +60,17 @@ ACT.xppg=(id,b)=>{xp(b.dataset.r).pg=+id;xAgain(b.dataset.r)};
 const XASK={post:['Post','The server calculates these employees again with the newest data, and then posts them.'],unpost:['Unpost','The results go back to Processed. Posting calculates them again.'],ungenerate:['Ungenerate','These results are taken out of this payroll. Transactions and settings do not change.'],
  'cancel-transfer':['Cancel transfer','The prepared payments are canceled. After that, the results can be unposted.'],'cancel-payment':['Cancel payment','The payment goes back to a prepared transfer.']};
 ACT.xpay=(id,b)=>{const r=b.dataset.r,P=xp(r),[type]=XPAY[r],run=P.runs.find(x=>x.id===P.run);if(SRV.busy)return;
- /* a monthly salary is paid in two parts: Upah (around the 25th) and Non Upah (around the 1st of the next month) */
- const nu=id.endsWith('~nu');if(nu)id=id.slice(0,-3);const part=type==='THR'?'':nu?' Non Upah':' Upah';
+ /* a monthly salary is paid per wage type: the main type (Upah) first, then each other type (Non Upah, IK) on its own; the
+  * default date is the payment day of the type (Wage Type master), else the 25th / the 1st of the next month */
+ const pm=id.match(/^(.+)~([^~]+)$/),pc=pm?pm[2]:'',nu=!!pc;if(pm)id=pm[1];const part=type==='THR'?'':' '+wtName(pc||wtMain());
  const next1=p=>{const [y,m]=p.split('-').map(Number);return m===12?(y+1)+'-01-01':y+'-'+String(m+1).padStart(2,'0')+'-01'};
  if(id==='generate'){const C=refRows('/perusahaan').map(c=>c.kode),T=P.setup||[];if(type==='THR'&&!T.length){srvInfo('THR type',['There is no active THR type that you can use. Add one in THR Setup first.']);return}
   const done=run&&run.employees>0&&run.posted===run.employees;
   openModal({k:'pmf',t:'Generate '+XPAY[r][1]+' '+pfmt(P.per),sub:(type==='Salary'&&run&&run.employees>0&&P.cand?(P.csel&&P.csel.size?P.csel.size:P.cand.length)+' employee(s) not calculated yet. Calculated and posted employees are not changed.':'Posted employees are not changed.')+xgCoList(C),fs:(type==='THR'?'THR Type*#code:sel='+T.map(x=>x.data.kode).join(',')+'|Cut-off Date*#cutoff:date':type==='Salary'?'Cut-off Date (empty = Payroll Policy; who joins after it is paid next month)#cutoff:date':''),vals:{co:'All companies',code:xThrCode(P,T),cutoff:type==='Salary'?(run&&run.cutoff_date?String(run.cutoff_date).slice(0,10):''):xThrCut(P,T)},act:'xgen',ctx:{r,C},ok:'Generate',i:'play'});return}
- if(id==='transfer'||id==='pay'){const day=id==='pay'?(nu?run.nu_transfer_date:run.transfer_date)||xToday():type==='THR'?xToday():nu?next1(run.period):run.period+'-25';
-  openModal({k:'pmf',t:(id==='pay'?'Confirm payment':'Prepare transfer')+part,sub:(part?part.trim()+' of ':'')+(P.sel.size?P.sel.size+' selected':run.employees)+' employee(s), '+pfmt(run.period)+(nu?'. Only the employees with Non Upah income are paid.':part?'. Every deduction is taken from Upah.':''),fs:'Date*#date:date',vals:{date:String(day).slice(0,10)},act:'xpaydate',ctx:{r,id,nu},ok:id==='pay'?'Confirm':'Prepare',i:'check'});return}
- if(id==='bank'){xDo(r,'Preparing the bank file…',()=>sapi('GET','payroll/runs/'+run.id+'/bank-file?'+(nu?'part=Non%20Upah&':'')+(P.sel.size?'employees='+[...P.sel].join(','):'')),R=>{offerCsv(type+part+' transfer '+run.period,toCsv(['Employee ID','Name','Method','Bank Code','Bank','Account No','Account Holder','Amount'],R.map(x=>[x.employee_no,x.full_name,x.method,x.bank_code||'',x.bank||'',x.account||'',x.account_holder||'',+x.amount])));const no=R.filter(x=>x.method==='No account').length;return R.length+' row(s).'+(no?' '+no+' employee(s) have no bank account.':'')});return}
- const n=P.sel.size,whole=id.startsWith('cancel')&&!n;openModal({k:'confirm',t:XASK[id][0]+(whole?part:(id.startsWith('cancel')?part:'')+' '+(n?n+' selected employee(s)':'all employees'))+'?',b:XASK[id][1],ok:XASK[id][0],act:'xpayok',r,id,nu,d:id!=='post',i:id==='post'?'lock':'undo'})};
+ if(id==='transfer'||id==='pay'){const day=id==='pay'?(nu?wtPart(run,pc).transfer_date:run.transfer_date)||xToday():type==='THR'?xToday():wtDefDay(pc||wtMain(),run.period)||(nu?next1(run.period):run.period+'-25');
+  openModal({k:'pmf',t:(id==='pay'?'Confirm payment':'Prepare transfer')+part,sub:(part?part.trim()+' of ':'')+(P.sel.size?P.sel.size+' selected':run.employees)+' employee(s), '+pfmt(run.period)+(nu?'. Only the employees with '+esc(wtName(pc))+' income are paid.':part?'. Every deduction is taken from '+esc(wtName(wtMain()))+'.':''),fs:'Date*#date:date',vals:{date:String(day).slice(0,10)},act:'xpaydate',ctx:{r,id,nu,pc},ok:id==='pay'?'Confirm':'Prepare',i:'check'});return}
+ if(id==='bank'){xDo(r,'Preparing the bank file…',()=>sapi('GET','payroll/runs/'+run.id+'/bank-file?'+(nu?'part='+encodeURIComponent(pc)+'&':'')+(P.sel.size?'employees='+[...P.sel].join(','):'')),R=>{offerCsv(type+part+' transfer '+run.period,toCsv(['Employee ID','Name','Method','Bank Code','Bank','Account No','Account Holder','Amount'],R.map(x=>[x.employee_no,x.full_name,x.method,x.bank_code||'',x.bank||'',x.account||'',x.account_holder||'',+x.amount])));const no=R.filter(x=>x.method==='No account').length;return R.length+' row(s).'+(no?' '+no+' employee(s) have no bank account.':'')});return}
+ const n=P.sel.size,whole=id.startsWith('cancel')&&!n;openModal({k:'confirm',t:XASK[id][0]+(whole?part:(id.startsWith('cancel')?part:'')+' '+(n?n+' selected employee(s)':'all employees'))+'?',b:XASK[id][1],ok:XASK[id][0],act:'xpayok',r,id,nu,pc,d:id!=='post',i:id==='post'?'lock':'undo'})};
 /* Post, Unpost and Ungenerate of everyone go in parts of XPART employees, so a big payroll never waits too long; each
  * part is saved on its own and the next part starts from the results that still have the old status */
 const XPART=200,XSTEP=1000,XFROM={post:'Processed',unpost:'Posted',ungenerate:'Processed'};
@@ -82,8 +83,8 @@ const xRun=(r,id,more)=>{const P=xp(r),run=P.runs.find(x=>x.id===P.run),sel=P.se
    srvBusy((id==='post'?'Posting':id==='unpost'?'Unposting':'Ungenerating')+'… '+n+' done, '+page.total+' to go');
    last=await sapi('POST','payroll/runs/'+run.id+'/'+id,Object.assign({version:v,employees:ids.slice(0,XSTEP)},more));v=last.version;n+=last.employees}
   return {employees:n,status:last?last.status:run.status}},x=>x.employees+' employee(s). Status: '+x.status+'.')};
-ACT.xpayok=(id,b)=>{const M=S.modal||{};xRun(M.r||b.dataset.r,id,M.nu?{part:'Non Upah'}:undefined)};
-PMOK.xpaydate=(o,M)=>{xRun(M.ctx.r,M.ctx.id,Object.assign({date:o.date},M.ctx.nu?{part:'Non Upah'}:{}))};
+ACT.xpayok=(id,b)=>{const M=S.modal||{};xRun(M.r||b.dataset.r,id,M.pc?{part:M.pc}:undefined)};
+PMOK.xpaydate=(o,M)=>{xRun(M.ctx.r,M.ctx.id,Object.assign({date:o.date},M.ctx.pc?{part:M.ctx.pc}:{}))};
 /* Generate: one or more companies, shown with code and name (the user, 09-12-2026) */
 const xgCoList=C=>'</p><div class="xgco" style="margin-top:12px"><div class="row small" style="justify-content:space-between;margin-bottom:6px"><b>Company</b><label class="row" style="gap:6px"><input type="checkbox" checked data-chg="xgcoall"> All companies</label></div><div style="max-height:240px;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:6px 10px">'+C.map(c=>'<label class="row small" style="gap:8px;padding:4px 0"><input type="checkbox" class="xgc" value="'+esc(c)+'" checked data-chg="xgco1"><span><b style="font-weight:600">'+esc(c)+'</b> · '+esc(nmOf('/perusahaan',c)||'')+'</span></label>').join('')+'</div><div class="mut small" id="xgco_n" style="margin-top:4px">'+C.length+' of '+C.length+' selected</div></div><p style="display:none">';
 const xgCoPicked=()=>[...document.querySelectorAll('.xgco input.xgc:checked')].map(x=>x.value);
@@ -201,23 +202,23 @@ XPAGES().forEach(r=>LIVE.add(r));
  * Read from the confirmed payments of the server (the bank file), so it shows the accounts that were really used. */
 addF('/perusahaan','Company Bank#kode_bank_perusahaan:ref=/bank|Company Account No#no_rek_perusahaan|Company Account Name#nama_rek_perusahaan','direktur');
 const XSP='/rpt_salary_payment';
-async function xSpLoad(P){P.runs=(await sapi('GET','payroll/runs?type=Salary')).filter(r=>r.status==='Paid'||r.nu_payment_date);
- const run=P.runs.find(r=>r.period===P.per)||P.runs[0];P.per=run?run.period:'';P.part=P.part||'Upah';P.rows=[];
- if(run&&(P.part==='Upah'?run.status==='Paid':run.nu_payment_date))P.rows=await sapi('GET','payroll/runs/'+run.id+'/bank-file'+(P.part==='Non Upah'?'?part=Non%20Upah':''))}
+async function xSpLoad(P){P.runs=(await sapi('GET','payroll/runs?type=Salary')).filter(r=>r.status==='Paid'||wtOtherParts(r).some(p=>p.payment_date));
+ const run=P.runs.find(r=>r.period===P.per)||P.runs[0];P.per=run?run.period:'';P.run_=run;P.part=wtCode(P.part)||wtMain();P.rows=[];
+ if(run&&wtParts(run).some(p=>p.code===P.part)&&wtPartPaid(run,P.part))P.rows=await sapi('GET','payroll/runs/'+run.id+'/bank-file?part='+encodeURIComponent(P.part))}
 const xSpAcct=t=>({TAB:'TABUNGAN',GIR:'GIRO',CASH:'CASH'})[t]||t||'';
 const xSpRow=(x,co)=>{const c=refFind('/perusahaan',x.company_code)||{},bank=refFind('/bank',c.kode_bank_perusahaan)||{};
  return {no:x.employee_no,name:x.full_name,date:x.payment_date,amt:+x.amount||0,acc:x.account||'',holder:x.account_holder||'',bank:x.bank_code?(x.bank_code+' - '+(x.bank||'')):'',type:xSpAcct(x.account_type),
-  coAcc:c.no_rek_perusahaan||'',coName:c.nama_rek_perusahaan||c.nama||'',coBank:c.kode_bank_perusahaan?(c.kode_bank_perusahaan+' - '+(bank.nama||'')):'',part:x.part==='All'?'Upah':x.part,tpl:x.template||'',sk:x.decision_no||'',
+  coAcc:c.no_rek_perusahaan||'',coName:c.nama_rek_perusahaan||c.nama||'',coBank:c.kode_bank_perusahaan?(c.kode_bank_perusahaan+' - '+(bank.nama||'')):'',part:x.part==='All'?wtName(wtMain()):x.part,tpl:x.template||'',sk:x.decision_no||'',
   title:x.job_title_code||'',titleN:nmOf('/posisi',x.job_title_code)||'',org:x.department_code||'',orgN:nmOf('/department',x.department_code)||'',lvl:x.job_level_code||'',lvlN:nmOf('/tingkat_jabatan',x.job_level_code)||'',
   loc:x.location_code||'',locN:nmOf('/lokasi',x.location_code)||'',co:x.company_code||'',coN:nmOf('/perusahaan',x.company_code)||'',eff:x.decision_date,start:x.join_date,end:x.decision_end,upd:x.updated_at,by:x.updated_by||''}};
-SRVX[XSP]=r=>{const P=xp(r),title='Salary Payment',sub='Confirmed payments per employee and bank account. Upah and Non Upah are paid apart.';if(!xLoad(r,xSpLoad))return xWait(r,title,sub);
+SRVX[XSP]=r=>{const P=xp(r),title='Salary Payment',sub='Confirmed payments per employee and bank account. Each wage type is paid apart.';if(!xLoad(r,xSpLoad))return xWait(r,title,sub);
  const R=(P.rows||[]).map(xSpRow),tot=R.reduce((a,x)=>a+x.amt,0),pers=[...new Set(P.runs.map(x=>x.period))];
  return ph(title,sub,B('Download Excel','xspxl',{p:1,i:'dl',dis:!R.length}))+
   '<div class="card tbar" style="gap:10px;margin-bottom:16px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month<select data-chg="xspf" data-k="per" style="width:auto">'+(pers.map(p=>'<option value="'+p+'"'+(p===P.per?' selected':'')+'>'+esc(pfmt(p))+'</option>').join('')||'<option>No paid payroll yet</option>')+'</select></label>'+
-  '<select data-chg="xspf" data-k="part" aria-label="Payment part" style="width:auto">'+['Upah','Non Upah'].map(p=>'<option'+(p===P.part?' selected':'')+'>'+p+'</option>').join('')+'</select><span class="mut small">'+R.length+' employee(s) · '+rp(tot)+'</span></div>'+
+  '<select data-chg="xspf" data-k="part" aria-label="Payment part" style="width:auto">'+wtParts(P.run_).map(p=>'<option value="'+esc(p.code)+'"'+(p.code===P.part?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><span class="mut small">'+R.length+' employee(s) · '+rp(tot)+'</span></div>'+
   '<section class="card" style="overflow:hidden">'+xTable([['Employee ID'],['Employee Name'],['Payment Date'],['Amount',1],['Account No.'],['Account Name'],['Bank'],['Account Type'],['Company Account'],['Organization'],['Location']],
    R.map(x=>'<tr><td class="mut">'+esc(x.no)+'</td><td>'+esc(x.name)+'</td><td>'+esc(dfmt(x.date))+'</td><td class="r">'+xAmt(x.amt)+'</td><td class="num">'+esc(x.acc)+'</td><td>'+esc(x.holder)+'</td><td>'+esc(x.bank)+'</td><td>'+esc(x.type)+'</td><td class="small">'+esc(x.coAcc)+(x.coBank?'<div class="mut">'+esc(x.coBank)+'</div>':'')+'</td><td>'+esc(x.orgN)+'</td><td>'+esc(x.locN)+'</td></tr>'),
-   P.per?'The '+P.part+' payment of '+pfmt(P.per)+' is not confirmed yet.':'No paid payroll yet.')+'</section>'};
+   P.per?'The '+wtName(P.part)+' payment of '+pfmt(P.per)+' is not confirmed yet.':'No paid payroll yet.')+'</section>'};
 CHG.xspf=el=>{const P=xp(XSP);P[el.dataset.k]=el.value;xAgain(XSP)};
 ACT.xspxl=()=>{const P=xp(XSP),R=(P.rows||[]).map(xSpRow);
  const H=['Employee ID','Employee Name','Payment Date','Curr.','Amount','Adm. Fee','Account No.','Account Name','Bank','Account Type','Company Account No','Company Account Name','Company Account Bank','Additional Group','Salary Template','Decision No.','Job Title Code','Job Title Name','Organization Code','Organization Name','Job Level Code','Job Level Name','Location Code','Location Name','Company Code','Company Name','Effective Date','Start Date','End Date','Last Update','Updated By'];
@@ -327,48 +328,49 @@ function xThrDays(t,cut){const d=+((t&&t.data.prop_days)||0);if(d>0)return d;con
 function xThrCut(P,T){const code=xThrCode(P,T),run=(P.runs||[]).find(x=>x.period===P.per&&x.code===code),t=T.find(x=>x.data.kode===code),old=String((t&&(t.data.tgl_thr||t.data.cutoff))||'');
  return run&&run.cutoff_date?String(run.cutoff_date).slice(0,10):old.slice(0,4)===String(P.per).slice(0,4)?old.slice(0,10):''}
 /* the selected employees show only the next steps of their own sequence (the user, 15-12-2026): Generate → Post → transfer Upah →
- * payment Upah → transfer Non Upah → payment Non Upah, and back in the reverse order: cancel payment Non Upah → cancel transfer
- * Non Upah → cancel payment Upah → cancel transfer Upah → Unpost → Ungenerate */
+ * payment Upah → transfer and payment of each other wage type (Non Upah, IK), and back in the reverse order: cancel the other
+ * types → cancel payment Upah → cancel transfer Upah → Unpost → Ungenerate (wage types: the user, 16-12-2026) */
 function xSelKeys(P,run,thr){const K=new Set();
- for(const id of P.sel){const st=(P.sst||{})[id],p=(P.spay||{})[id]||{},u=p.Upah,nu=p['Non Upah'];
+ const MAIN=wtMain(),OT=thr?[]:wtOtherParts(run).map(x=>x.code);
+ for(const id of P.sel){const st=(P.sst||{})[id],p=(P.spay||{})[id]||{},u=p[MAIN]||p.All,has=OT.filter(c=>p[c]);
   if(st==='Processed'){K.add('post');K.add('ungenerate');continue}
   if(st!=='Posted')continue;
-  if(nu){if(nu==='Transferred'){K.add('pay~nu');K.add('cancel-transfer~nu')}else{K.add('cancel-payment~nu');if(run.nu_payment_date)K.add('bank~nu')}if(u&&u!=='Transferred'&&run.status==='Paid')K.add('bank');continue}
+  if(has.length){has.forEach(c=>{if(p[c]==='Transferred'){K.add('pay~'+c);K.add('cancel-transfer~'+c)}else{K.add('cancel-payment~'+c);if(wtPartPaid(run,c))K.add('bank~'+c)}});
+   if(u&&u!=='Transferred'){OT.filter(c=>!p[c]).forEach(c=>K.add('transfer~'+c));if(run.status==='Paid')K.add('bank')}continue}
   if(!u){K.add('unpost');if(['Posted','Transferred','Paid'].includes(run.status))K.add('transfer');continue}
   if(u==='Transferred'){K.add('pay');K.add('cancel-transfer');continue}
-  K.add('cancel-payment');if(run.status==='Paid')K.add('bank');if(!thr&&['Transferred','Paid'].includes(run.status))K.add('transfer~nu')}
+  K.add('cancel-payment');if(run.status==='Paid')K.add('bank');if(!thr&&['Transferred','Paid'].includes(run.status))OT.forEach(c=>K.add('transfer~'+c))}
  return K}
 const _xPaySeq=xPay;xPay=function(r){const h=_xPaySeq.apply(this,arguments),P=xp(r);if(P.st!=='ok'||!P.sel||!P.sel.size)return h;
  const run=(P.runs||[]).find(x=>x.id===P.run);if(!run||run.is_historical)return h;const K=xSelKeys(P,run,XPAY[r][0]==='THR');
  return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;const id=(m.match(/data-id="([^"]+)"/)||[])[1];return id==='generate'||K.has(id)?m:''})};
 const _xPayLoadSeq=xPayLoad;xPayLoad=async function(r,P){await _xPayLoadSeq.apply(this,arguments);P.spay=P.spay||{};((P.res||{}).rows||[]).forEach(x=>{P.spay[x.employee_id]=x.payment||{}})};
 Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
-/* one button for Prepare transfer + Confirm payment, and one for Cancel payment + Cancel transfer; Upah and Non Upah stay apart
+/* one button for Prepare transfer + Confirm payment, and one for Cancel payment + Cancel transfer; each wage type stays apart
  * (the user, 15-12-2026). A month left half way (transferred, not paid) still shows Confirm payment and Cancel transfer */
 function xBoth(r,steps,more){const P=xp(r),run=P.runs.find(x=>x.id===P.run),sel=P.sel.size?[...P.sel]:null;
  return xDo(r,'Working on the server…',async()=>{let v=run.version,last=null;for(const s of steps){last=await sapi('POST','payroll/runs/'+run.id+'/'+s,Object.assign({version:v},sel?{employees:sel}:{},more||{}));v=last.version}return last},x=>x.employees+' employee(s). Status: '+x.status+'.')}
-const _xpayBoth=ACT.xpay;ACT.xpay=(id,b)=>{const nu=id.endsWith('~nu'),base=nu?id.slice(0,-3):id,sfx=nu?'~nu':'';
+const _xpayBoth=ACT.xpay;ACT.xpay=(id,b)=>{const pm=id.match(/^(.+?)(~[^~]+)?$/),base=pm[1],sfx=pm[2]||'';
  if(base==='transferpay'){_xpayBoth('transfer'+sfx,b);if(S.modal&&S.modal.ctx){S.modal.t=String(S.modal.t).replace('Prepare transfer','Transfer & pay');S.modal.ok='Transfer & pay';S.modal.ctx=Object.assign({},S.modal.ctx,{both:1});render()}return}
  if(base==='cancelboth'){_xpayBoth('cancel-payment'+sfx,b);if(S.modal){S.modal.t=String(S.modal.t).replace('Cancel payment','Cancel payment & transfer');S.modal.b='The payment and the prepared transfer are canceled. After that the results can be unposted.';S.modal.ok='Cancel payment & transfer';S.modal.both=1;render()}return}
  return _xpayBoth(id,b)};
-const _pmBoth=PMOK.xpaydate;PMOK.xpaydate=(o,M)=>{if(!(M.ctx&&M.ctx.both))return _pmBoth(o,M);xBoth(M.ctx.r,['transfer','pay'],Object.assign({date:o.date},M.ctx.nu?{part:'Non Upah'}:{}))};
-const _okBoth=ACT.xpayok;ACT.xpayok=(id,b)=>{const M=S.modal||{};if(!M.both)return _okBoth(id,b);xBoth(M.r||b.dataset.r,['cancel-payment','cancel-transfer'],M.nu?{part:'Non Upah'}:undefined)};
+const _pmBoth=PMOK.xpaydate;PMOK.xpaydate=(o,M)=>{if(!(M.ctx&&M.ctx.both))return _pmBoth(o,M);xBoth(M.ctx.r,['transfer','pay'],Object.assign({date:o.date},M.ctx.pc?{part:M.ctx.pc}:{}))};
+const _okBoth=ACT.xpayok;ACT.xpayok=(id,b)=>{const M=S.modal||{};if(!M.both)return _okBoth(id,b);xBoth(M.r||b.dataset.r,['cancel-payment','cancel-transfer'],M.pc?{part:M.pc}:undefined)};
 const _xPayBothV=xPay;xPay=function(r){const h=_xPayBothV.apply(this,arguments);
  return h.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,m=>{if(!/data-act="xpay"/.test(m))return m;
-  if(/data-id="transfer(~nu)?"/.test(m))return m.replace(/data-id="transfer/,'data-id="transferpay').replace('Prepare transfer','Transfer &amp; pay');
-  if(/data-id="cancel-payment(~nu)?"/.test(m))return m.replace(/data-id="cancel-payment/,'data-id="cancelboth').replace('Cancel payment','Cancel payment &amp; transfer');return m})};
+  if(/data-id="transfer(~[^"]+)?"/.test(m))return m.replace(/data-id="transfer/,'data-id="transferpay').replace('Prepare transfer','Transfer &amp; pay');
+  if(/data-id="cancel-payment(~[^"]+)?"/.test(m))return m.replace(/data-id="cancel-payment/,'data-id="cancelboth').replace('Cancel payment','Cancel payment &amp; transfer');return m})};
 Object.keys(XPAY).forEach(r=>{SRVX[r]=xPay});
 /* a transferred or paid month shows only the next step and the step back (the user, 15-12-2026):
- * Transfer & pay Upah → Transfer & pay Non Upah; back: Cancel payment & transfer Non Upah → Cancel payment & transfer Upah.
+ * Transfer & pay Upah → Transfer & pay each other wage type (Non Upah, IK); back: those first, then Cancel payment & transfer Upah.
  * A step left half way (transferred, not paid) shows Confirm payment and Cancel transfer of that part. Generate only for the
  * employees ticked in the Generate tab */
 function xWholeKeys(run,thr){const K=new Set(),st=run.status;
  if(st==='Transferred'){K.add('pay');K.add('cancel-transfer');return K}
  if(st!=='Paid')return null;K.add('bank');
  if(thr){K.add('cancelboth');return K}
- if(!run.nu_transfer_date){K.add('cancelboth');K.add('transferpay~nu')}
- else if(!run.nu_payment_date){K.add('pay~nu');K.add('cancel-transfer~nu')}
- else{K.add('cancelboth~nu');K.add('bank~nu')}
+ const O=wtOtherParts(run);if(!O.some(p=>p.transfer_date))K.add('cancelboth');
+ O.forEach(p=>{const s='~'+p.code;if(!p.transfer_date)K.add('transferpay'+s);else if(!p.payment_date){K.add('pay'+s);K.add('cancel-transfer'+s)}else{K.add('cancelboth'+s);K.add('bank'+s)}});
  return K}
 const _xPayWhole=xPay;xPay=function(r){const h=_xPayWhole.apply(this,arguments),P=xp(r);if(P.st!=='ok')return h;
  const run=(P.runs||[]).find(x=>x.id===P.run);if(!run||run.is_historical)return h;

@@ -159,11 +159,14 @@ ACT.paypayxok=(id,b)=>{const r=b.dataset.r,run=runFor(r);S.modal=null;if(!run)re
 
 /* ---------- 6. Reports ---------- */
 /* Upah / Non Upah: one column per salary component of that type (Salary Component › Type), when the components have a type */
-const compTyped37=()=>refRows('/komponen_gaji').some(k=>k.type==='Upah'||k.type==='Non Upah');
+/* the kind of an item from its Wage Type (code of the master, the user 16-12-2026): Upah for the main type and THR & Bonus types, Non Upah for
+ * every other type of the Monthly Salary (Non Upah, IK), as before the master */
+const upKind37=t=>!t?'':typeof wtCode!=='function'?t:!wtCode(t)?t:wtIsOtherValue(t)?'Non Upah':'Upah';
+const compTyped37=()=>refRows('/komponen_gaji').some(k=>upKind37(k.type)==='Upah'||upKind37(k.type)==='Non Upah');
 const _upRptCols37k=upRptCols;upRptCols=function(kind){if(!compTyped37())return _upRptCols37k.apply(this,arguments);
- const K=refRows('/komponen_gaji').filter(k=>k.type===kind).sort((a,b)=>(a.kode==='I01'?-1:b.kode==='I01'?1:String(a.kode).localeCompare(String(b.kode),'en',{numeric:true}))),m=k=>({kode:k.kode,nama:k.nama});
+ const K=refRows('/komponen_gaji').filter(k=>upKind37(k.type)===kind).sort((a,b)=>(a.kode==='I01'?-1:b.kode==='I01'?1:String(a.kode).localeCompare(String(b.kode),'en',{numeric:true}))),m=k=>({kode:k.kode,nama:k.nama});
  return {inc:K.filter(k=>k.iod!=='Deduction').map(m),ded:kind==='Upah'?K.filter(k=>k.iod==='Deduction').map(m):[]}};
-const _upVals37k=upVals;upVals=function(x,kind){if(!compTyped37())return _upVals37k.apply(this,arguments);const L_=payLines(x),ty=c=>(refFind('/komponen_gaji',c)||{}).type||'',v={},o={oi:0,od:0};
+const _upVals37k=upVals;upVals=function(x,kind){if(!compTyped37())return _upVals37k.apply(this,arguments);const L_=payLines(x),ty=c=>upKind37((refFind('/komponen_gaji',c)||{}).type||''),v={},o={oi:0,od:0};
  L_.inc.forEach(l=>{const t=ty(l.code);if(t===kind)v[l.code]=(v[l.code]||0)+l.amt;else if(kind==='Upah'&&!t)o.oi+=l.amt});
  L_.ded.forEach(l=>{const t=ty(l.code);if(t===kind)v[l.code]=(v[l.code]||0)+(kind==='Upah'?l.amt:-l.amt);else if(kind==='Upah'&&!t)o.od+=l.amt});return Object.assign(v,o)};
 /* columns without any amount in the month are left out */

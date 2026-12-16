@@ -434,10 +434,11 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
  const _dk=ACT.delok;ACT.delok=function(){const M=S.modal;if(M&&SRV.ready&&SRV.types[M.r]&&M.id!=null)return toDel(M.r,[M.id]);return _dk.apply(this,arguments)}}
 
 /* ---------- Salary Slip (UAT of the user, 04-12-2026) ----------
-   Kind of slip: Upah (the salary without the Non Upah items), Non Upah (only the items of type Non Upah) or THR.
+   Kind of slip: one per wage type of the Monthly Salary (Upah = the salary without the items of the other types, Non Upah, IK =
+   only the items of that type; Wage Type master, the user 16-12-2026) or THR.
    Filters: company, location, organization and name. The lines are the lines of the slip that the payroll saved on the server;
    an item with "Show on Salary Slip" = No and the employer's part of BPJS are not printed. */
-{const SL='/salary_slip',KIND=['Upah','Non Upah','THR'],KL={Upah:'Wage','Non Upah':'Non-Wage',THR:'THR / Bonus'};
+{const SL='/salary_slip',KIND=()=>wtTypes('Salary').map(x=>wtUp(x.kode)).concat(['THR']),KLn=k=>k==='THR'?'THR / Bonus':wtName(k);
  const nm=c=>{const k=refFind('/komponen_gaji',c);return k&&k.nama||({D04:'PPh 21'})[c]||c},ty=c=>(refFind('/komponen_gaji',c)||{}).type||'';
  const runsOf=t=>t==='THR'?(DB.thr||[]).filter(r=>r.rows.length).slice().sort((a,b)=>b.period.localeCompare(a.period)):postedRuns();
  /* {inc:[{nama,amt}],ded:[..],ti,td,thp,ptkp} of one row for one kind of slip */
@@ -445,7 +446,7 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
   if(t==='THR')L_=(x.parts||[]).map(p=>[p[0],'Income',+p[1]||0]).concat(+x.pph?[['D04','Tax',+x.pph]]:[]);
   else if(x.slip)L_=x.slip.map(l=>[l[0],l[1],+l[2]||0]);
   else{const P_=payLines(x);L_=P_.inc.map(l=>[l.code||l.nama,'Income',l.amt]).concat(P_.ded.map(l=>[l.code||l.nama,'Deduction',l.amt]))}
-  L_=L_.filter(l=>l[1]!=='Employer'&&l[2]&&onSlip(l[0])&&(t==='THR'||(t==='Non Upah'?ty(l[0])==='Non Upah':ty(l[0])!=='Non Upah')));
+  L_=L_.filter(l=>l[1]!=='Employer'&&l[2]&&onSlip(l[0])&&(t==='THR'||wtPartOf(null,l[0])===t));
   const m=k=>{const o={};L_.filter(l=>k(l[1])).forEach(l=>{o[l[0]]=(o[l[0]]||0)+l[2]});return Object.keys(o).map(c=>({nama:nm(c),amt:o[c]}))};
   const inc=m(k=>k==='Income'),ded=m(k=>k!=='Income'),ti=inc.reduce((s,l)=>s+l.amt,0),td=ded.reduce((s,l)=>s+l.amt,0);
   return {inc,ded,ti,td,thp:ti-td,ptkp:x.ptkp||(x.calc||{}).ptkp||(t!=='THR'&&payLines(x).ptkp)||''}};
@@ -474,10 +475,10 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
   return {runs,run,all,R}};
  const opts=(rows,k,n)=>{const m={};rows.forEach(x=>{const e=payEmp(x),c=x[k]||e[k];if(c)m[c]=x[n]||c});return Object.keys(m).sort().map(c=>[c,m[c]])};
  const sel=(id,lab,cur,L_,all)=>'<label class="row small mut" style="gap:6px">'+lab+'<select data-chg="sl56" data-k="'+id+'" aria-label="'+lab+'"><option value="">'+all+'</option>'+L_.map(([c,n])=>'<option value="'+esc(c)+'"'+(c===cur?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
- slipDoc=function(x,p){const P=pst(SL),t=P.typ||'Upah',e=payEmp(x),L_=lines(x,t),inc=L_.inc,ded=L_.ded,n=Math.max(inc.length+1,ded.length+1);let body='';
+ slipDoc=function(x,p){const P=pst(SL),t=P.typ||wtMain(),e=payEmp(x),L_=lines(x,t),inc=L_.inc,ded=L_.ded,n=Math.max(inc.length+1,ded.length+1);let body='';
   for(let i=0;i<n;i++){const a=i<inc.length?inc[i]:i===inc.length?{nama:'Total Income',amt:L_.ti}:null,b=i<ded.length?ded[i]:i===ded.length?{nama:'Total Deduction',amt:L_.td}:null;
    body+='<tr>'+(a?'<td class="sl-l">'+esc(a.nama)+'</td><td class="sl-a'+(i===inc.length-1?' sl-u':'')+'">'+rpN(a.amt)+'</td>':'<td></td><td></td>')+'<td class="sl-g"></td>'+(b?'<td class="sl-l">'+esc(b.nama)+'</td><td class="sl-a'+(i===ded.length-1?' sl-u':'')+'">'+rpN(b.amt)+'</td>':'<td></td><td></td>')+'</tr>'}
-  return '<article class="slip-doc" aria-label="Salary slip '+esc(x.nama)+'"><div class="sl-top"><b>'+esc(x.nama_perusahaan||e.nama_perusahaan||'')+'</b><div class="sl-c"><b>SLIP</b><div>'+esc(KL[t].toUpperCase())+'</div></div><div class="sl-r">'+perLabel(p)+'</div></div>'+
+  return '<article class="slip-doc" aria-label="Salary slip '+esc(x.nama)+'"><div class="sl-top"><b>'+esc(x.nama_perusahaan||e.nama_perusahaan||'')+'</b><div class="sl-c"><b>SLIP</b><div>'+esc(KLn(t).toUpperCase())+'</div></div><div class="sl-r">'+perLabel(p)+'</div></div>'+
    '<table class="sl-id"><tr><td>Employee ID</td><td>:</td><td>'+esc(x.nik)+'</td></tr><tr><td>Employee Name</td><td>:</td><td>'+esc(x.nama)+'</td></tr><tr><td>Organization</td><td>:</td><td>'+esc(x.nama_department||e.department||'')+'</td></tr><tr><td>Tax Status</td><td>:</td><td>'+esc(L_.ptkp)+'</td></tr></table><hr>'+
    '<table class="sl-t"><thead><tr><th colspan="2">Income</th><th class="sl-g"></th><th colspan="2">Deduction</th></tr></thead><tbody>'+body+'</tbody></table><hr>'+
    '<div class="sl-thp"><span>TAKE HOME PAY</span><span>:</span><span>IDR '+rpN(L_.thp)+'</span></div><p class="sl-n">*This Salary Slip is computer generated and does not require the Registrar\'s signature or the Company\'s stamp</p><p class="sl-n">Generated by the system (HRIS) on '+esc(dfmt(TODAY))+' '+new Date().toTimeString().slice(0,5)+'</p><hr></article>'};
@@ -493,9 +494,9 @@ const onSlip=code=>{const k=code&&refFind('/komponen_gaji',code);return !k||k.ta
  CHG.slmc=el=>{const P=pst(SL),F=slF(P),k=el.dataset.k;F[k]=F[k].filter(c=>c!==el.value);if(el.checked)F[k].push(el.value)};
  document.addEventListener('input',e=>{const q=e.target;if(!q||!q.dataset||!q.dataset.slmq)return;const t=q.value.toLowerCase().trim();q.closest('.sl-msp').querySelectorAll('label[data-slmt]').forEach(l=>{l.style.display=!t||l.dataset.slmt.includes(t)?'':'none'})});
  document.addEventListener('mousedown',e=>{const P=S.v===SL?pst(SL):null;if(!P||!P.msOpen)return;if(e.target.closest&&e.target.closest('.sl-ms'))return;P.msOpen='';slPrune(P);setTimeout(render,0)});
- V.slip=route=>{const P=pst(route);P.typ=KIND.includes(P.typ)?P.typ:'Upah';const {runs,all,R}=pick(P);SLALL=all;if(all.length)void String(all[0].nik);
+ V.slip=route=>{const P=pst(route);P.typ=KIND().includes(P.typ)?P.typ:(KIND().includes(wtCode(P.typ))?wtCode(P.typ):wtMain());const {runs,all,R}=pick(P);SLALL=all;if(all.length)void String(all[0].nik);
   const head=ph('Salary Slip','Slips of the posted payroll: Wage, Non-Wage or THR. Select employees and print or save as PDF (one slip per page).',B('Print selected ('+((P.sel||[]).length)+')','slprint',{i:'dl',dis:!(P.sel||[]).length})+B('Print all ('+R.length+')','slprintall',{p:1,i:'dl',dis:!R.length}));
-  const bar='<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:16px">'+sel('typ','Slip',P.typ,KIND.map(k=>[k,KL[k]]),'').replace('<option value=""></option>','')+
+  const bar='<div class="card tbar" style="gap:10px;flex-wrap:wrap;margin-bottom:16px">'+sel('typ','Slip',P.typ,KIND().map(k=>[k,KLn(k)]),'').replace('<option value=""></option>','')+
    (runs.length?(()=>{const yrs=[...new Set(runs.map(x=>String(x.period).slice(0,4)))].sort().reverse(),y=String(P.per||runs[0].period).slice(0,4),ms=runs.filter(x=>String(x.period).slice(0,4)===y).map(x=>x.period).sort();
     return sel('yr','Year',y,yrs.map(v=>[v,v]),'').replace('<option value=""></option>','')+sel('per','Month',P.per,ms.map(p=>[p,perLabel(p)]),'').replace('<option value=""></option>','')})():'')+
    SLMS.map(([k,lab,fn])=>ms(P,k,lab,fn(P))).join('')+

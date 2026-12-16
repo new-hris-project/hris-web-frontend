@@ -9,7 +9,7 @@ const XPY=['/report_ter','/report_final','/rpt_salary_payment'],XPYS=[25,50,100]
 const xpyS=r=>XPYD[r]||(XPYD[r]={}),xpyPay=r=>r==='/rpt_salary_payment';
 let XPY_OPEN='';
 /* the filter of the screen; the codes go to the server comma-separated */
-function xpyQ(r){const P=pst(r);return {per:P.per||'',part:P.part||'Upah',bgs:(P.bgs||[]).join(','),cos:(P.cos||[]).join(','),locs:(P.locs||[]).join(','),types:(P.types||[]).join(','),
+function xpyQ(r){const P=pst(r);return {per:P.per||'',part:P.part||wtMain(),bgs:(P.bgs||[]).join(','),cos:(P.cos||[]).join(','),locs:(P.locs||[]).join(','),types:(P.types||[]).join(','),
  kpp:xpyPay(r)?'':P.kpp||'',emp:P.emp?P.emp.no:'',page:+P.pg||1,size:XPYS.includes(+P.ps)?+P.ps:25}}
 const xpyUrl=(r,q,more)=>'reports/pay?menu='+encodeURIComponent(r)+'&period='+q.per+(xpyPay(r)?'&part='+encodeURIComponent(q.part):'')+['bgs','cos','locs','types','kpp','emp'].map(k=>q[k]?'&'+k+'='+encodeURIComponent(q[k]):'').join('')+(more||'');
 /* the months and the company/location pairs of the chosen month (for the location list) */
@@ -44,13 +44,13 @@ function xpyPager(r,d){const b=(l,p,dis)=>B(l,'xpypg',{sm:1,id:p,r,dis});
   '<span class="mut small">Page '+d.page+' of '+d.pages+' · '+d.total+' row(s)</span>'+b('First',1,d.page<=1)+b('Previous',d.page-1,d.page<=1)+b('Next',d.page+1,d.page>=d.pages)+b('Last',d.pages,d.page>=d.pages)+'</div>'}
 const xpySel=(r,k,opts,lab,val)=>'<select data-chg="xpyf" data-r="'+r+'" data-k="'+k+'" aria-label="'+lab+'" style="width:auto;max-width:260px">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
 function xpyView(r){const P=pst(r),W=xpyS(r),pay=xpyPay(r),c=CFG[r]||{},title=pay?'Salary Payment':c.ti||(IDX_R[r]||{}).l||'Report';
- const sub=pay?'Confirmed payments per employee and bank account. Upah and Non Upah are paid apart.':'';
+ const sub=pay?'Confirmed payments per employee and bank account. Each wage type is paid apart.':'';
  xpyMeta(r);if(!W.meta)return ph(title,sub)+(W.err?'<div class="banner" role="alert">'+esc(W.err)+'</div>'+B('Try again','xpyagain',{r}):'<div class="card empty" role="status">Loading the months…</div>');
  const M=W.meta,d=P.view?W.d:null,pers=M.periods.length?M.periods:[];
  const month=pers.length?xpySel(r,'per',pers.map(p=>[p,pfmt(p)]),'Month',P.per):'<select disabled style="width:auto"><option>'+(pay?'No paid payroll yet':'No posted payroll yet')+'</option></select>';
  const acts=pay?B('Download Excel','xpyxl',{p:1,i:'dl',r,dis:!d||!d.total}):B('Export','xpyxl',{p:1,i:'dl',r,dis:!d||!d.total});
  const bar='<div class="card tbar" style="gap:10px;margin-bottom:16px;flex-wrap:wrap"><label class="row small" style="gap:6px">Month'+month+'</label>'+
-  (pay?xpySel(r,'part',[['Upah','Upah'],['Non Upah','Non Upah']],'Payment part',P.part||'Upah'):'<select data-chg="xpyf" data-r="'+r+'" data-k="kpp" aria-label="KPP" style="width:auto;max-width:260px"><option value="">KPP: All</option>'+refRows('/kpp').map(k=>'<option value="'+esc(k.kode)+'"'+((P.kpp||'')===k.kode?' selected':'')+'>'+esc(k.nama)+'</option>').join('')+'</select>')+
+  (pay?xpySel(r,'part',wtParts((M.runs||[]).find(x=>x.period===P.per)||(M.runs||[])[0]).map(p=>[p.code,p.name]),'Payment part',wtCode(P.part)||wtMain()):'<select data-chg="xpyf" data-r="'+r+'" data-k="kpp" aria-label="KPP" style="width:auto;max-width:260px"><option value="">KPP: All</option>'+refRows('/kpp').map(k=>'<option value="'+esc(k.kode)+'"'+((P.kpp||'')===k.kode?' selected':'')+'>'+esc(k.nama)+'</option>').join('')+'</select>')+
   xpyFilters(r,P,M)+xpyEmp(r,P)+B('View','xpyview',{p:1,r,i:'search',dis:!pers.length})+'<span style="flex:1"></span>'+acts+'</div>';
  let body;
  if(!P.view)body='<div class="card empty" role="status">Choose the month and the filters, then press View.</div>';
@@ -63,7 +63,7 @@ function xpyTaxCard(r,d){const cols=xpyCols(r),run=d.run;
  return '<div class="banner">'+ic('info',18)+'<span>Data from Payroll Process '+pfmt(d.period)+(run?' ('+esc(run.status)+')':'')+'. Report columns were derived from the field names in the code; please verify against your report format.</span></div>'+
   '<section class="card" style="overflow:hidden"><div class="tbar"><b>'+esc(pfmt(d.period))+'</b><span class="mut small">'+xpyCount(d)+'</span></div><div class="tw"><table><thead><tr>'+cols.map(c=>'<th'+(c[2]?' class="r"':'')+'>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
   (rows?rows+tot:'<tr><td colspan="'+cols.length+'" class="empty">'+(d.month?'No employee matches the filters.':'Payroll '+pfmt(d.period)+' has not been generated.')+'</td></tr>')+'</tbody></table></div>'+(d.total?xpyPager(r,d):'')+'</section>'}
-function xpyPayCard(r,d){const R=d.rows.map(xSpRow),part=d.part;
+function xpyPayCard(r,d){const R=d.rows.map(xSpRow),part=wtName(d.part);
  const empty=!d.paid?'The '+part+' payment of '+pfmt(d.period)+' is not confirmed yet.':!d.month?XOLDPAID:'No employee matches the filters.';
  return '<section class="card" style="overflow:hidden"><div class="tbar"><b>'+esc(part+' · '+pfmt(d.period))+'</b><span class="mut small">'+xpyCount(d)+' · '+rp(d.totals.amount)+'</span></div>'+
   xTable([['Employee ID'],['Employee Name'],['Payment Date'],['Amount',1],['Account No.'],['Account Name'],['Bank'],['Account Type'],['Company Account'],['Organization'],['Location']],
