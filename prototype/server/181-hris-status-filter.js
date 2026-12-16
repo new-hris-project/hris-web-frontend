@@ -10,6 +10,9 @@ const _page181=page;page=function(){if(S.v)stAll181(S.v);const h=_page181.apply(
  * statuses follows as soon as the server is ready */
 const _srvLoad181=srvLoad;srvLoad=async function(route){const P=SRV.types[route]?pst(route):null;
  if(!P||P.ttab!=='All'||xpOn(route))return _srvLoad181.apply(this,arguments);
+ /* a Type filter (the list is read whole, filtered by period): the read takes every status, not In Progress only. Before
+  * 16-12-2026 it took In Progress only and no paged read followed, so "All statuses (3)" showed "No record" */
+ if(SRV.ready&&S.auth&&P.typ&&P.det==null&&!P.mass)return _srvLoad181.apply(this,arguments);
  P.ttab='Open';try{return await _srvLoad181.apply(this,arguments)}finally{P.ttab='All';XPKEY[route]='';if(XP2[route])XP2[route].key=''}};
 /* ===== A list shows nothing until View is clicked (the user, 13-12-2026: "jgn tampilkan apa2 kecuali diklik view. terapkan disemua
  * form") =====
@@ -26,3 +29,9 @@ const _view181=ACT.trxdview;ACT.trxdview=(id,b)=>{const r=b.dataset.r,P=pst(r);P
 const _go181=go;go=function(r){if(r!==S.v&&SRV.types[r]){const P=pst(r);if(P.ttab!=='Todo')delete P.__viewed}return _go181.apply(this,arguments)};
 const _page181b=page;page=function(){const h=_page181b.apply(this,arguments),r=S.v;if(typeof h!=='string'||!SRV.types[r]||vw181(r))return h;
  return h.replace('<span class="mut small">by transaction date</span>','<span class="mut small">by transaction date</span><b class="small" style="color:var(--warn,#b45309)">Choose the period and status, then click View.</b>')};
+/* with a Type filter the whole list of the period is on the page: the number of each status counts those rows, of that type
+ * (16-12-2026: the numbers of the server ignored the Type, e.g. "All statuses (43)" next to one record) */
+const _page181c=page;page=function(){const h=_page181c.apply(this,arguments),r=S.v,P=SRV.types[r]?pst(r):null;
+ if(typeof h!=='string'||!P||!P.typ||P.det!=null||P.mass||!SRV.loaded[r]||SRV.wait[r]||!TRX[r]||(P.ttab||'All')==='Draft')return h;
+ const T=TRX[r],R=(DB[r]||[]).filter(x=>T.type(x)===P.typ),n=k=>R.filter(x=>inTab(x,k)).length,N={All:R.length,Todo:n('Open')+n('Approved'),Open:n('Open'),Approved:n('Approved'),Posted:n('Posted'),Closed:n('Closed')};
+ return h.replace(/(<select data-chg="trxst"[^>]*>)([\s\S]*?)(<\/select>)/,(m,a,o,b)=>a+o.replace(/<option value="(\w+)"([^>]*)>([^<]*?)(?:\s*\([\d.,]+\))?<\/option>/g,(m2,k,at,l)=>'<option value="'+k+'"'+at+'>'+l+(k in N?' ('+N[k].toLocaleString('id-ID')+')':'')+'</option>')+b)};
