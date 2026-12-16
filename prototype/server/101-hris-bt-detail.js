@@ -246,7 +246,6 @@
   /* Close Trip: Office Management closes every trip in HRIS (employee, guest, candidate); the mobile app has no Finish trip (user, 12-12-2026) */
   if(om&&A.closeTrip&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om)acts.push(B('Trip details','btddet',{sm:1,i:'info'}));
-  acts.push('<button type="button" class="bt-ib" data-act="btdref" title="Refresh" aria-label="Refresh">'+ic('refresh',16)+'</button>');
   const name=btIsCand(t)?(t.candidate||{}).nama:t.nama_employee;
   return '<div class="btd-c"><div class="btv-hd"><div class="btd-av" aria-hidden="true">'+esc(initials(name))+'</div><div class="x"><div class="tt">'+esc(btTraveller(t))+btStatusChip(stx)+
    (re?(om?btPill('Waiting re-approval','amber'):'<span title="Waiting for re-approval after the requester changed it" style="color:#D97706;display:inline-flex">'+ic('replay',16)+'</span>'):'')+'</div>'+
@@ -480,7 +479,6 @@ const rowCard=(r,t,l,x,h,A)=>{const key=(h?1:0)+'|'+x.id,s=D(r),off=rowOff(x)||l
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
  ACT.btddt=k=>{D(S.v).dtab=k;render()};
  /* Refresh of a trip detail only; on the Business Trip Dashboard and Purchase Report (99-hris-bt-dash.js) Refresh keeps its own action */
- /* Refresh detail trip saja; Dashboard/Purchase Report (99) punya aksi sendiri btdashref (fix 12-12-2026) */ ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return;load(r);if(window.btReload)window.btReload(r,1)};
  {const _m101=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btdet')return _m101();const r=S.v,s=D(r),t=s.data;if(!t)return _m101();const A=acc(r,t);
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto;background:#F8FAFC">'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0;flex:1">'+esc('Trip details · '+btTraveller(t))+'</h2><button type="button" class="bt-ib" data-act="btdetx" title="Close" aria-label="Close">'+ic('xx',16)+'</button></div>'+
