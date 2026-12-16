@@ -48,3 +48,30 @@ document.addEventListener('change',e=>{const el=e.target,k=el&&el.dataset&&el.da
 /* the list of that picker is the list of the pop-up (e.g. Add User: employees without a user yet) */
 {const _r=epRender;epRender=function(box){const M=S.modal;if(box.dataset.ep!=='cfin_p'||!M||!M.epOnly198)return _r.apply(this,arguments);const s=epList,ok=M.epOnly198;
  epList=()=>EMP().filter(e=>e&&ok.has(String(e.nik)));try{return _r.apply(this,arguments)}finally{epList=s}}}
+/* 5. the two employee boxes of their own pages (the user, 15-12-2026: the standard on all forms):
+      Mass Salary Changes "Employee to add" (still adds the employee to the SK list with Add employee) and
+      PPh-21 Income Master "New record" (the employee is chosen first, its card shows, then Open record opens it).
+      Only the employee box changes: the hidden field keeps the id the page reads (mscadd), the other fields stay. */
+const X198M={msc:'',xim:''};
+const x198One=(cap,k,id,v)=>{const w=document.createElement('div');w.className='fg x198-one';w.innerHTML='<div class="lbl"><span>'+cap+'</span>'+empPick({k},v||'',' id="'+id+'"')+'</div>';return w};
+function x198Swap(){
+ const a=document.querySelector('input#mscadd[list]');
+ if(a){const dl=document.getElementById(a.getAttribute('list')),row=a.parentElement;a.replaceWith(x198One('Employee to add','mscadd_p','mscadd',X198M.msc&&empBy(X198M.msc)?X198M.msc:''));if(dl)dl.remove();if(row)row.style.alignItems='flex-start';xeiScan()}
+ const b=document.querySelector('input[data-chg="ximemp"]');
+ if(b){const lab=b.closest('label')||b,dl=document.getElementById(b.getAttribute('list')||'ximl');X198M.ximOk=new Set(dl?[...dl.options].map(o=>String(o.value)):[]);if(dl)dl.remove();
+  const w=x198One('Employee *','ximemp_p','x198xim',X198M.ximOk.has(X198M.xim)?X198M.xim:'');lab.replaceWith(w);
+  w.insertAdjacentHTML('afterend',B('Open record','x198xgo',{p:1,sm:1,i:'check'}));if(w.parentElement)w.parentElement.style.alignItems='flex-start';xeiScan()}}
+{const _r=render;render=function(){const out=_r.apply(this,arguments);try{x198Swap()}catch(_){}return out}}
+document.addEventListener('change',e=>{const el=e.target;if(!el||el.type!=='hidden')return;if(el.id==='mscadd')X198M.msc=el.value;else if(el.id==='x198xim')X198M.xim=el.value},true);
+{const _a=ACT.mscaddemp;if(_a)ACT.mscaddemp=function(){X198M.msc='';return _a.apply(this,arguments)}}
+ACT.x198xgo=()=>{const v=(document.getElementById('x198xim')||{}).value||'';if(!v){toast('Choose the employee first.','err');return}X198M.xim='';CHG.ximemp({value:v})};
+/* the list of the PPh-21 Income Master box: the active employees who worked in the chosen year (the list of the page) */
+{const _r=epRender;epRender=function(box){if(box.dataset.ep!=='ximemp_p'||!X198M.ximOk||!X198M.ximOk.size)return _r.apply(this,arguments);const s=epList,ok=X198M.ximOk;
+ epList=()=>EMP().filter(e=>e&&ok.has(String(e.nik)));try{return _r.apply(this,arguments)}finally{epList=s}}}
+{const st=document.createElement('style');st.textContent='.x198-one{grid-template-columns:minmax(0,1fr)!important;flex:1 1 520px;max-width:760px;margin:0}';document.head.appendChild(st)}
+/* 6. a pop-up that edits or shows the record of one employee (Employee PTKP, Employee PPh Template, BPJS memberships:
+      title "ID - NAME"): the standard read-only Employee ID + Employee Name and the Present Status card under the title */
+{const _m=modalHtml;modalHtml=function(){const M=S.modal;let h=_m.apply(this,arguments);
+ if(!M||!['pmf','info'].includes(M.k)||typeof h!=='string'||/class="wip|class="ep"/.test(h))return h;
+ const m=/(?:^|· )(\d{6,}) - /.exec(String(M.t||'')),e=m&&empBy(m[1]);if(!e)return h;
+ return h.replace('</h2>','</h2><div class="fg x198-e" style="grid-template-columns:1fr;margin:12px 0 0"><div class="lbl">'+x198Ro(e)+'</div></div>'+wipHtml(e.nik).replace('class="wip full"','class="wip"').replace(/^<div /,'<div style="margin:10px 0 0" '))}}
