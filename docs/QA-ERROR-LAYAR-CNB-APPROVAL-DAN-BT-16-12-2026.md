@@ -46,7 +46,7 @@ Kegagalan disimulasikan di browser: jawaban server diganti 404/500. Kondisi norm
 
 ## Temuan, belum diubah
 
-- `vphr.uji` membuka tab Recruitment process: server menolak dengan "This record belongs to another recruiter." Sebelumnya alasan ini tidak terlihat. Perlu keputusan: VP HR boleh melihat proses kandidat atau tidak.
+- Tab Recruitment process mengikuti User Group, bukan jabatan. `vphr.uji` semula ditolak ("This record belongs to another recruiter.") karena grupnya hanya punya C&B Approval. Setelah grup uji UJI-VPHR diberi C&B Proposal (hanya lihat, tanpa tombol), tab terbuka dan menu Recruitment Process ikut muncul. Kode tidak diubah; grup VP HR di production perlu setting yang sama bila tab itu dibutuhkan.
 - Nama komponen gaji dan benefit (mis. "Tunjangan Prestasi", "Hari Cuti") tetap Indonesia karena berasal dari master. Penjelasan rumus (ikon info) berasal dari portal.
 - C&B Proposal dan Offering masih berbahasa Indonesia; laporan hanya menyebut C&B Approval.
 
