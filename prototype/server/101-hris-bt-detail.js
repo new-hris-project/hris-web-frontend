@@ -194,6 +194,14 @@
  ACT.btdm=k=>{const s=D(S.v);s.menu=s.menu===k?null:k;render()};
  /* a click anywhere else closes the menu of a row */
  document.addEventListener('click',e=>{const s=DT[S.v];if(s&&s.menu&&!e.target.closest('.bt-menu')){s.menu=null;setTimeout(render,0)}},true);
+ /* the menu of a passenger sits in a table that scrolls sideways, which cut it off (it looked as if the button did nothing, UAT 16-12-2026):
+    place the open menu over the page, under its button (above it when there is no room), and keep it there while something scrolls */
+ const placeMenu=()=>{const m=document.querySelector('.bt-menu>div');if(!m)return;const b=m.previousElementSibling.getBoundingClientRect();
+  m.style.cssText='position:fixed;left:0;top:0;right:auto;width:max-content;max-width:320px;z-index:60;text-align:left';
+  const q=m.getBoundingClientRect(),k=q.width/m.offsetWidth||1,y=b.bottom+4+q.height>window.innerHeight?Math.max(4,b.top-4-q.height):b.bottom+4;
+  m.style.left=(Math.max(4,b.right-q.width)-q.left)/k+'px';m.style.top=(y-q.top)/k+'px'};
+ {const _r=render;render=function(){const o=_r.apply(this,arguments);placeMenu();return o}}
+ document.addEventListener('scroll',()=>{const s=DT[S.v];if(s&&s.menu)placeMenu()},true);
 
  /* ---------- the panel ---------- */
  const view=r=>{const s=D(r),t=s.data;
@@ -380,9 +388,9 @@
  const roomsSec=(r,t,l,x,A,key)=>{const rm=x.rooms||[],open=!rowOff(x)&&!legOff(l)&&canBook(t);
   if(!rm.length)return !open||!A.assignRoom?'<p class="mut small" style="margin:0">Rooms are created after the trip is approved</p>':B('Create rooms','btdrmc',{sm:1,p:1,id:key});
   const rows=rm.map((z,i)=>{const bf=z.breakfast_included!=null?z.breakfast_included:x.breakfast_requested,del=A.createRoom&&open,dis=booked(x)?'This hotel has already been booked, its rooms can no longer be deleted':rm.length<=1?'A hotel needs at least one room':'';
-   return '<tr><td>'+(i+1)+'</td><td>'+esc(z.nama_room_type||z.kode_room_type||'Not set')+'</td><td>'+(btYes(z.smoking_room)?'Smoking':'Non-smoking')+'</td><td>'+(bf==null?'Not confirmed':btYes(bf)?'Yes':'No')+'</td><td style="text-align:right;white-space:nowrap">'+
-    (A.assignRoom&&open?'<button type="button" class="bt-ib" data-act="btdrme" data-id="'+esc(key+'|'+i)+'" title="Edit room '+(i+1)+'" aria-label="Edit room '+(i+1)+'" style="color:#2563EB;width:28px;height:28px">'+ic('edit',14)+'</button> ':'')+
-    (del?'<button type="button" class="bt-ib" data-act="btdrmd" data-id="'+esc(key+'|'+i)+'" title="'+esc(dis||'Delete room')+'" aria-label="Delete room '+(i+1)+'" style="color:#DC2626;width:28px;height:28px"'+(dis?' disabled':'')+'>'+ic('trash',14)+'</button>':'')+'</td></tr>'}).join('');
+   return '<tr><td>'+(i+1)+'</td><td>'+esc(z.nama_room_type||z.kode_room_type||'Not set')+'</td><td>'+(btYes(z.smoking_room)?'Smoking':'Non-smoking')+'</td><td>'+(bf==null?'Not confirmed':btYes(bf)?'Yes':'No')+'</td><td><div style="display:flex;gap:6px">'+
+    (A.assignRoom&&open?'<button type="button" class="bt-ib" data-act="btdrme" data-id="'+esc(key+'|'+i)+'" title="Edit room '+(i+1)+'" aria-label="Edit room '+(i+1)+'" style="color:#2563EB;width:28px;height:28px">'+ic('edit',14)+'</button>':'')+
+    (del?'<button type="button" class="bt-ib" data-act="btdrmd" data-id="'+esc(key+'|'+i)+'" title="'+esc(dis||'Delete room')+'" aria-label="Delete room '+(i+1)+'" style="color:#DC2626;width:28px;height:28px"'+(dis?' disabled':'')+'>'+ic('trash',14)+'</button>':'')+'</div></td></tr>'}).join('');
   return '<table><thead><tr><th>Room</th><th>Type</th><th>Smoking</th><th>Breakfast</th><th><span class="sr">Actions</span></th></tr></thead><tbody>'+rows+'</tbody></table>'+
    (open&&A.createRoom?'<div style="margin-top:6px">'+(rm.length>=50?'<span title="A hotel can have at most 50 rooms">'+B('+ Add room','btdrma',{sm:1,dis:1})+'</span>':B('+ Add room','btdrma',{sm:1,id:key}))+'</div>':'')};
  /* a row passenger has only passenger_type: a candidate and their family are 'guest' there, the trip passenger tells which */
@@ -400,13 +408,14 @@
    const hint=rowOff(x)||legOff(l)?'This row has been canceled':!canBook(t)?'Trip is not approved yet':!booked(x)&&!direct(x)?'Book this row first':issueDenied(x);
    const rs=x.after_issue_request,repl=rs&&rs.status==='issuing';
    const items=[];if(A.viewFile)files.forEach(f=>items.push([files.length===1?'View file':'View '+f.file_name,'btdfile',(h?'issued_hotel':'issued_transport')+'|'+p.id+'|'+(f.file_path||'')]));
-   if(A.issue&&!partner(x))items.push([repl?'Issue replacement':iss?'Re-Issue':h?'Issue booking':isRent(x)?'Issue rental':'Issue ticket','btdiss',pk,0,!!hint||p.passenger_removed,hint||'']);
+   /* a passenger not issued yet has no menu: the Issue button of the card does it (the user, 16-12-2026) */
+   if(A.issue&&iss&&!partner(x))items.push([repl?'Issue replacement':'Re-Issue','btdiss',pk,0,!!hint||p.passenger_removed,hint||'']);
    if(A.issue&&iss)items.push(['Reschedule / refund fees','btdfee',pk]);
    return '<tr><td'+(p.passenger_removed?' style="text-decoration:line-through"':'')+'>'+esc((p.nama||'-')+tag(t,p))+'</td><td>'+esc((h?p.nomor_booking:p.nomor_tiket)||'-')+'</td><td>'+(btEmpty(p.harga)?partner(x)&&iss?'<span class="mut">After invoice</span>':'-':esc(btRp(p.harga)))+'</td>'+
     '<td>'+btStatusChip(p.passenger_removed?'Canceled':iss?'Issued':'Pending')+'</td><td>'+(iss?esc(btDTm(p.issued_at))+'<br><span class="mut">'+esc(p.nama_issued_by||'')+'</span>':'-')+'</td>'+
     '<td>'+esc([p.nama_dinas_media,p.nama_dinas_metode_pembayaran,p.nama_dinas_kelas_maskapai].filter(v=>!btEmpty(v)).join(' · ')||'-')+'</td>'+
     (fee?'<td>'+esc([btEmpty(p.biaya_reschedule)?'':'Resch. '+btRp(p.biaya_reschedule),btEmpty(p.biaya_refund)?'':'Refund '+btRp(p.biaya_refund),p.catatan_biaya||''].filter(Boolean).join(' · ')||'-')+'</td>':'')+
-    '<td style="text-align:right">'+menu(r,'P'+pk,items)+'</td></tr>'}).join('');
+    '<td style="text-align:right;position:sticky;right:0;background:#fff">'+menu(r,'P'+pk,items)+'</td></tr>'}).join('');
   return '<div style="overflow-x:auto"><table style="min-width:'+(fee?860:700)+'px"><thead><tr>'+head.map(z=>'<th>'+esc(z)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'};
 
  /* ---------- Trip details (dialog in the OM screen, tabs in the requester screen) ---------- */
@@ -430,7 +439,7 @@
    const acts=A.edit&&!rm?'<button type="button" class="bt-ib" data-act="btdpxe" data-id="'+esc(p.id)+'" title="'+esc(ty==='Employee'?'Edit passport':guest?'Edit guest':'Edit passenger')+'" aria-label="Edit '+esc(p.nama||'')+'" style="width:28px;height:28px">'+ic('edit',14)+'</button>'+
     (guest&&!btIsCand(t)?' <button type="button" class="bt-ib" data-act="btdpxd" data-id="'+esc(p.id)+'" title="Remove guest" aria-label="Remove '+esc(p.nama||'')+'" style="width:28px;height:28px;color:#DC2626">'+ic('trash',14)+'</button>':''):'';
    return '<tr><td>'+(rm?'<s>'+esc(p.nama||p.guest_name||'-')+'</s>  (removed)':esc(p.nama||p.guest_name||'-'))+'</td><td>'+ty+'</td><td>'+esc((guest?p.guest_ktp:p.nik)||'-')+'</td><td>'+esc(p.guest_phone||'-')+'</td><td>'+
-    esc(btEmpty(p.passport_number)?'-':p.passport_number+(btEmpty(p.passport_expiry)?'':' (exp. '+btD(p.passport_expiry)+')'))+'</td>'+(A.edit?'<td style="text-align:right;white-space:nowrap">'+acts+'</td>':'')+'</tr>'}).join('');
+    esc(btEmpty(p.passport_number)?'-':p.passport_number+(btEmpty(p.passport_expiry)?'':' (exp. '+btD(p.passport_expiry)+')'))+'</td>'+(A.edit?'<td><div style="display:flex;gap:6px;justify-content:flex-end">'+acts+'</div></td>':'')+'</tr>'}).join('');
   const right=!A.edit?'':btIsCand(t)?(btYes(t.can_add)?B('Add Family','btdfam',{sm:1,i:'plus'}):'<span class="mut small">Candidate has not passed MCU</span>'):!btYes(t.employee_travels)?B('Add Guest','btdgst',{sm:1,i:'plus'}):'';
   return '<div class="btd-c"><div class="btd-ct">'+ic('user',16)+'<span style="flex:1">Passengers</span>'+right+'</div>'+(P.length?'<div class="btd-sec" style="border:0;margin:0;padding:0;overflow-x:auto"><table style="min-width:640px"><thead><tr><th>Name</th><th>Type</th><th>KTP / NIK</th><th>Phone</th><th>Passport</th>'+(A.edit?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="mut small">No passengers</p>')+'</div>'};
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
