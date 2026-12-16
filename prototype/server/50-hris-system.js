@@ -6,27 +6,42 @@
  * Migration Checklist uses the screen of port 3100 with the masters that are read from the server. */
 ['/user_access','/access_role'].forEach(r=>{SRVX[r]=p=>{xp(XADM).tab=p==='/access_role'?'groups':'users';setTimeout(()=>{if(S.v===p)go(XADM)},0);return srvWait(p)}});
 
-/* ---------- C&B Diary ---------- */
+/* ---------- Audit Trail: one menu with the tabs All Activity and C&B Diary (the user, 16-12-2026) ----------
+   Each tab has its own right in User Access: All Activity = /audit_trail ("Audit Trail › All Activity"), C&B Diary = /trn_cnb_diary
+   ("Audit Trail › C&B Diary", the right of the old menu C&B Diary Log, so no role gains or loses anything). The menu shows when the
+   user has one of them. The server checks the same (audit-logs: tab=cnb needs /trn_cnb_diary and reads only the diary).
+   The old route /trn_cnb_diary opens Audit Trail on the C&B Diary tab. */
+const XCNB='/trn_cnb_diary',xAudR=r=>{const M=SRV.me&&SRV.me.menus;return M===null||!!(M||{})[r]};
+const xAudT=()=>SRV.me?[['all','All Activity',XAUD],['cnb','C&B Diary',XCNB]].filter(t=>xAudR(t[2])):[];
+{const _cm=canMenu;canMenu=function(r){return r===XAUD&&SRV.me?xAudT().length>0:_cm.apply(this,arguments)}}
+SRVX[XAUD]=r=>{const T=xAudT(),P=xp(r);if(!T.length)return ph('Audit Trail','')+'<div class="card empty">You have no access to this.</div>';if(!T.some(t=>t[0]===P.tab))P.tab=T[0][0];
+ return ph('Audit Trail',P.tab==='cnb'?'C&B Diary: postings of salary and job changes (PCN, Personal Salary, Salary Adjustment, New Employee), newest first':'Nobody can change or delete the audit. Salaries and passwords are not shown.')+
+  '<div class="tabs" role="tablist" style="margin:0 0 14px">'+T.map(t=>'<button role="tab" aria-selected="'+(P.tab===t[0])+'" class="'+(P.tab===t[0]?'on':'')+'" data-act="xaudtab" data-id="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'+
+  (P.tab==='cnb'?xDiaryHtml():xAudAll(r))};
+ACT.xaudtab=id=>{xp(XAUD).tab=id==='cnb'?'cnb':'all';render()};
+SRVX[XCNB]=r=>{xp(XAUD).tab='cnb';setTimeout(()=>{if(S.v===r)go(XAUD)},0);return srvWait(r)};
+
+/* ---------- the C&B Diary tab ---------- */
 const XDIARY={'/employee_movement':'Personnel Change (PCN)','/trn_personal_salary':'Personal Salary','/ScreenSalaryAdjustment':'Salary Adjustment','/new_employee':'New Employee'};
 /* the server sends one page of 25 with the total; the search is done by the server (number, detail, user, action, model)
    (up to 2,000 log rows were read at once before, 1.8 MB, 09-12-2026) */
 const XDACT='Post,Unpost,Approve,Unapprove,Cancel,Reject,Add,Upload',XDPS=25;
-const xdQ=q=>'audit-logs?routes='+encodeURIComponent(Object.keys(XDIARY).join(','))+'&actions='+XDACT+(q?'&search='+encodeURIComponent(q)+'&search_routes='+encodeURIComponent(Object.keys(XDIARY).filter(k=>XDIARY[k].toLowerCase().includes(q.toLowerCase())).join(',')):'');
-SRVX['/trn_cnb_diary']=r=>{const P=xp(r),q=(P.q||'').trim(),key=q+'#'+(P.pg||1);
- if(P.key!==key&&P.busy!==key){P.busy=key;sapi('GET',xdQ(q)+'&page='+(P.pg||1)+'&limit='+XDPS).then(d=>{P.res=d;P.key=key;delete P.err},e=>{P.err=e.message;P.key=key}).then(()=>{if(P.busy===key)P.busy='';if(S.v===r&&!S.modal)render()})}
- if(!P.res)return P.err?ph('C&B Diary Log','')+'<div class="banner" role="alert">'+esc(P.err)+'</div>':xWait(r,'C&B Diary Log');
+const xdQ=q=>'audit-logs?tab=cnb&routes='+encodeURIComponent(Object.keys(XDIARY).join(','))+'&actions='+XDACT+(q?'&search='+encodeURIComponent(q)+'&search_routes='+encodeURIComponent(Object.keys(XDIARY).filter(k=>XDIARY[k].toLowerCase().includes(q.toLowerCase())).join(',')):'');
+function xDiaryHtml(){const r=XCNB,P=xp(r),q=(P.q||'').trim(),key=q+'#'+(P.pg||1);
+ if(P.key!==key&&P.busy!==key){P.busy=key;sapi('GET',xdQ(q)+'&page='+(P.pg||1)+'&limit='+XDPS).then(d=>{P.res=d;P.key=key;delete P.err},e=>{P.err=e.message;P.key=key}).then(()=>{if(P.busy===key)P.busy='';if(S.v===XAUD&&!S.modal)render()})}
+ if(!P.res)return P.err?'<div class="banner" role="alert">'+esc(P.err)+'</div>':'<div class="card empty" role="status">Loading from the server…</div>';
  const tot=+P.res.total||0,PS=XDPS,pg=Math.min(P.pg||1,Math.max(1,Math.ceil(tot/PS))),show=P.res.rows,R={length:tot};
  const val=v=>v==null?'':typeof v==='object'?Object.entries(v).filter(([k])=>!/^(__|version)/.test(k)).slice(0,6).map(([k,x])=>k+': '+(typeof x==='object'?JSON.stringify(x):x)).join(' · '):String(v);
- return ph('C&B Diary Log','Postings of salary and job changes (PCN, Personal Salary, Salary Adjustment, New Employee), newest first')+'<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('search',16)+'<input data-chg="xdq" placeholder="Search number, employee, user…" value="'+esc(P.q||'')+'"></div><span class="mut small">'+R.length+' record(s)</span>'+B('Download Excel','xdxl',{sm:1,i:'download'})+'</div>'+
+ return '<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('search',16)+'<input data-chg="xdq" placeholder="Search number, employee, user…" value="'+esc(P.q||'')+'"></div><span class="mut small">'+R.length+' record(s)</span>'+B('Download Excel','xdxl',{sm:1,i:'download'})+'</div>'+
   xTable([['Date'],['Model'],['Action'],['Record'],['Before'],['After'],['By']],show.map(x=>'<tr><td class="nowrap">'+esc(String(x.occurred_at||'').slice(0,16))+'</td><td>'+esc(XDIARY[x.route]||x.route)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.record||'')+(x.detail?'<div class="mut small">'+esc(x.detail)+'</div>':'')+'</td><td class="small">'+esc(val(x.before_value))+'</td><td class="small">'+esc(val(x.after_value))+'</td><td>'+esc(x.user_name||x.user_code||'')+'</td></tr>'),'No postings yet.')+
-  '<div class="tbar">'+B('Previous','xcdpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+'</span>'+B('Next','xcdpg',{sm:1,id:pg+1,dis:pg*PS>=R.length})+'</div></section>'};
-CHG.xdq=el=>{const P=xp('/trn_cnb_diary');P.q=el.value;P.pg=1;render()};
+  '<div class="tbar">'+B('Previous','xcdpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+Math.max(1,Math.ceil(R.length/PS))+'</span>'+B('Next','xcdpg',{sm:1,id:pg+1,dis:pg*PS>=R.length})+'</div></section>'}
+CHG.xdq=el=>{const P=xp(XCNB);P.q=el.value;P.pg=1;render()};
 /* own name: "xdpg" is the pager of Personal Data Change (75-hris-pagination.js), so Next did nothing here (09-12-2026) */
-ACT.xcdpg=id=>{xp('/trn_cnb_diary').pg=Math.max(1,+id||1);render()};
+ACT.xcdpg=id=>{xp(XCNB).pg=Math.max(1,+id||1);render()};
 /* the Excel reads every row of the search when it is clicked, 200 per request */
-ACT.xdxl=()=>{const P0=xp('/trn_cnb_diary'),q=(P0.q||'').trim();srvWork('Reading the log…',async()=>{const P={rows:[]};
+ACT.xdxl=()=>{const P0=xp(XCNB),q=(P0.q||'').trim();srvWork('Reading the log…',async()=>{const P={rows:[]};
   try{for(let p=1;p<=500;p++){const d=await sapi('GET',xdQ(q)+'&page='+p+'&limit=200');P.rows=P.rows.concat(d.rows);if(!d.rows.length||P.rows.length>=d.total)break}}catch(e){return ()=>toast(esc(e.message),'err')}
-  return ()=>offerCsv('C&B Diary Log',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))}).then(f=>f&&f())};
+  return ()=>offerCsv('Audit Trail - C&B Diary',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))}).then(f=>f&&f())};
 
 /* ---------- Performance Allowance, Prorate & Leave Travel Check ---------- */
 const XRC='/payroll_rule_check';
