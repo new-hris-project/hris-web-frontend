@@ -650,7 +650,7 @@
     Object.assign(rp('biaya_reschedule','Reschedule fee'),{show:v=>v.available==='1'}),
     {k:'reason',l:'Reason',t:'area',rows:3,req:1,msg:'Reason is required',show:v=>v.available==='0',w:1}],
    d:{available:'1',biaya_reschedule:btEmpty(rs.biaya_reschedule)?'':String(Math.round(+rs.biaya_reschedule))},
-   extra:v=>v.available==='1'?'<p class="mut small" style="margin:8px 0 0">One fee for the '+(h?'booking':isRent(f.x)?'rental':'ticket')+'. Every passenger gets this same amount once all replacements are issued.</p>':'',
+   extra:v=>v.available==='1'?'<p class="mut small" style="margin:8px 0 0">One fee for the '+(h?'booking':isRent(f.x)?'rental':'ticket')+'. It is added to the reschedule fee of every passenger once all replacements are issued.</p>':'',
    go:v=>sendR(r,'PATCH','process_dinas_reschedule')({id:rs.id,id_round:f.x.id_current_booking_round,available:+v.available,biaya_reschedule:v.available==='1'?+digits(v.biaya_reschedule)||0:0,reason:v.available==='1'?'':String(v.reason).trim()})})};
 
  /* ---------- rooms (3.10) ---------- */
