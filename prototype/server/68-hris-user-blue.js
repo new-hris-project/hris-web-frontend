@@ -11,9 +11,9 @@ const _cm68=canMenu;canMenu=function(r){return r===XADM&&UBG()?true:_cm68.apply(
 /* a change of a user keeps the groups it administers (only the Administrator sets them, with the button Admin of) */
 const _sapi68=sapi;sapi=function(method,path,body){if(method==='PUT'&&/^users\/\d+$/.test(path)&&body&&!('admin_groups' in body)){const u=(xp(XADM).users||[]).find(x=>'users/'+x.id===path);
   if(u&&u.admin_groups)body=Object.assign({},body,{admin_groups:u.admin_groups})}const p=_sapi68.apply(this,[method,path,body].concat([].slice.call(arguments,3)));
-  /* the refusal of the Administrator maximum shows under the field User Group (the user, 16-12-2026) */
+  /* the refusal of the Administrator and Company Administrator maximum shows under the field User Group (the user, 16-12-2026) */
   return /^users(\/\d+)?$/.test(path)&&p&&p.catch?p.catch(e=>{const E=e&&e.errors;if(E&&E.group_id&&!E.group){E.group=E.group_id;delete E.group_id}throw e}):p};
-/* the places of all Administrator groups together: [used, maximum] */
+/* the places of all Administrator and Company Administrator groups together: [used, maximum] (the user, 16-12-2026) */
 const ubAdm=()=>{const s=xp(XADM).sec||{},n=Object.values(s.admins_now||{}).reduce((a,b)=>a+b,0);return [n,(s.value||{}).admins||3]};
 const gName=id=>{const g=(xp(XADM).groups||[]).find(x=>x.id===id);return g?g.code:'#'+id};
 /* the extra buttons and facts of a user row */
@@ -35,7 +35,7 @@ const _v68=SRVX[XADM];SRVX[XADM]=function(r){if(UBG())return ubPage(r);let h=_v6
  if(P.tab==='sec'){const s=P.sec.value||P.sec,row=(a,b)=>'<tr><td>'+a+'</td><td>'+esc(String(b))+'</td></tr>';
   h=h.replace(row('Minutes without activity before sign out',s.sess),row('Minutes without activity before sign out',s.sess)+row('Minutes an account stays locked after the wrong passwords',s.lockmin==null?15:s.lockmin)+
    row('A new password differs from the last … passwords (0 = no check)',s.hist==null?0:s.hist)+row('Days before the expiry a warning shows (0 = none)',s.warn==null?0:s.warn)+
-   row('Weak passwords (refused besides the built-in list)',(s.weak||[]).length?(s.weak||[]).join(', '):'—')+row('Never in a password','The user ID, the first name and the NIK')+row('Most active users in all Administrator groups together',ubAdm()[1]+' (now '+ubAdm()[0]+')'))}
+   row('Weak passwords (refused besides the built-in list)',(s.weak||[]).length?(s.weak||[]).join(', '):'—')+row('Never in a password','The user ID, the first name and the NIK')+row('Most active users in all Administrator and Company Administrator groups together',ubAdm()[1]+' (now '+ubAdm()[0]+')'))}
  return h};
 /* Unblock */
 ACT.xubl=id=>{const u=xp(XADM).users.find(x=>String(x.id)===String(id));openModal({k:'confirm',t:'Unblock '+esc(u.user_id)+'?',b:'The lock after wrong passwords ends. The password stays the same.',ok:'Unblock',act:'xublok',id,i:'key'})};
@@ -60,12 +60,12 @@ ACT.xsec=()=>{const s=xp(XADM).sec,v=Object.assign({hist:5,warn:14,lockmin:15,we
   exp:{type:'num',required:true,label:'Days before a password must change (0 = never)'},warn:{type:'num',required:true,label:'Days before the expiry a warning shows (0-90, 0 = none)'},
   hist:{type:'num',required:true,label:'A new password differs from the last … passwords (0-12, 0 = no check)'},sess:{type:'num',required:true,label:'Minutes without activity before sign out (1-480)'},
   weak:{type:'area',label:'Weak passwords, one per line (refused besides the built-in list of common passwords)'},
-  admins:{type:'num',required:true,label:'Most active users in all Administrator groups together (1-20, not below the '+ubAdm()[0]+' now)'}},vals:Object.assign({admins:3},v,{weak:(v.weak||[]).join('\n')}),
+  admins:{type:'num',required:true,label:'Most active users in all Administrator and Company Administrator groups together (1-20, not below the '+ubAdm()[0]+' now)'}},vals:Object.assign({admins:3},v,{weak:(v.weak||[]).join('\n')}),
   ok:async d=>{await sapi('PUT','settings/security',{version:s.version,min:+d.min,complex:d.complex,lock:+d.lock,lockmin:+d.lockmin,exp:+d.exp,warn:+d.warn,hist:+d.hist,sess:+d.sess,admins:+d.admins,
    weak:String(d.weak||'').split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean)});return 'The rules are saved.'}})};
-/* the user form says how many Administrator places are left */
+/* the user form says how many Administrator and Company Administrator places are left */
 const _ua68=ACT.xuadd;ACT.xuadd=function(){const r=_ua68.apply(this,arguments),o=XFM.on;if(UBA()==='all'&&o&&o.fields&&o.fields.group){const [n,m]=ubAdm();
- o.fields.group.label='User Group (Administrator groups together: '+n+' of '+m+' active users, '+Math.max(0,m-n)+' place(s) left)';render()}return r};
+ o.fields.group.label='User Group (Administrator and Company Administrator groups together: '+n+' of '+m+' active users, '+Math.max(0,m-n)+' place(s) left)';render()}return r};
 /* the warning before the password expires (once per sign-in) */
 const _r68=render;render=function(){_r68.apply(this,arguments);const d=SRV.me&&SRV.me.password_days_left;if(d==null||!S.auth||sessionStorage.getItem('hris_pw_warn')===SRV.me.user_id)return;
  sessionStorage.setItem('hris_pw_warn',SRV.me.user_id);setTimeout(()=>srvInfo('Your password expires soon',[d<1?'Your password expires today.':'Your password expires in '+d+' day(s).','Change it now: profile menu › Change Password.']),300)};
