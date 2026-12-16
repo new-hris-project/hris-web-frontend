@@ -404,10 +404,14 @@ CHG.xeaf=el=>{const P=xp(XEA);P[el.dataset.k]=el.value;pst(XEA).pg=1;['org','lvl
 const xeaBg=c=>{const x=(DB['/perusahaan']||[]).find(y=>y.kode===c);return x?String(x.kode_grup_bisnis||''):''};
 const xeaCos=P=>(DB['/perusahaan']||[]).filter(c=>!(P.bgs||[]).length||(P.bgs||[]).includes(String(c.kode_grup_bisnis||'')));
 const xeaRows=P=>(P.rows||[]).filter(x=>(!(P.bgs||[]).length||P.bgs.includes(xeaBg(x.company_code)))&&(!(P.cos||[]).length||P.cos.includes(String(x.company_code))));
-function xeaMulti(k,lab,all,opts,P){const sel=P[k]||[],txt=!sel.length?all:sel.length===1?((opts.find(o=>o[0]===sel[0])||[])[1]||sel[0]):sel.length+' '+(k==='bgs'?'business groups':'companies');
- return '<details class="xea-ms" data-k="'+k+'"'+(XEA_OPEN===k?' open':'')+'><summary class="input" aria-label="'+esc(lab)+'">'+esc(txt)+'</summary><div class="xea-ml">'+(opts.length>12?'<input class="xea-q" type="search" placeholder="Search '+esc(lab.toLowerCase())+'..." aria-label="Search '+esc(lab)+'">':'')+
-  (sel.length?'<button type="button" class="lnk small" data-act="xeaclr" data-k="'+k+'">Clear</button>':'')+
-  opts.map(o=>'<label class="row small" style="gap:8px"><input type="checkbox" data-chg="xeams" data-k="'+k+'" value="'+esc(o[0])+'"'+(sel.includes(o[0])?' checked':'')+'><span>'+esc(o[1])+'</span></label>').join('')+'</div></details>'}
+/* a list of checkboxes in a drop-down with a search box, nothing ticked = all; shared by Exit Analysis and the payroll
+ * reports (201-hris-pay-reports.js). o: {k, lab, all, opts [[code,name]], sel, open, plural, chg, clr, attr (more attributes
+ * of the checkboxes and Clear), q (always a search box; else from 13 values)} */
+function xMulti(o){const sel=o.sel||[],opts=o.opts,at=o.attr||'',txt=!sel.length?o.all:sel.length===1?((opts.find(x=>x[0]===sel[0])||[])[1]||sel[0]):sel.length+' '+o.plural;
+ return '<details class="xea-ms" data-k="'+o.k+'"'+(o.open?' open':'')+'><summary class="input" aria-label="'+esc(o.lab)+'">'+esc(txt)+'</summary><div class="xea-ml">'+(o.q||opts.length>12?'<input class="xea-q" type="search" placeholder="Search '+esc(o.lab.toLowerCase())+'..." aria-label="Search '+esc(o.lab)+'">':'')+
+  (sel.length?'<button type="button" class="lnk small" data-act="'+o.clr+'" data-k="'+o.k+'"'+at+'>Clear</button>':'')+
+  opts.map(x=>'<label class="row small" style="gap:8px"><input type="checkbox" data-chg="'+o.chg+'" data-k="'+o.k+'"'+at+' value="'+esc(x[0])+'"'+(sel.includes(x[0])?' checked':'')+'><span>'+esc(x[1])+'</span></label>').join('')+'</div></details>'}
+const xeaMulti=(k,lab,all,opts,P)=>xMulti({k,lab,all,opts,sel:P[k]||[],open:XEA_OPEN===k,plural:k==='bgs'?'business groups':'companies',chg:'xeams',clr:'xeaclr'});
 let XEA_OPEN='';
 CHG.xeams=el=>{const P=xp(XEA),k=el.dataset.k,s=new Set(P[k]||[]);el.checked?s.add(el.value):s.delete(el.value);P[k]=[...s];
  if(k==='bgs'&&(P.cos||[]).length){const ok=new Set(xeaCos(P).map(c=>String(c.kode)));P.cos=P.cos.filter(c=>ok.has(c))}XEA_OPEN=k;pst(XEA).pg=1;['org','lvl','trm'].forEach(x=>{pst(XEA+'#'+x).pg=1});render()};
