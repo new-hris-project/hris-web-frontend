@@ -34,7 +34,22 @@ Form yang sama dipakai untuk Issue, Re-Issue, dan Issue replacement (reschedule)
 | `DinasRentalDirectIssueTest` | 6 OK (1 tes baru) |
 | 45 file tes Dinas lain | Hasil sama dengan kode sebelum perubahan |
 
-Belum dilihat di layar: Issue replacement sesudah reschedule, rental dengan lebih dari satu penumpang, dan label "Price pending". Mobile ESS belum menampilkan data driver.
+Belum dilihat di layar: Issue replacement sesudah reschedule dan label "Price pending".
+
+## Mobile ESS menampilkan data mobil dan driver (16-12-2026)
+
+Sebelum: pemohon tidak melihat data yang diisi OM. Sesudah: kartu rental di detail trip menampilkan Car type, Car plate no., Driver, Driver phone, Rental email, dan Rental notes sesudah OM issue. Isian kosong tidak tampil. Satu mobil untuk semua penumpang tampil sekali di kartu; mobil berbeda tampil di tiap penumpang. Additional price tampil di bawah Amount bila ada.
+
+| Uji | Hasil |
+|---|---|
+| Trip tamu 2 orang DNS/2026/12/00040: ANISA ajukan dan RINA setujui (API ESS) | Berhasil, data rental masih kosong |
+| OM issue rental penumpang 1 di layar HRIS | Berhasil, harga tampil Rp 900.000 |
+| OM issue penumpang 2 tanpa harga | Data mobil terisi otomatis, berhasil |
+| Detail trip 00040 di iPhone 17 (ANISA) | Data mobil tampil sekali untuk 2 penumpang |
+| Detail trip 00039 di iPhone 17 (1 penumpang, hanya dilihat) | Data mobil tampil |
+| `flutter test` / `flutter analyze` modul trip | 235 lolos, 5 dilewati / bersih |
+
+Belum dilihat di layar: mobil berbeda per penumpang (hanya unit test), Additional price, dan teks bahasa Indonesia.
 
 ## Perubahan field & kontrak data (untuk developer / AI)
 
@@ -47,3 +62,4 @@ Belum dilihat di layar: Issue replacement sesudah reschedule, rental dengan lebi
 - Field ikut snapshot ronde booking (`DinasBookingRoundService::RENTAL_FIELDS`) dan dikosongkan saat Book again.
 - `PATCH dinas_realization` menolak rental tanpa harga (`price_before_realisation`).
 - Kode `Dinas*Service` di hris-backend dan api-ess diubah dengan logika yang sama.
+- Mobile ESS: `DinasRowPassenger.rental` (`DinasRentalInfo`) membaca 6 field `rental_*` dan `harga_tambahan` dari `GET dinas_request/detail`. API dan skema tidak berubah.
