@@ -52,12 +52,14 @@
  const dload=()=>{const P=dst(),me=P.rq=(P.rq||0)+1;P.busy=1;
   btApi('GET','dashboard_dinas?from='+P.from+'&to='+P.to+(P.co?'&kode_perusahaan='+enc(P.co):'')).then(j=>{if(me!==P.rq)return;P.d=j;P.err=''},
    e=>{if(me===P.rq){P.err=e.message;toast('Oops! Something went wrong. '+esc(e.message),'err')}}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===DSH)render()}})};
+ /* a failed load is tried again when the menu is opened again */
+ window.addEventListener('hashchange',()=>[DSH,PR].forEach(r=>{const P=xp(r);if(!P.busy&&!(r===DSH?P.d:P.res))P.err=''}));
  const dashView=()=>{const P=dst();if(!P.d&&!P.busy&&!P.err)dload();const d=P.d;
   const cos=((d&&d.filter_options||{}).perusahaan)||[];
   const head=ph('Business Trip Dashboard','Trips, Office Management work and spend')+
    '<div class="rd-c rd-fb">'+rangeBar(DSH,'Period')+'<select data-chg="btdco" aria-label="Company"'+(P.co?' class="on"':'')+'><option value="">All companies</option>'+cos.map(o=>'<option value="'+esc(o.kode)+'"'+(o.kode===P.co?' selected':'')+'>'+esc(o.nama)+'</option>').join('')+'</select>'+
-   '<span style="flex:1"></span>'+B('Refresh','btdashref',{sm:1,i:'refresh'})+'</div>';
-  if(!d)return '<div class="rd">'+head+(P.err?'<div class="rd-c rd-p" style="margin-top:16px;text-align:center"><p>Something went wrong while loading the dashboard.</p>'+B('Try again','btdashref',{p:1})+'</div>':'<div class="card empty" role="status" style="margin-top:16px">Loading from the server…</div>')+'</div>';
+   '<span style="flex:1"></span>'+B('Refresh','btdashref',{sm:1,i:'refresh'})+'</div>'+(d&&P.err?'<div class="banner" role="alert" style="margin-top:12px">'+ic('alert',18)+'<span><b>These figures are not for the chosen filters: the dashboard could not be loaded.</b> '+esc(P.err)+'</span></div>':'');
+  if(!d)return '<div class="rd">'+head+(P.err?'<div class="rd-c rd-p" style="margin-top:16px;text-align:center"><p>Something went wrong while loading the dashboard.<br>'+esc(P.err)+'</p>'+B('Try again','btdashref',{p:1})+'</div>':'<div class="card empty" role="status" style="margin-top:16px">Loading from the server…</div>')+'</div>';
   const k=d.kpi||{},today=k.on_trip_today||{},sp=k.spend||{};
   const kpi=(l,v,n,dot,nc)=>'<div class="rd-c btd-kpi"><div class="l"><i style="background:'+dot+'"></i>'+esc(l)+'</div><div class="v" title="'+esc(v)+'">'+esc(v)+'</div><div class="d"'+(nc?' style="color:'+nc+'"':'')+'>'+esc(n)+'</div></div>';
   const kpis='<div class="rd-g btd-g5">'+kpi('On a trip today',num(today.people),'people on '+num(today.trips)+' trips','#2563EB')+kpi('Waiting for OM',num(k.waiting_om),'rows to book, issue or answer','#F59E0B')+
@@ -125,7 +127,7 @@
  const tabOf=t=>TABS.find(x=>x[0]===t)||TABS[0];
  const qs=(P,pg,lim)=>'from='+P.from+'&to='+P.to+'&page='+pg+'&limit='+lim+(P.text?'&text='+enc(P.text):'');
  const prLoad=pg=>{const P=pst(),me=P.rq=(P.rq||0)+1;P.pg=pg||1;P.busy=1;render();
-  btApi('GET',tabOf(P.tab)[2]+'?'+qs(P,P.pg,P.per)).then(j=>{if(me!==P.rq)return;P.res=j;P.err=''},e=>{if(me===P.rq){P.err=e.message;toast('Oops! Something went wrong. '+esc(e.message),'err')}})
+  btApi('GET',tabOf(P.tab)[2]+'?'+qs(P,P.pg,P.per)).then(j=>{if(me!==P.rq)return;P.res=j;P.err=''},e=>{if(me===P.rq){P.err=e.message||'Something went wrong. Try again.';P.res=null}})
    .finally(()=>{if(me===P.rq){P.busy=0;if(S.v===PR)render()}})};
  const cellOf=(c,v)=>{if(v==null||v==='')return '-';if(c[2]==='date')return dmy(v);if(c[2]==='money')return num(v);return String(v)};
  const prView=()=>{const P=pst();if(!P.res&&!P.busy&&!P.err)prLoad(1);const T=tabOf(P.tab),res=P.res||{},rows=res.data||[],pages=Math.max(1,int(res.total_page)||1),pg=int(res.current_page)||P.pg,start=(pg-1)*P.per;
@@ -135,9 +137,9 @@
   const head=ph('Business Trip Purchase Report','Realised ticket and hotel purchases, by realisation date',tabs+(canX?' '+B(P.xing?'Exporting…':'Export Excel','btprx',{i:'dl',dis:P.xing})+'<span class="mut small" style="margin-left:6px">Tiket + Hotel · '+esc(cap)+'</span>':''));
   const bar='<div class="rd-c rd-fb"><input type="search" placeholder="Search trip, NIK, name or ticket / booking no..." value="'+esc(P.text||'')+'" data-recinp="btprq" aria-label="Search" style="min-width:320px">'+rangeBar(PR,'Realisation date')+'<span style="flex:1"></span>'+B('Refresh','btdashref',{sm:1,i:'refresh'})+'</div>';
   const stat=(icn,l,v,tone)=>{const c=TONE[tone];return '<div class="btd-stat"><span class="ic" style="background:'+c[0]+';color:'+c[2]+'">'+ic(icn,18)+'</span><div><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div></div>'};
-  const stats='<div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">'+stat('listb',P.tab==='ticket'?'Tickets':'Hotel guests',num(res.total),'blue')+stat('money','Total cost',money(res.total_biaya),'green')+'</div>';
+  const stats='<div class="row" style="gap:12px;flex-wrap:wrap;margin:12px 0">'+stat('listb',P.tab==='ticket'?'Tickets':'Hotel guests',P.res?num(res.total):'-','blue')+stat('money','Total cost',P.res?money(res.total_biaya):'-','green')+'</div>';
   const H=[['No',1]].concat(T[3].map(c=>[c[1],c[2]==='money'||c[2]==='number']));
-  const body=P.err&&!P.res?'<div class="banner" role="alert">'+ic('alert',18)+'<span>'+esc(P.err)+'</span></div>':
+  const body=!P.res&&P.busy?'<div class="card empty" role="status">Loading…</div>':P.err&&!P.res?'<div style="padding:14px"><div class="banner" role="alert">'+ic('alert',18)+'<span><b>The report could not be loaded.</b> '+esc(P.err)+'</span></div><p style="margin:10px 0">'+B('Try again','btdashref',{sm:1,i:'refresh'})+'</p></div>':
    xTable(H,rows.map((x,i)=>'<tr><td class="r">'+(start+i+1)+'</td>'+T[3].map(c=>'<td'+(c[2]==='money'||c[2]==='number'?' class="r"':'')+' style="white-space:nowrap">'+esc(cellOf(c,x[c[0]]))+'</td>').join('')+'</tr>'),
     'No realised '+(P.tab==='ticket'?'ticket':'hotel')+' in this period. Realise them in Accommodation & Transport › Realization.');
   const pager='<div class="row" style="justify-content:space-between;gap:8px;margin-top:8px;align-items:center"><label class="mut small">Rows per page <select data-chg="btprper">'+[10,25,50,100].map(n=>'<option'+(P.per===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
