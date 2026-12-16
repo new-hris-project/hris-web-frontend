@@ -13,7 +13,7 @@
   addF('/komponen_gaji','THP (empty = Yes)#thp:sel=Yes,No|Monthly / Daily (Daily reads the attendance)#value_type:sel=Monthly,Daily');c._D=null}}
  /* Payroll Policy › Proration & Cut-off: the divisor of the base item (re-UAT 14-12-2026: 25 for every employee, not the working days) */
  {POLDEF.pay.penalty_div=25;const pg=POLPAGES.find(x=>x.k==='pay'),t=pg&&pg.tabs.find(x=>x.l==='Proration & Cut-off');
-  if(t&&!/#penalty_div/.test(t.f))t.f+='|Attendance Penalty: base item divided by (days, the same for every employee)#penalty_div:num'}
+  if(t&&!/#penalty_div/.test(t.f))t.f+='|Attendance Penalty - base item divided by (days, the same for every employee)#penalty_div:num'}
  const enc=encodeURIComponent;
  const err=e=>{const k=Object.keys(e.errors||{})[0];return k?[].concat(e.errors[k])[0]:e.message};
  const reload=()=>{xp(APN).st='';render()};
