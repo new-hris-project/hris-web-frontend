@@ -1,8 +1,8 @@
 /* ===== Salary by Schedule list (the user, 16-12-2026) =====
- * No period bar and no month filter: the list opens on the first salary item (Type) and reads, from the server and paged,
- * the records of that item filtered by
+ * No period bar and no month filter: the list reads from the server, paged,
+ * all records (All types, sorted by Employee ID; the Type narrows to one salary item) filtered by
  *  - Employee Status: Active (default) / Inactive / All (the employee's employment status today),
- *  - Schedule Status: All (default) / Active / Not active. Active = posted, started (start <= today) and not ended (no end
+ *  - Schedule Status: Active (default) / Not active / All. Active = posted, started (start <= today) and not ended (no end
  *    or end >= today); Not active = every other record (ended, not started yet, or not posted) (the user, 16-12-2026),
  *  - Record Status: All / In Progress / Approved / Posted / Cancelled, with the number of each status for the other filters,
  *  - the search (employee ID, name or number).
@@ -13,13 +13,13 @@ const SBS201='/salary_by_schedule',SBX201={items:null,key:'',total:0,counts:{},e
 const sbOn201=()=>!!(SRV.ready&&S.auth&&SRV.types[SBS201]&&(pst(SBS201).ttab||'All')!=='Draft');
 const sbItems201=()=>{const L=SBX201.items||[];return L.filter(x=>x.status==='Active').concat(L.filter(x=>x.status!=='Active'))};
 function sbState201(){const P=pst(SBS201),L=sbItems201();
- if(P.sbEmp===undefined)P.sbEmp='Active';if(P.sbSch===undefined)P.sbSch='';if(P.sbRec===undefined)P.sbRec='';
- if(L.length&&(P.sbItem===undefined||(P.sbItem!=='*'&&!L.some(x=>x.code===P.sbItem))))P.sbItem=L[0].code;
+ if(P.sbEmp===undefined)P.sbEmp='Active';if(P.sbSch===undefined)P.sbSch='active';if(P.sbRec===undefined)P.sbRec='';
+ if(P.sbItem===undefined||(P.sbItem!=='*'&&!L.some(x=>x.code===P.sbItem)))P.sbItem='*';
  /* the shared list filters stay empty on this screen: no period, month or client type filter */
  P.d1='';P.d2='';P.per='';P.typ='';delete P._d1;delete P._d2;P.ttab='All';P.__viewed=1;return P}
 function sbQuery201(){const P=pst(SBS201),q=(P.q||'').trim();
  return (P.sbItem&&P.sbItem!=='*'?'&item_code='+encodeURIComponent(P.sbItem):'')+(P.sbEmp?'&employee_status='+P.sbEmp:'')+(P.sbSch?'&schedule_status='+P.sbSch:'')+
-  (P.sbRec?'&status='+P.sbRec:'')+(q?'&search='+encodeURIComponent(q):'')}
+  (P.sbRec?'&status='+P.sbRec:'')+(q?'&search='+encodeURIComponent(q):'')+'&sort=employee_no:asc,transaction_date:desc'}
 const sbKey201=()=>{const P=pst(SBS201);return [sbQuery201(),P.pg||1,pgSize(SBS201)].join('#')};
 async function sbFetch201(){const P=pst(SBS201),first=!SBX201.items;if(first){const d=await sapi('GET','transactions?type='+encodeURIComponent(SBS201)+'&items=1&limit=1');SBX201.items=d.items||[]}
  sbState201();const ps=pgSize(SBS201),path=pg=>'transactions?with_data=1&counts=1&type='+encodeURIComponent(SBS201)+sbQuery201()+'&page='+pg+'&limit='+ps;
@@ -41,14 +41,14 @@ const _vtrx201=V.trx;V.trx=route=>{const P=pst(route);if(route!==SBS201||P.det!=
  const old=_vtrx201(route),i=old.indexOf('<div class="card tbar"'),j=old.indexOf('<div class="card" style="overflow:hidden');
  const head=i>0?old.slice(0,i):j>0?old.slice(0,j):ph(en(CFG[route].ti),CFG[route].su,'');
  const T=TRX[route],c=SBX201.counts,n=k=>+(c[k]||0),all=Object.keys(c).reduce((a,k)=>a+n(k),0),R=DB[route]||[],busy=!!SBX201.busy||SBX201.key!==sbKey201();
- const items=sbItems201().map(x=>[x.code,x.name+' ('+x.code+')'+(x.status==='Active'?'':' - inactive item')]).concat([['*','All types']]);
+ const items=[['*','All types']].concat(sbItems201().map(x=>[x.code,x.name+' ('+x.code+')'+(x.status==='Active'?'':' - inactive item')]));
  const recs=[['','All statuses ('+all+')'],['Open',tLab(route,'In Progress')+' ('+n('Open')+')'],['Approved','Approved ('+n('Approved')+')'],['Posted',tLab(route,'Posted')+' ('+n('Posted')+')'],['Canceled','Cancelled / Rejected ('+n('Canceled')+')'],['Draft','Drafts']];
  const selN=[...P.sel].filter(id=>R.some(r=>String(r.id)===id)).length,acts=[['Approve','check',{p:1}],['Post','send',{p:1,lab:tLab(route,'Post')}],['Unapprove','undo',{}],['Unpost','undo',{}],['Cancel','ban',{d:1}],['Delete','trash',{d:1}]];
  const bar='<div class="card tbar" style="gap:12px;margin-bottom:12px;flex-wrap:wrap">'+sbSel201('sbItem','Type',P.sbItem,items)+
   sbSel201('sbEmp','Employee Status',P.sbEmp,[['Active','Active'],['Inactive','Inactive'],['','All']])+
-  sbSel201('sbSch','Schedule Status',P.sbSch,[['','All'],['active','Active'],['inactive','Not active']])+
+  sbSel201('sbSch','Schedule Status',P.sbSch,[['active','Active'],['inactive','Not active'],['','All']])+
   sbSel201('sbRec','Record Status',P.sbRec,recs)+
-  (P.sbEmp!=='Active'||P.sbSch||P.sbRec||(P.q||'')?'<button class="btn sm" data-act="sbclr201" type="button">Clear</button>':'')+
+  (P.sbItem!=='*'||P.sbEmp!=='Active'||P.sbSch!=='active'||P.sbRec||(P.q||'')?'<button class="btn sm" data-act="sbclr201" type="button">Clear</button>':'')+
   '<span class="mut small" style="flex-basis:100%">Schedule Active = posted, started and not ended today ('+esc(dfmt(sbToday201()))+'). Not active = ended, not started yet or not posted.</span></div>';
  const tb='<div class="tbar"><div class="row" style="gap:10px;flex-wrap:wrap"><div class="sin">'+ic('srch',16)+'<input id="pq" data-r="'+route+'" placeholder="Search employee ID, name or number…" value="'+esc(P.q||'')+'" aria-label="Search"></div></div>'+
   '<div class="row" style="gap:8px">'+(selN?'<span class="small mut">'+selN+' selected</span>'+acts.map(a=>B((a[2].lab||a[0]),'trxbulk',Object.assign({sm:1,i:a[1],id:a[0],r:route},a[2]))).join(''):'')+'</div></div>';
@@ -65,7 +65,7 @@ const _vtrx201=V.trx;V.trx=route=>{const P=pst(route);if(route!==SBS201||P.det!=
  return head+bar+'<div class="card" style="overflow:hidden;margin-top:4px">'+tb+'<div class="tw"><table><thead><tr><th style="width:1%"><input type="checkbox" data-chg="trxall" data-r="'+route+'" aria-label="Select all"></th><th>No.</th><th>Employee</th><th>Type</th><th>Start</th><th>End</th><th>Summary</th><th>Schedule</th><th>Status</th><th>Created</th><th style="width:1%"></th></tr></thead><tbody>'+
   (rows||'<tr><td colspan="11" class="empty">'+(busy?'Loading…':'No record for these filters.')+'</td></tr>')+'</tbody></table></div>'+pager+'</div>'};
 CHG.sbf201=el=>{const P=pst(SBS201),k=el.dataset.k;if(k==='sbRec'&&el.value==='Draft'){P.ttab='Draft';P.pg=1;render();return}P[k]=el.value;P.pg=1;P.sel=new Set();render()};
-ACT.sbclr201=()=>{const P=pst(SBS201);P.sbEmp='Active';P.sbSch='';P.sbRec='';P.q='';P.pg=1;render()};
+ACT.sbclr201=()=>{const P=pst(SBS201);P.sbItem='*';P.sbEmp='Active';P.sbSch='active';P.sbRec='';P.q='';P.pg=1;render()};
 /* the drafts list: going back to a status of the server shows this list again */
 const _trxst201=CHG.trxst;CHG.trxst=el=>{if(el.dataset.r===SBS201&&el.value!=='Draft'){const P=pst(SBS201);P.ttab='All';P.sbRec=({All:'',Todo:'',Closed:'Canceled'})[el.value]??el.value;P.pg=1;render();return}return _trxst201(el)};
 /* Export: every record of these filters, read when it is clicked */
