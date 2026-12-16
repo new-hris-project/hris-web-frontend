@@ -28,7 +28,7 @@
  const L2=a=>(a||[]).join(',');
  function q(r){const P=pst(r);return {per:P.per||'',typ:P.typ||'',grp:L2(P.grp),reg:L2(P.reg),co:L2(P.co),loc:L2(P.loc),items:L2(P.items),tab:P.tab||(isEM(r)?'detail':'rekap'),q:P.wq||'',page:+P.pg||1,size:SZ.includes(+P.ps)?+P.ps:25}}
  const url=(r,Q,more)=>(isEM(r)?'reports/employee-movement?items='+enc(Q.items)+'&tab='+Q.tab:'reports/wage-type?menu='+enc(r)+'&tab='+Q.tab+'&type='+enc(Q.typ))+'&period='+Q.per+'&grp='+enc(Q.grp)+'&reg='+enc(Q.reg)+'&co='+enc(Q.co)+'&loc='+enc(Q.loc)+'&q='+enc(Q.q)+'&page='+Q.page+'&size='+Q.size+(more||'');
- function load(r){const W=ws(r),Q=q(r),key=JSON.stringify(Q);if(W.key===key)return;W.key=key;W.busy=1;W.err='';
+ function loadRep(r){const W=ws(r),Q=q(r),key=JSON.stringify(Q);if(W.key===key)return;W.key=key;W.busy=1;W.err='';
   sapi('GET',url(r,Q)).then(d=>{if(W.key!==key)return;W.busy=0;W.d=d;if(d.page&&d.page!==Q.page){pst(r).pg=d.page;W.key=JSON.stringify(q(r))}},e=>{if(W.key===key){W.busy=0;W.err=e.message}}).then(()=>{if(S.v===r)render()})}
  /* every page of the filter (Excel, PDF) */
  async function all(r,tab){const Q=Object.assign(q(r),{page:1,size:2000},tab?{tab}:{});const d=await sapi('GET',url(r,Q,'&export=1'));if(!d.pages)return d;const rows=d.rows.slice();
@@ -52,9 +52,10 @@
  function trim(r,P){const M=ws(r).meta;if(!M)return;if((P.grp||[]).length&&(P.co||[]).length){const ok=new Set(M.companies.filter(c=>P.grp.includes(c.grp)).map(c=>c.kode));P.co=P.co.filter(c=>ok.has(c))}
   if((P.reg||[]).length&&(P.loc||[]).length){const ok=new Set(M.locations.filter(l=>P.reg.includes(l.reg)).map(l=>l.kode));P.loc=P.loc.filter(c=>ok.has(c))}}
  const itemOpts=M=>M.item_groups.map(g=>['g:'+g.kode,'Group '+g.kode+' - '+g.nama]).concat(M.items.map(i=>['i:'+i.kode,i.kode+' - '+i.nama]));
- function pager(r,d){const b=(l,p,dis)=>B(l,'xwtpg',{sm:1,id:p,r,dis});
+ /* const, not function: a function in a block also replaces the global pager() of every other list (16-12-2026) */
+ const pager=(r,d)=>{const b=(l,p,dis)=>B(l,'xwtpg',{sm:1,id:p,r,dis});
   return '<div class="tbar" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><label class="row small mut" style="gap:6px">Rows per page<select data-chg="xwtf" data-r="'+r+'" data-k="ps" style="width:auto">'+SZ.map(n=>'<option'+(n===d.size?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
-   '<span class="mut small">Page '+d.page+' of '+d.pages+' · '+d.total+' row(s)</span>'+b('First',1,d.page<=1)+b('Previous',d.page-1,d.page<=1)+b('Next',d.page+1,d.page>=d.pages)+b('Last',d.pages,d.page>=d.pages)+'</div>'}
+   '<span class="mut small">Page '+d.page+' of '+d.pages+' · '+d.total+' row(s)</span>'+b('First',1,d.page<=1)+b('Previous',d.page-1,d.page<=1)+b('Next',d.page+1,d.page>=d.pages)+b('Last',d.pages,d.page>=d.pages)+'</div>'};
  const sel=(r,k,opts,lab,val)=>'<select data-chg="xwtf" data-r="'+r+'" data-k="'+k+'" aria-label="'+lab+'" style="width:auto;max-width:260px">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(val)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
  const tot=(l,v,span,cls)=>'<tr class="'+(cls||'sub')+'"><td></td><td colspan="'+span+'"><b>'+esc(l)+'</b></td>'+v.map(x=>'<td class="r num"><b>'+rpN(x)+'</b></td>').join('')+'</tr>';
  /* ---- Recap / Detail (the rows have the form of reports/wage: xwBody of 200-hris-wage-paged.js draws them) ---- */
@@ -104,7 +105,7 @@
    (r===FUND||(em&&tab==='recap')?'':'<input type="search" data-chg="xwtf" data-r="'+r+'" data-k="wq" value="'+esc(P.wq||'')+'" placeholder="'+(r===REK&&tab==='rekap'?'Search company or location…':'Search Employee ID or name…')+'" aria-label="Search" style="width:220px">')+
    B('View','xwtview',{p:1,r,i:'search',dis:em&&!(P.items||[]).length})+'<span style="flex:1"></span>'+B(r===REK?'Excel (Recap + Detail)':'Excel','xwtxl',{i:'dl',r,dis:!P.view||!W.d})+(em?'':B('PDF','xwtpdf',{i:'file',r,dis:!P.view||!W.d}))+'</div>';
   let body;if(!P.view)body='<div class="card empty" role="status">'+(em?'Choose the month, the salary items and the filters, then press View.':'Choose the month, the type and the filters, then press View.')+'</div>';
-  else{load(r);const d=W.d;if(W.err)body='<div class="banner" role="alert">'+esc(W.err)+'</div>';else if(!d)body='<div class="card empty" role="status">Reading the report from the server…</div>';
+  else{loadRep(r);const d=W.d;if(W.err)body='<div class="banner" role="alert">'+esc(W.err)+'</div>';else if(!d)body='<div class="card empty" role="status">Reading the report from the server…</div>';
    else body=(W.busy?'<div class="mut small" role="status" style="margin-bottom:6px">Reading…</div>':'')+(d.untyped?rpNote(d.untyped+' payroll result(s) have amounts of salary items without a wage type; they are in no report type.'):'')+
     (r===FUND?fundCard(r,d,M,P):em?(d.tab==='recap'?emRecapCard(r,d,M,P):emCard(r,d,M,P,pager(r,d))):recapCard(r,d,M,P,pager(r,d)))}
   return ph(title,SUB[r])+bar+body}
