@@ -73,3 +73,11 @@ const _trxexp201=ACT.trxexp;ACT.trxexp=async(id,b)=>{if(b.dataset.r!==SBS201||!s
  await srvWork('Reading every record of the filter…',async()=>{const all=(await srvAll('transactions?with_data=1&type='+encodeURIComponent(SBS201)+sbQuery201())).map(x=>srvTrx(SBS201,x)),T=TRX[SBS201];
   offerCsv('Salary by Schedule',toCsv(['No.','Employee ID','Name','Item Code','Type','Start','End','Interval (months)','Amount per Period','Schedule','Status'],
    all.map(r=>[T.no(r),r.nik,r.nama_lengkap,r.kode_komponen_gaji,T.type(r),r.tanggal_awal,r.tanggal_akhir||'',r.interval_per_periode,r.upah_per_periode,sbActive201(r)?'Active':'Not active',tStat(r.status,SBS201)])))})};
+/* The Salary by Schedule form names the item and where it belongs, as the server does (the user, 16-12-2026: "Biaya hidup
+ * tetap dari SK"). Only on this screen: Individual Salary Changes uses the same check with its own messages. */
+{const _rb=riBlock37;riBlock37=function(code,nik){const x=_rb.apply(this,arguments);
+ const here=(S.drawer&&S.drawer.r===SBS201)||(!S.drawer&&S.v===SBS201);if(!x||!here||!code)return x;const m=refFind('/komponen_gaji',code);if(!m||String(code)===String(prPol().tp))return x;
+ const nm=nmOf('/komponen_gaji',code)+' ('+code+')',h=(DB['/kriteria_gaji']||[]).find(k=>k.kode===code)||{};
+ if(m.metode==='Items by Criteria'&&h.dari_sk==='Yes'&&h.jadwal!=='Yes')return nm+' is paid by criteria with the amount from Individual Salary Changes (SK), not by schedule.';
+ if(m.metode==='Items by Criteria'&&h.jadwal==='Yes')return nm+' is paid by schedule from its Salary by Criteria (criteria and interval): HRIS makes the schedule from the PCN or the new employee, not by hand.';
+ if(m.metode==='Items by Criteria')return nm+' is an item by criteria: its amount comes from Salary by Criteria, not by schedule.';return x}}
