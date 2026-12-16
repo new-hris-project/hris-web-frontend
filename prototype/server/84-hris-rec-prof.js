@@ -203,10 +203,11 @@
   recPick({t:f.l,search:q=>f.pick.search(q,me.v),done:(v,l)=>{if(FM!==me)return;if(String(me.v[k])!==String(v))clr(f);me.v[k]=v;me.lab[k]=l;if(f.list)LB[f.list+':'+v]=l;me.e[k]='';render()}})};
  ACT.pffx=()=>{if(FM&&FM.busy)return;const b=FM&&FM.back;FM=null;S.modal=b||null;render()};
  ACT.pffgo=()=>{const m=FM;if(!m||m.busy||m.load)return;const [b,E]=fromForm();m.e=E;m.err='';if(Object.keys(E).length){render();return}
-  m.busy=true;render();(async()=>{try{const j=await m.go(m.body?m.body(m.v,b):b);if(FM!==m)return;FM=null;S.modal=null;if(!(j&&j.silent))toast(j&&j.message||'Data saved successfully');
-    if(m.after)m.after(j);else render()}catch(e){if(FM!==m)return;m.busy=false;m.err=e.message;render()}})()};
+  m.busy=true;render();(async()=>{try{const j=await m.go(m.body?m.body(m.v,b):b);if(FM!==m)return;FM=null;S.modal=m.stay||null;if(!(j&&j.silent))toast(j&&j.message||'Data saved successfully');
+    if(m.after){m.after(j);if(m.stay)render()}else render()}catch(e){if(FM!==m)return;m.busy=false;m.err=e.message;render()}})()};
  /* opens the form: o={t,sub,w,F,d (data, none = add),go(body),after,opt} */
- const form=o=>{FM=Object.assign({e:{},lab:{}},o);FM.init=o.d||null;FM.v=toForm(o.F,o.d);if(o.prep)o.prep(FM.v);S.modal={k:'pff'};render()};
+ /* opened from the Application Form panel: Cancel goes back to it; a change of the profile data too once it is saved */
+ const form=o=>{const pn=S.modal&&S.modal.k==='rsaf'?S.modal:null;FM=Object.assign({e:{},lab:{}},pn?{back:pn,stay:o.after===after?pn:null}:{},o);FM.init=o.d||null;FM.v=toForm(o.F,o.d);if(o.prep)o.prep(FM.v);S.modal={k:'pff'};render()};
  window.recForm=form;
 
  /* ---------- the open profile ---------- */

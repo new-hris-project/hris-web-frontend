@@ -119,7 +119,8 @@
  /* ---------- the forms of the step (§3.6) ---------- */
  const formBlock=(t,f)=>{const so=stepOf(t),lab=FL[f.jenis_form]||f.nama_form||f.jenis_form,cnb=f.jenis_form==='cnb_form';
   if(f.jenis_form==='administration_form'&&X.form.administration_form)return X.form.administration_form(C,f,t);
-  const canDo=a=>cnb?recCan('recruitment_process.'+a):X.canDoStep(t,a);
+  /* the recruiter reviews the C&B form and the Application Form whatever step they are on (the template may put them in Offering) */
+  const app=f.jenis_form==='application_form',canDo=a=>cnb?recCan('recruitment_process.'+a):X.canDoStep(t,a)||(app&&recCan('recruitment_process.'+a));
   const canRev=inProc()&&so.s.progress!=='passed'&&f.status==='submitted'&&f.jenis_form!=='administration_form';
   const note={not_started:f.jenis_form==='administration_form'?'Waiting for the candidate to upload the documents in Portal 2.':'Not sent yet. The candidate fills it in on the career portal (Portal 2).',
    submitted:(f.submitted_at?'Sent '+rD(f.submitted_at,1)+'.':'Sent.')+' Check it below, then confirm it or reject it to send it back to the candidate.',
@@ -129,11 +130,23 @@
   const acts=(f.jenis_form==='profile_form'&&C.c.cv_url?B('View CV','rscv',{sm:1}):'')+(f.jenis_form==='profile_form'&&inProc()&&recCan('recruitment_process.edit_profile')?B('Edit','pfbe',{sm:1,i:'edit'}):'')+
    (canRev&&canDo('confirm_form')?B('Confirm','rsfok',{sm:1,p:1,id:f.jenis_form}):'')+(canRev&&canDo('reject_form')?B('Reject','rsfno',{sm:1,d:1,id:f.jenis_form}):'');
   const pf=recProf.get(),ready=pf&&pf.st==='ok';
-  const body=f.jenis_form==='application_form'?(ready?recProf.detail()+recProf.lists():'<p class="mut small">Loading…</p>'):f.jenis_form==='profile_form'?(ready?recProf.formView():'<p class="mut small">Loading…</p>'):
+  const body=app?B('Open Application Form','rsafopen',{p:canRev&&canDo('confirm_form'),i:'eye'}):f.jenis_form==='profile_form'?(ready?recProf.formView():'<p class="mut small">Loading…</p>'):
    X.form[f.jenis_form]?X.form[f.jenis_form](C,f,t):'';
   return '<div class="rs-card"><div class="rs-ch">'+ic('clip',16)+'<b>'+esc(lab)+'</b>'+chip+'<span style="flex:1"></span>'+acts+'</div>'+
    (cnb&&X.cnbNote?X.cnbNote(C,f):note?'<p class="small" style="margin:0 0 10px;color:'+(f.status==='rejected'?'#B91C1C':'var(--mut)')+'">'+esc(note)+'</p>':'')+body+'</div>'};
  X.formBlock=formBlock;
+ /* the Application Form opens in a side panel, as the C&B form does (16-12-2026) */
+ ACT.rsafopen=()=>{S.modal={k:'rsaf'};render()};X.liveModals.add('rsaf');
+ ACT.rsafx=()=>{S.modal=null;render()};
+ {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rsaf'||!C||!C.c)return _m();
+   const t=C.step,so=stepOf(t),f=so&&(so.s.forms||[]).find(x=>x.jenis_form==='application_form')||{},pf=recProf.get(),ready=pf&&pf.st==='ok',st=FST[f.status]||[f.status||'',  '#64748B'];
+   const rev=inProc()&&so&&so.s.progress!=='passed'&&f.status==='submitted',can=a=>rev&&(X.canDoStep(t,a)||recCan('recruitment_process.'+a));
+   const acts=(can('reject_form')?B('Reject','rsfno',{d:1,id:'application_form'}):'')+(can('confirm_form')?B('Confirm','rsfok',{p:1,id:'application_form'}):'');
+   return '<div class="ov r" style="background:rgba(15,23,42,.45)"><aside class="drw" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(980px,100%);display:flex;flex-direction:column;padding:0">'+
+    '<div style="display:flex;gap:10px;align-items:center;padding:18px 20px 14px 24px;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><h2 id="mdt" style="font-size:19px;font-weight:700;margin:0">Application Form</h2><p class="mut small" style="margin:2px 0 0">'+esc(full(C.c)+' · '+C.kode)+'</p></div>'+
+    tag(st[0],st[1])+B('','rsafx',{sm:1,i:'x'}).replace('<button','<button title="Close" aria-label="Close"')+'</div>'+
+    '<div style="flex:1;overflow:auto;padding:16px 24px">'+(ready?recProf.detail()+recProf.lists():pf&&pf.st==='err'?'<div class="banner" role="alert">'+ic('alert',16)+'<span>'+esc(pf.err||'')+'</span></div>':'<p class="mut small" role="status">Loading…</p>')+'</div>'+
+    (acts?'<div style="display:flex;gap:10px;justify-content:flex-end;padding:12px 24px;border-top:1px solid var(--line)">'+acts+'</div>':'')+'</aside></div>'}}
  ACT.rscv=()=>{if(C)srvWork('Opening the CV…',async()=>{try{await recDownload('candidates/'+enc(C.kode)+'/cv','CV-'+C.kode+'.pdf')}catch(e){toast(esc(e.message),'err')}})};
  const formOf=k=>{const so=stepOf(C.step);return so&&(so.s.forms||[]).find(f=>f.jenis_form===k)};
  ACT.rsfok=k=>{const f=formOf(k);if(!f)return;const l=FL[k]||k;recAsk({t:'Confirm '+l,ok:'Yes',msg:'Confirm the '+esc(l)+' submitted by '+esc(full(C.c))+'?',

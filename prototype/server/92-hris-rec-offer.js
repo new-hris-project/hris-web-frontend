@@ -237,7 +237,8 @@
 
  /* ---------- the forms of the Offering step (§3.1): Administration, C&B, then the rest ---------- */
  X.sec.offering_forms=ctx=>{const so=X.stepOf('offering');if(!so)return '';const fs=(so.s.forms||[]).slice(),o=f=>f.jenis_form==='administration_form'?0:f.jenis_form==='cnb_form'?1:2;
-  if(formsOnly())return fs.filter(f=>f.jenis_form==='cnb_form').map(f=>X.formBlock('offering',f)).join('')+K.box('i',"Payroll handles the C&amp;B proposal, the offer and the result of this step. You review the candidate's C&amp;B form here.");
+  if(formsOnly()){const mine=fs.filter(f=>['cnb_form','application_form'].includes(f.jenis_form)).sort((a,b)=>o(a)-o(b));
+   return mine.map(f=>X.formBlock('offering',f)).join('')+K.box('i',"Payroll handles the C&amp;B proposal, the offer and the result of this step. You review the candidate's "+(mine.length>1?'forms':'C&amp;B form')+' here.')}
   return fs.sort((a,b)=>o(a)-o(b)).map(f=>X.formBlock('offering',f)).join('')};
  X.hideCost=(ctx,t)=>t==='offering'&&formsOnly();
  X.foot.offering=ctx=>formsOnly()?'':X.defFoot('offering');
