@@ -20,7 +20,7 @@ V.disset=route=>{const P=pst(route),tab=P.dtab||'lvl',seg='<div class="seg" styl
   '<div class="row" style="gap:8px;margin-bottom:10px">'+pickAdd37('dsadd','Violation to add',cand.map(v=>[v.kode,v.nama+' ('+v.kode+')']))+B('Add','dsadd37',{sm:1,p:1,i:'plus'})+'</div>'+
   tbl(['Violation','Code','Also in level',''],mine.map(k=>{const also=(DB[VLM]||[]).filter(x=>x.violation_code===k&&x.warning_level_code!==sel&&x.aktif!=='Inactive').map(x=>nmOf('/tingkat_peringatan',x.warning_level_code)||x.warning_level_code);
    return '<tr><td><b style="font-weight:600">'+esc(nmOf('/pelanggaran',k)||k)+'</b></td><td class="mut">'+esc(k)+'</td><td class="mut small">'+esc(also.join(', ')||'—')+'</td><td><button class="icb del" data-act="dsdel37" data-id="'+esc(k)+'" aria-label="Remove '+esc(k)+'">'+ic('trash',15)+'</button></td></tr>'}),'No violation in this level yet. Add one above.')+'</div>':'<p class="empty">No violation level yet. Click New.</p>';
- return head+'<section class="card" style="overflow:hidden"><div class="oj">'+left+right+'</div></section>'};
+ return head+seg+'<section class="card" style="overflow:hidden"><div class="oj">'+left+right+'</div></section>'};
 ACT.dstab37=id=>{pst('/discipline_setup').dtab=id;render()};ACT.dslv37=id=>{pst('/discipline_setup').dlv=id;render()};ACT.dsnewlv37=()=>openDrawer('/tingkat_peringatan');
 ACT.dsadd37=()=>{const P=pst('/discipline_setup'),k=($('#f_dsadd')||{}).value;if(!k){toast('Choose a violation.','err');return}DB[VLM]=DB[VLM]||[];const id=DB[VLM].reduce((a,x)=>Math.max(a,+x.id||0),0)+1;
  /* the same level and violation removed before: made active again (level + violation is the key of the link) */
