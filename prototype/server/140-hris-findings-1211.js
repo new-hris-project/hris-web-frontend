@@ -96,11 +96,11 @@ const x140W={t:0};
  const emp=no=>(DB[SRVPDC]||[]).find(e=>e.nik===no);
  ACT.x140bknew=()=>{xForm({t:'New Bank Account',route:EBA,r:EBA,fields:Object.assign({employee_no:{type:'emp',required:true,label:'Employee',active:'active'}},bankF()),vals:{effective_from:today(),account_type:'TAB'},
   ok:async d=>{const no=d.employee_no,e=emp(no);if(!e)throw Object.assign(new Error('This employee is not found.'),{errors:{employee_no:['This employee is not found.']}});delete d.employee_no;
-   await sapi('POST','employees/'+e.id+'/records/BANK',{data:d});return done('The bank account is saved.')}})};
+   const R=await sapi('POST','employees/'+e.id+'/records/BANK',{data:d});return done((R&&R.message)||'Waiting for approval in Personal Data Change.')}})};
  ACT.x140bk=id=>{const [act,no]=String(id).split('|'),e=emp(no);if(!e)return toast('This employee is not found.','err');
   srvWork('Loading…',async()=>{let L;try{L=await recs(e.id)}catch(x){return ()=>srvInfo('Not opened',[x.message])}
    const cur=accNow(L),off=L.filter(x=>!x.is_active).slice(-1)[0],note=e.nik+' - '+e.nama,url=x=>'employees/'+e.id+'/records/BANK/'+x.id;
-   if(act==='edit'&&cur)return ()=>xForm({t:'Edit Bank Account',note,route:EBA,r:EBA,fields:bankF(),vals:cur,ok:async d=>{await sapi('PUT',url(cur),{version:cur.version,is_active:true,data:d});return done('The bank account is saved.')}});
+   if(act==='edit'&&cur)return ()=>xForm({t:'Edit Bank Account',note,route:EBA,r:EBA,fields:bankF(),vals:cur,ok:async d=>{const R=await sapi('PUT',url(cur),{version:cur.version,is_active:true,data:d});done('');setTimeout(()=>srvInfo('Saved',[(R&&R.message)||'Waiting for approval in Personal Data Change.','The account changes when the request is approved and posted.']),0);return ''}});
    if(act==='off'&&cur)return ()=>openModal({k:'confirm',t:'Make this account inactive?',b:'The salary of '+esc(note)+' is held: the payment lists it as Not paid until an account is active again.',ok:'Make inactive',act:'x140bkgo',id:'off|'+e.id+'|'+cur.id+'|'+cur.version,d:1,i:'pause'});
    if(act==='on'&&off)return ()=>openModal({k:'confirm',t:'Make this account active again?',b:'The held salary of '+esc(note)+' can then be paid.',ok:'Make active',act:'x140bkgo',id:'on|'+e.id+'|'+off.id+'|'+off.version,i:'undo'});
    if(act==='del'){const x=cur||L.slice(-1)[0];if(x)return ()=>x140BkDel(e,x,L.length)}
@@ -108,7 +108,7 @@ const x140W={t:0};
  function x140BkDel(e,x,n){openModal({k:'confirm',t:'Delete this bank account?',b:esc(e.nik+' - '+e.nama)+': '+esc(nmOf('/bank',x.bank_code)||x.bank_code||'')+(x.account_last4?' ••••'+esc(x.account_last4):'')+'. Use Delete only for an account entered by mistake; it cannot be undone (the audit keeps it). Paid salaries keep their own copy of the account.'+(n>1?' The employee has '+n+' accounts: open the employee to choose another one.':''),ok:'Delete',act:'x140bkgo',id:'del|'+e.id+'|'+x.id+'|'+x.version,d:1,i:'trash'})}
  ACT.x140bkdel=id=>{const rid=String(id).split('|')[1],P=xp(EBA),e=emp(P.nik),x=(P.rows||[]).find(z=>String(z.id)===rid);if(e&&x)x140BkDel(e,x,1)};
  ACT.x140bkgo=id=>{const [act,eid,rid,ver]=String(id).split('|'),u='employees/'+eid+'/records/BANK/'+rid;
-  xDo(EBA,'Saving…',()=>act==='del'?sapi('POST',u+'/delete',{version:+ver}):sapi('PUT',u,{version:+ver,is_active:act==='on',data:{}}),()=>done(act==='del'?'The bank account is deleted.':act==='on'?'The account is active again.':'The account is inactive: the salary is held.'))};
+  xDo(EBA,'Saving…',()=>act==='del'?sapi('POST',u+'/delete',{version:+ver}):sapi('PUT',u,{version:+ver,is_active:act==='on',data:{}}),R=>done((R&&R.message)||'Waiting for approval in Personal Data Change.'))};
  const _rd=ACT.xrecdel;ACT.xrecdel=function(id,b){if(!b||b.dataset.r!==EBA)return _rd.apply(this,arguments);
   openModal({k:'confirm',t:'Make this account inactive?',b:'The salary is held: the payment lists the employee as Not paid until an account is active again.',ok:'Make inactive',act:'xrecdelok',id:EBA+'|'+id,d:1,i:'pause'})}}
 

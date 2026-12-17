@@ -304,7 +304,7 @@ ACT.xmbopen=async id=>{const [r,nik]=String(id).split('|'),M=XMB[r],e=empBy(nik)
  /* an empty template or BU / NPP is filled from the mapping */
  const m=await xMbMap(M,e,x);if(!v.code&&m.code&&!m.locked)v.code=m.code;if(!v.registration_code&&m.registration_code&&v.is_member==='Yes'&&!m.locked)v.registration_code=m.registration_code;
  /* UAT 14-12-2026: a membership whose BPJS is already processed keeps its provider, template and start date (the server refuses a change) */
- openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),sub:xMbSub(M,m)+(m.locked?'<br><span class="err">'+esc(m.locked)+'</span>':''),fs:xMbFs(M),vals:v,act:'xmbsave',ctx:{r,nik,map:m,lock:m.locked||null},ok:'Save',i:'check'})};
+ openModal({k:'pmf',t:esc((x?'Edit':'New')+' · '+e.nik+' - '+e.nama),sub:xMbSub(M,m)+(m.locked?'<br><span class="mut">'+esc(m.locked)+' The Member No and the End of Membership can still be changed.</span>':''),fs:xMbFs(M),vals:v,act:'xmbsave',ctx:{r,nik,map:m,lock:m.locked||null},ok:'Save',i:'check'})};
 const _render50mb=render;render=function(){_render50mb();const Mo=S.modal;if(!Mo||Mo.k!=='pmf'||Mo.act!=='xmbsave'||!Mo.ctx||!Mo.ctx.lock)return;
  ['code','registration_code'].forEach(k=>{const el=document.getElementById('f_'+k);if(el){el.disabled=true;el.title=Mo.ctx.lock}});
  const dt=document.querySelector('#pmff [data-dt="start"]');if(dt)dt.querySelectorAll('input,button').forEach(el=>{if(el.type!=='hidden'){el.disabled=true;el.title=Mo.ctx.lock}})};

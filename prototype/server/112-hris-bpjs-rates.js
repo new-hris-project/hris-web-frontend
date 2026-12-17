@@ -35,3 +35,12 @@
 /* Business Unit of a Business Group (the user, 11-12-2026): criteria such as I10 (spare part) use it; it had no field on the form */
 addF('/group_bisnis','Business Unit#kode_unit_bisnis:ref=/unit_bisnis','nama');
 {const c=CFG['/group_bisnis'];if(c&&!(c.C||[]).some(x=>x.k==='kode_unit_bisnis')){const i=(c.C||[]).findIndex(x=>x.k==='nama');c.C.splice(i<0?c.C.length:i+1,0,{l:'Business Unit',k:'kode_unit_bisnis'});c._D=null}}
+/* UAT 16-12-2026 (the user): a BPJS TK Template is made inactive with its End Date, which may be filled now for a later day (not
+   in a month whose payroll is processed: the server says so). It stays Active up to that day; the payroll does not use it from the
+   month after the End Date (no JHT, JKK/JKM, JP for the employees still on it). Inactive needs the End Date. */
+addF('/bpjs_tk','End Date (inactive after this day)#end_date:date','start_date');
+{const _v=validate;validate=function(route,vals,id){const E=_v.apply(this,arguments)||{};if(route!=='/bpjs_tk')return E;
+  const st=vals[srvStat(CFG[route])],end=vals.end_date||'';
+  if(st==='Inactive'&&!end&&!E.end_date)E.end_date='Fill the End Date: the last day this template is used. It may be a later day; the payroll does not use the template from the month after it.';
+  if(end&&vals.start_date&&end<vals.start_date&&!E.end_date)E.end_date='The End Date is before the Start Date.';
+  return E}}
