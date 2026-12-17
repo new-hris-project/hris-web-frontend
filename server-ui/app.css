@@ -6,7 +6,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1
 .card{width:min(420px,100%);background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 10px 40px rgba(30,27,75,.1)}
 .card.wide{width:min(760px,100%)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
-.brand i{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#8b5cf6);color:#fff;font-size:20px;font-weight:700;font-style:normal}
+.brand i{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#312e81);font-style:normal}.brand svg{display:block;width:100%;height:100%}.l1{fill:#a5b4fc}.l2{fill:#c7d2fe}.l3{fill:#fff}.l4{fill:#fbbf24}
 .brand b{display:block;font-size:17px}.brand span{color:var(--mut);font-size:13px}
 h1{font-size:21px;margin:0 0 4px}h1:focus{outline:none}.sub{margin:0 0 18px;color:var(--mut)}
 label{display:block;font-weight:600;margin:14px 0 6px}
@@ -34,7 +34,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:18px 0
 .hero{background:#312e81;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-120px;bottom:-120px;width:360px;height:360px;border-radius:50%;background:#3730a3}
 .hero>*{position:relative;z-index:1}
-.hero .brand i{background:#fff;color:#4f46e5}.hero .brand span{color:#c7d2fe}
+.hero .brand i{background:#fff}.hero .l1{fill:#a5b4fc}.hero .l2{fill:#6366f1}.hero .l3{fill:#312e81}.hero .l4{fill:#f59e0b}.hero .brand span{color:#c7d2fe}
 .claim{font-size:38px;font-weight:800;line-height:1.15;letter-spacing:-.03em;max-width:520px;margin:0 0 22px}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.chips li{background:#4338ca;color:#e0e7ff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
 .foot{margin:0;color:#c7d2fe;font-size:13px}

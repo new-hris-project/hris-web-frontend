@@ -39,13 +39,20 @@
   }
 
   const draw = (card, focus) => { app.classList.toggle('full-page', card.classList.contains('split')); app.replaceChildren(card); const f = focus && document.getElementById(focus); if (f) f.focus(); };
+  // the Informance logo (the user, 17-12-2026), the same as docs/logo/informance.svg; the colours are classes of app.css, because the
+  // security policy of this page allows no style attribute and no picture in the code
+  const logo = () => {
+    const svg = (tag, at, ...kids) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) n.setAttribute(k, at[k]); n.append(...kids); return n; };
+    const bar = (x, y, h, c) => svg('rect', { x, y, width: 10.5, height: h, rx: 3, class: c });
+    return svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, bar(11.5, 37, 15, 'l1'), bar(26.75, 30, 22, 'l2'), bar(42, 23, 29, 'l3'), svg('circle', { cx: 47.25, cy: 14, r: 6, class: 'l4' }));
+  };
   // the sign-in page: a coloured panel with the name of the system next to the form (design A, the user, 04-12-2026)
   const hero = () => el('aside', { className: 'hero' },
-    el('div', { className: 'brand' }, el('i', { ariaHidden: 'true' }, 'i'), el('div', {}, el('b', {}, 'Informance HRIS'), el('span', {}, 'Human Capital Suite'))),
+    el('div', { className: 'brand' }, el('i', { ariaHidden: 'true' }, logo()), el('div', {}, el('b', {}, 'Informance HRIS'), el('span', {}, 'Human Capital Suite'))),
     el('div', {}, el('p', { className: 'claim' }, 'One system for the entire employee journey.'),
       el('ul', { className: 'chips', ariaLabel: 'Modules' }, ...['Employees', 'Organization', 'Payroll', 'THR & Bonus', 'Tax', 'Time & Leave'].map((x) => el('li', {}, x)))),
     el('p', { className: 'foot' }, 'Local server · only for your company network'));
-  const brand = () => el('div', { className: 'brand' }, el('i', { ariaHidden: 'true' }, 'i'), el('div', {}, el('b', {}, 'Informance'), el('span', {}, 'HRIS')));
+  const brand = () => el('div', { className: 'brand' }, el('i', { ariaHidden: 'true' }, logo()), el('div', {}, el('b', {}, 'Informance'), el('span', {}, 'HRIS')));
   function password(id, label, auto) {
     const input = el('input', { id, name: id, type: 'password', autocomplete: auto, required: true, maxLength: 128 });
     const show = el('button', { type: 'button', className: 'show', 'aria-controls': id, 'aria-label': 'Show ' + label.toLowerCase(), onclick: () => {
