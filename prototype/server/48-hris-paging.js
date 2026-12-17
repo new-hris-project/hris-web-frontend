@@ -75,7 +75,10 @@ const _impgo48=ACT.impgo;ACT.impgo=function(){const M=S.modal;if(!M||M.r!==XPCN|
 const _validate48p=validate;validate=function(route,vals,id){if(route!==XPCN||!vals||typeof _validate37pc!=='function')return _validate48p.apply(this,arguments);
  const E=_validate37pc.apply(this,arguments)||{};if(E.kontrak_bulan&&(vals.kontrak_bulan===''||vals.kontrak_bulan==null))delete E.kontrak_bulan;
  const t=typeof pcnT37==='function'?pcnT37(vals.tipe_pcn):{};if(t.r_system==='Yes')E.tipe_pcn=vals.tipe_pcn+' is a system type, used by New Employee only.';
- if(vals.tanggal_awal_lokasi_fisik&&vals.tanggal_efektif&&vals.tanggal_awal_lokasi_fisik<vals.tanggal_efektif)E.tanggal_awal_lokasi_fisik='Must be on or after the Effective Date.';return E};
+ /* UAT 17-12-2026: no other work location (A4-13) = the Effective Date; another one may start earlier (A4-14), in a month after the last
+  * processed salary of the employee (the server checks that month) */
+ const e48=vals.nik&&typeof empBy==='function'?empBy(vals.nik):null,lc=String(vals.after_location||''),same=!lc||(e48&&lc===String(e48.kode_lokasi_fisik||''));
+ if(vals.tanggal_awal_lokasi_fisik&&vals.tanggal_efektif&&same&&vals.tanggal_awal_lokasi_fisik!==vals.tanggal_efektif)E.tanggal_awal_lokasi_fisik='The work location does not change: the Work Location Start Date must be the Effective Date.';return E};
 /* the upload check: a PCN whose proposed values equal the current ones can still extend a contract or change the type;
  * whether it changes something is checked by the server on approval. The Salary sheet is checked on the screen too. */
 const _validate48c=validate;validate=function(route,vals,id){const E=_validate48c.apply(this,arguments)||{};if(route===XPCN&&E.after&&/at least one/i.test(E.after))delete E.after;return E};

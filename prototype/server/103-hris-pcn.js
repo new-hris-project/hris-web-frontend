@@ -44,6 +44,8 @@ const _pcnRule103=pcnRule;pcnRule=function(n){const r=_pcnRule103.apply(this,arg
  if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);
  return Object.assign({},r,{types,req:(r.req||[]).filter(k=>!pcnLock103(t,k))})};
 const _validate103=validate;validate=function(route,vals){const E=_validate103.apply(this,arguments)||{};if(route!==XPCN||!vals)return E;const t=pcnT37(vals.tipe_pcn);
+ /* A4-12: no proposed change without a PCN Type, as the server */
+ if(!String(vals.tipe_pcn||'')&&PCNCH.some(([k])=>vals[k]!=null&&String(vals[k])!==''))E.tipe_pcn='Choose the PCN Type first: the proposed changes depend on it.';
  /* the employment type after posting of the type itself is always allowed */
  if(t.r_to&&String(vals.after_type||'')===String(t.r_to)&&/may not be changed/.test(E.after_type||''))delete E.after_type;
  Object.keys(E).forEach(k=>{if(/must change|must be filled|required/i.test(E[k]||'')&&pcnLock103(t,k))delete E[k]});
@@ -60,6 +62,8 @@ const _validate103=validate;validate=function(route,vals){const E=_validate103.a
  return E};
 pcnCurrent=function(e,k){if(!e)return '—';const m={after_company:['/perusahaan','kode_perusahaan'],after_location:['/lokasi','kode_lokasi_fisik'],after_payroll_location:['/lokasi','kode_lokasi_payroll'],after_department:['/department','kode_department'],after:['/posisi','kode_posisi'],after_level:['/tingkat_jabatan','kode_tingkat_jabatan'],after_type:['/tipe_karyawan','kode_tipe_karyawan']}[k];return m?cn103(m[0],e[m[1]])||'—':'—'};
 const _inp103=inp;inp=function(f,v,err){if(f&&isPCN()){const P=PCNCH.find(x=>x[0]===f.k);
+  /* UAT 17-12-2026 (A4-12): the proposed changes show once the PCN Type is chosen; the server refuses them without a type */
+  if(P&&!String(drawerCur().tipe_pcn||'')){const hid='<input type="hidden" name="'+f.k+'" value="">';return f.k==='after_company'?'<div class="pcmp pcmp-h full"><span>Item</span><span>Current</span><span></span><span>Proposed</span></div><div class="full">'+hid+'<div class="banner">'+ic('info',16)+'<span>Choose the PCN Type first: the proposed changes show after it.</span></div></div>':hid}
   if(P){const cur=drawerCur(),why=pcnLock103(pcnT37(cur.tipe_pcn),f.k);
    if(why){const e=cur.nik?empBy(cur.nik):null,head=f.k==='after_company'?'<div class="pcmp pcmp-h full"><span>Item</span><span>Current</span><span></span><span>Proposed</span></div>':'';
     return head+'<div class="pcmp full"><span class="pcmp-l">'+esc(P[1])+'</span><span class="pcmp-c">'+esc(pcnCurrent(e,f.k))+'</span><span class="pcmp-a"></span><div class="pcmp-p"><input type="hidden" name="'+f.k+'" value=""><div class="mut small" style="padding:10px 0">'+esc(why)+'</div></div></div>'}}
@@ -79,7 +83,7 @@ const PFX103={};
 const amt103=v=>v==null||v===''?'':'Rp '+Math.round(+v).toLocaleString('id-ID');
 function pcnFxHtml103(x){if(!x)return '<p class="mut small" style="margin:0">Reading what the posting also changes…</p>';if(x.err)return '<p class="mut small" style="margin:0">'+esc(x.err)+'</p>';
  const R=[];(x.memberships||[]).forEach(m=>R.push([m.label,m.from||'—',m.note==='stays'?'<span class="mut small">No change</span>':'<b>'+esc(m.to)+'</b>',m.date?dfmt(m.date):'']));
- (x.criteria||[]).forEach(c=>R.push(['Salary by Criteria · '+c.name,c.from==null?'':amt103(c.from),'<b>'+esc(c.to==null?'changes':amt103(c.to))+'</b>'+(c.note?'<div class="mut small">'+esc(c.note)+'</div>':''),'']));
+ (x.criteria||[]).forEach(c=>R.push(['Salary by Criteria · '+c.name,c.from==null?'':amt103(c.from),'<b>'+esc(c.to==null?'changes':amt103(c.to))+'</b>'+(c.note?'<div class="mut small">'+esc(c.note)+'</div>':''),c.date?dfmt(c.date):'']));
  const S_=x.schedule||{};(S_.close||[]).forEach(s=>R.push(['Salary by Schedule · '+s.name,(s.amount==null?'':amt103(s.amount)+' ')+'every '+s.every+' month(s)','<b>Ends '+esc(dfmt(s.to))+'</b>','']));
  (S_.cancel||[]).forEach(s=>R.push(['Salary by Schedule · '+s.name,(s.amount==null?'':amt103(s.amount)+' ')+'every '+s.every+' month(s) from '+dfmt(s.from),'<b>Canceled</b>','']));
  /* UAT 14-12-2026: the repeating row of a Non Upah item (a wage type after Upah: Non Upah, IK) starts one month earlier (the server plans it so) */
@@ -105,7 +109,10 @@ const pcnFxBox103=x=>'<div class="card" style="padding:12px 14px;margin-top:4px"
 function pcnFxLoad103(r){const k='i'+r.id+'|'+(r.__v||'')+'|'+r.status;if(k in PFX103)return PFX103[k];PFX103[k]=null;
  sapi('POST','transactions/effects',{type:XPCN,id:+r.id}).then(x=>x,e=>({err:e.message})).then(x=>{PFX103[k]=x;PFX103['i'+r.id]=x;const el=document.getElementById('pcnfxd103');if(el){if(r.status==='Posted'&&x&&x.before)render();else el.innerHTML=pcnFxHtml103(x)}});return null}
 const _trxDetail103=trxDetail;trxDetail=function(route,r){if(route===XPCN&&r&&r.id&&SRV.ready&&!['Canceled','Rejected'].includes(r.status))pcnFxLoad103(r);let h=_trxDetail103.apply(this,arguments);
- if(route!==XPCN||typeof h!=='string'||!r||['Canceled','Rejected'].includes(r.status))return h;const x=PFX103['i'+r.id+'|'+(r.__v||'')+'|'+r.status];
+ if(route!==XPCN||typeof h!=='string'||!r)return h;
+ /* UAT 17-12-2026 (A4-15): the Work Location Start Date next to the Effective Date */
+ const wl=r.tanggal_awal_lokasi_fisik||r.tanggal_efektif;if(wl)h=h.replace(/(Effective: <b style="color:var\(--ink\)">[^<]*<\/b><\/span>)/,'$1<span class="mut small">Work Location Start Date: <b style="color:var(--ink)">'+esc(dfmt(wl))+'</b></span>');
+ if(['Canceled','Rejected'].includes(r.status))return h;const x=PFX103['i'+r.id+'|'+(r.__v||'')+'|'+r.status];
  return h+'<section class="card" style="padding:16px;margin-top:12px"><div class="pch">'+ic('info',16)+(r.status==='Posted'?' Changed by this posting':' What approving and posting also changes')+'</div><div id="pcnfxd103">'+pcnFxHtml103(x)+'</div></section>'};
 
 /* ---------- 8. Edit in the list for Open rows ---------- */
