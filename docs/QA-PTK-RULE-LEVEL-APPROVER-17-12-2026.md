@@ -57,6 +57,23 @@ Test otomatis: api-ess 755, portal 158, hris-backend Master, ApiVersionOne, Recr
 
 **Belum diuji:** perusahaan dengan aturan selain 2 / E / G di layar (hanya di test otomatis), mengirim Add PTK sebagai hrrec.uji (hak Add-nya diterima server, form dikirim sebagai administrator), dan aplikasi di iPhone (dicek di versi web).
 
+## Uji ulang per level di layar (17-12-2026 malam)
+
+Kursi kosong di struktur dicek dulu: semua kursi C, E, dan F sudah dipakai PTK aktif, dan D tidak punya posisi kosong. Ditambah lewat SO Setup: posisi D (budget 2) di bawah EKO, posisi C (budget 3) di bawah RINA, dan budget 581 (4), 582 (3), 583 (2).
+
+| Pemohon | Posisi diminta | PTK | Penyetuju | Posisi terakhir |
+|---|---|---|---|---|
+| RINA (D) | - | - | - | Menu PTK tidak tampil |
+| EKO (E) | C | 00031 | FITRI (G), LUKMAN (H) | Menunggu persetujuan |
+| EKO (E) | D | 00032 | FITRI (G), LUKMAN (H) | Disetujui, diverifikasi, menunggu OD |
+| DINDA (F) | E | 00033 | FITRI (G), LUKMAN (H) | LUKMAN setuju, menunggu FITRI |
+| FITRI (G) | F | 00034 | LUKMAN (H) | Disetujui, diverifikasi, menunggu OD |
+| LUKMAN (H) | G | 00035 | Auto approve | Diverifikasi, lolos OD, Approved |
+
+Tiap pemohon hanya melihat posisi di bawah levelnya, dan kursi yang sudah punya PTK terkunci.
+
+Teks mobile yang diperbaiki: "The 2 levels above the requester approve it" menjadi "The 2 approvers above the requester approve it"; "Then HR can start recruiting" menjadi "Then OD verifies it" selama PTK belum disetujui.
+
 ## Perubahan field & kontrak data (untuk developer / AI)
 
 - **Master `/ptk_rule` dan v1 `masters/ptk-rules`:** atribut baru `lowest_approver_group` (ref `/jl_group`, wajib di form). Kosong = `G`. `levels_above_requester` tidak wajib lagi dan tidak dibaca; datanya dibiarkan. `is_default` = Yes bila 2 / E / G.
