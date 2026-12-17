@@ -136,7 +136,7 @@
   const m=mcu(id);if(m&&m.nik_penandatangan)return get(null);
   recSigner('mcu','Signer of the MCU letter',get)};
  const result=(m,corr)=>{if(!m)return;const lab_=(m.lab||{}).nama||m.kode_lab||'-';
-  recForm({t:corr?'Correct MCU Result':'Record MCU Result',sub:lab_+' · '+rD(m.tanggal,1),w:620,d:{hasil:corr?m.hasil:'fit',catatan:corr?m.catatan||'':''},
+  recForm({t:corr?'Correct MCU Result':'Record MCU Result',sub:lab_+' · '+rD(m.tanggal,1),w:620,d:{hasil:corr?m.hasil:'',catatan:corr?m.catatan||'':''},
    F:[{k:'hasil',l:'Result',t:'sel',req:1,opts:()=>[['fit','Fit'],['fit_with_note','Fit with Note'],['unfit','Unfit']]},
     {k:'report',l:'Report (PDF)',t:'file',accept:'.pdf,application/pdf',ext:['pdf'],hint:m.has_report?'Current report kept':''},
     {k:'catatan',l:'Notes',t:'area',rows:3,w:1,chk:v=>v.hasil==='fit_with_note'&&!String(v.catatan||'').trim()?'Notes are required for Fit with Note':''}],

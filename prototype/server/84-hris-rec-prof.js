@@ -108,7 +108,7 @@
  const LISTS=[
   {p:'families',d:'families',l:'Family Member',F:()=>[
    {k:'nama',l:'Name',t:'text',max:100,req:1},
-   {k:'kode_hubungan',l:'Relationship',t:'sel',opts:()=>ml('hubungan'),req:1,clr:[]},
+   {k:'kode_hubungan',l:'Relationship',t:'sel',opts:(v,x)=>ml('hubungan').filter(h=>!/^(teman|atasan|rekan kerja)$/i.test(String((h&&h[1])||h.nama||h.l||''))),req:1,clr:[]},
    {k:'jenis_kelamin',l:'Gender',t:'sel',opts:()=>G,req:1,show:v=>!['HB01','HB02','HB03','HB04'].includes(v.kode_hubungan)},
    {k:'kode_status_pernikahan',l:'Marital Status',t:'sel',opts:()=>ml('status_pernikahan'),req:1,show:v=>['HB01','HB02','HB05'].includes(v.kode_hubungan)},
    {k:'tanggal_lahir',l:'Birth Date',t:'date'},

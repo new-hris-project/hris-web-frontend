@@ -53,7 +53,7 @@
   btApi('GET','dashboard_dinas?from='+P.from+'&to='+P.to+(P.co?'&kode_perusahaan='+enc(P.co):'')).then(j=>{if(me!==P.rq)return;P.d=j;P.err=''},
    e=>{if(me===P.rq){P.err=e.message;toast('Oops! Something went wrong. '+esc(e.message),'err')}}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===DSH)render()}})};
  /* a failed load is tried again when the menu is opened again */
- window.addEventListener('hashchange',()=>[DSH,PR].forEach(r=>{const P=xp(r);if(!P.busy&&!(r===DSH?P.d:P.res))P.err=''}));
+ onRoute(()=>[DSH,PR].forEach(r=>{const P=xp(r);if(!P.busy&&!(r===DSH?P.d:P.res))P.err=''}));
  const dashView=()=>{const P=dst();if(!P.d&&!P.busy&&!P.err)dload();const d=P.d;
   const cos=((d&&d.filter_options||{}).perusahaan)||[];
   const head=ph('Business Trip Dashboard','Trips, Office Management work and spend')+

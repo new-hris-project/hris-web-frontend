@@ -116,13 +116,17 @@ ACT.xlvok=()=>xDo('/generate_cuti','Generating…',()=>sapi('POST','leave/genera
    only by Severance, so "Entitlement" and "Annual Leave Balance" showed 0. The balances of the years of the list are read from
    leave/balances, and again after the list is reloaded (approve, post, unpost). */
 {const LVR=['/leave_adjust','/leave_schedule'],LVB={};
- const yrs=r=>[...new Set((DB[r]||[]).map(x=>r==='/leave_adjust'?String(x.tahun||''):String(x.mulai||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))];
- const load=async ys=>{for(const y of ys){try{const rows=(await sapi('GET','leave/balances?year='+y)).filter(b=>b.leave_type_code==='Annual Leave');
-   DB.leaveBal=(DB.leaveBal||[]).filter(b=>+b.tahun!==+y).concat(rows.map(b=>({nik:b.employee_no,nama:b.full_name,tahun:+y,tahun_jatah:+y,ent:+b.entitled||0,taken:(+b.entitled||0)-(+b.balance||0)})))}catch(e){delete LVB[y]}}
+ /* only the employees of the rows shown, per year (17-12-2026): the balances of everyone took 0.7 s here and seconds in production */
+ const need_=r=>{const N={};(DB[r]||[]).forEach(x=>{const y=r==='/leave_adjust'?String(x.tahun||''):String(x.mulai||'').slice(0,4),n=String(x.nik||'');if(/^\d{4}$/.test(y)&&n&&!LVB[y+'|'+n])(N[y]||(N[y]=new Set())).add(n)});return N};
+ const load=async N=>{for(const y of Object.keys(N)){const all=[...N[y]];for(let i=0;i<all.length;i+=100){const ns=all.slice(i,i+100);try{const rows=(await sapi('GET','leave/balances?year='+y+'&employee_no='+encodeURIComponent(ns.join(',')))).filter(b=>b.leave_type_code==='Annual Leave');
+   DB.leaveBal=(DB.leaveBal||[]).filter(b=>+b.tahun!==+y||!ns.includes(String(b.nik))).concat(rows.map(b=>({nik:b.employee_no,nama:b.full_name,tahun:+y,tahun_jatah:+y,ent:+b.entitled||0,taken:(+b.entitled||0)-(+b.balance||0)})))}catch(e){ns.forEach(n=>delete LVB[y+'|'+n])}}}
   if(typeof srvKeep==='function')srvKeep('leaveBal')};
  const _l=srvLoad;srvLoad=function(route){if(LVR.includes(route))Object.keys(LVB).forEach(y=>delete LVB[y]);return _l.apply(this,arguments)};
+ /* the paged read of a list (48) does not come through srvLoad above, so after Post or Unpost the old balance stayed and the
+  * details showed "Present" wrong (12 → 11 posted showed 13 → 12): every change of a transaction reads the balances again (17-12-2026) */
+ const _s=sapi;sapi=function(m,u){const p=_s.apply(this,arguments);if(m!=='GET'&&/^transactions/.test(String(u)))Promise.resolve(p).then(()=>Object.keys(LVB).forEach(k=>delete LVB[k]),()=>{});return p};
  const _r=render;render=function(){const out=_r.apply(this,arguments);
-  if(SRV.ready&&LVR.includes(S.v)){const need=yrs(S.v).filter(y=>!LVB[y]);if(need.length){need.forEach(y=>{LVB[y]=1});load(need).then(()=>{if(LVR.includes(S.v)&&!S.modal)render()})}}
+  if(SRV.ready&&LVR.includes(S.v)){const need=need_(S.v),ys=Object.keys(need);if(ys.length){ys.forEach(y=>need[y].forEach(n=>{LVB[y+'|'+n]=1}));load(need).then(()=>{if(LVR.includes(S.v)&&!S.modal)render()})}}
   return out}}
 SRVX['/upload_attendance']=r=>{const P=xp(r);P.a=P.a||xToday().slice(0,8)+'01';P.z=P.z||xToday();P.tab=P.tab||'days';if(!xLoad(r,async p=>{p.d=await sapi('GET','attendance/'+p.tab+'?from='+p.a+'&to='+p.z+'&page='+p.pg)}))return xWait(r,'Attendance');const D=P.d,n=Math.max(1,Math.ceil(D.total/100));
  return ph('Attendance','The first and the last tap of a day are the time in and the time out. Payroll does not use attendance.')+'<section class="card" style="overflow:hidden"><div class="tbar"><div class="row" style="gap:8px;flex-wrap:wrap"><select data-chg="xatab" aria-label="View" style="width:auto"><option value="days"'+(P.tab==='days'?' selected':'')+'>Days</option><option value="taps"'+(P.tab==='taps'?' selected':'')+'>Taps</option></select><input type="date" data-chg="xadate" data-k="a" value="'+P.a+'" aria-label="From"><input type="date" data-chg="xadate" data-k="z" value="'+P.z+'" aria-label="To"></div>'+
@@ -130,7 +134,7 @@ SRVX['/upload_attendance']=r=>{const P=xp(r);P.a=P.a||xToday().slice(0,8)+'01';P
   (P.tab==='days'?xTable([['Employee ID'],['Name'],['Date'],['In'],['Out'],['Hours',1]],D.rows.map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(dfmt(x.work_date))+'</td><td>'+esc(String(x.time_in||'').slice(11,16))+'</td><td>'+esc(String(x.time_out||'').slice(11,16))+'</td><td class="r">'+(x.work_minutes==null?'':(x.work_minutes/60).toFixed(1))+'</td></tr>'))
    :xTable([['Employee ID'],['Name'],['Tap'],['Source'],['Location']],D.rows.map(x=>'<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(dfmt(x.tapped_at)+' '+String(x.tapped_at).slice(11,16))+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.location_code||'')+'</td></tr>')))+
   (n>1?'<div class="tbar">'+B('Previous','xppg',{sm:1,r,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+n+'</span>'+B('Next','xppg',{sm:1,r,id:P.pg+1,dis:P.pg>=n})+'</div>':'')+'</section>'};
-CHG.xatab=el=>{Object.assign(xp('/upload_attendance'),{tab:el.value,pg:1});xAgain('/upload_attendance')};CHG.xadate=el=>{if(el.value){Object.assign(xp('/upload_attendance'),{[el.dataset.k]:el.value,pg:1});xAgain('/upload_attendance')}};
+CHG.xatab=el=>{Object.assign(xp('/upload_attendance'),{tab:el.value,pg:1});xAgain('/upload_attendance')};CHG.xadate=el=>{if(el.value){const P=xp('/upload_attendance'),k=el.dataset.k,o=k==='a'?'z':'a';if(P[o]&&(k==='a'?el.value>P.z:el.value<P.a))P[o]=el.value;Object.assign(P,{[k]:el.value,pg:1});xAgain('/upload_attendance')}};
 ACT.xatpl=()=>saveXlsx('Attendance template',xlsxBuild([{name:'Attendance',rows:[['NIK (*)','Date (DD-MM-YYYY) (*)','Time (HH:MM) (*)','Location Code']],opt:{head:1,freeze:1,textCols:[0,1,2,3],widths:[16,20,16,16]}}]));
 /* a time can be text or the part of a day that Excel keeps */
 function xTime(v){if(v&&typeof v==='object'){const m=Math.round((v.num%1)*1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const m=/^(\d{1,2})[:.](\d\d)(?::\d\d)?$/.exec(String(v||'').trim());return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,'0')+':'+m[2]:''}

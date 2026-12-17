@@ -15,7 +15,7 @@
   '.ob-nt.r{background:#FEF2F2;color:#B91C1C}.ob-nt.a{background:#FFFBEB;color:#B45309}'+
   '.ob-hf{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}.ob-hf h4{font-size:12.5px;margin:12px 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}.ob-hf h4:first-child{margin-top:0}'+
   '.ob-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}@media(max-width:760px){.ob-g{grid-template-columns:1fr}}.ob-g label span{display:block;font-size:12px;margin-bottom:3px}.ob-g input{width:100%}'+
-  '.ob-fm{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px}.ob-fm.off{color:var(--mut)}'+
+  '.ob-fm{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px}.ob-fm input{height:16px;min-height:0;width:16px;flex:none;margin:0;padding:0}.ob-fm.off{color:var(--mut)}'+
   '.ob-pn{display:flex;flex:1;min-height:0}.ob-nav{flex:none;width:240px;border-right:1px solid var(--line);overflow:auto;padding:10px 8px}.ob-nav button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:8px;align-items:center;width:100%;padding:8px 10px;border-radius:8px;font-size:13px}'+
   '.ob-nav button:hover,.ob-nav button:focus-visible{background:var(--bg)}.ob-nav button.on{background:#EFF6FF;color:#1D4ED8;font-weight:600}.ob-nav i{flex:none;width:8px;height:8px;border-radius:50%}.ob-nav small{margin-left:auto;color:var(--mut)}'+
   '.ob-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 24px;background:#FAFBFD;border-bottom:1px solid var(--line)}@media(max-width:900px){.ob-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
@@ -290,7 +290,7 @@
   X.failDialog({t:'Fail Onboarding',sub:nm(ctx)+' does not join and fails the recruitment',kategori:'umum',save:'Fail',go:b=>rpApi('POST','onboardings/'+o.id+'/reject',b)})};
 
  /* ---------- Confirmation Data panel (§9.3, E52): read only, nothing is sent ---------- */
- const FLB={tipe_rekrut:'Tipe rekrut',nik_manual:'NIK',nik_rehire:'NIK rehire',nama:'Nama',tanggal_bergabung:'Tanggal bergabung',jekel:'Jenis kelamin',kode_status_pernikahan:'Status pernikahan',tanggal_lahir:'Tanggal lahir',
+ const FLB={nik_atasan:'NIK atasan',kode_pph_template:'Kode template PPh',tipe_rekrut:'Tipe rekrut',nik_manual:'NIK',nik_rehire:'NIK rehire',nama:'Nama',tanggal_bergabung:'Tanggal bergabung',jekel:'Jenis kelamin',kode_status_pernikahan:'Status pernikahan',tanggal_lahir:'Tanggal lahir',
   kode_kota:'Tempat lahir',kode_agama:'Agama',kode_negara:'Kewarganegaraan',kode_etnis:'Etnis',kode_perusahaan:'Perusahaan',kode_lokasi_payroll:'Lokasi payroll',kode_lokasi_fisik:'Lokasi fisik',kode_department:'Department',
   kode_posisi:'Posisi',kode_tingkat_jabatan:'Tingkat jabatan',kode_tipe_karyawan:'Tipe karyawan',tanggal_awal:'Tanggal awal',tanggal_akhir:'Tanggal akhir',tipe_kontak:'Tipe kontak',tipe:'Tipe',kontak:'Kontak',primary:'Primary',
   alamat_domisili:'Alamat domisili',alamat_ktp:'Alamat KTP',domisili:'Domisili = KTP',relasi:'Relasi',tanggal_nikah:'Tanggal nikah',masih_hidup:'Masih hidup',edukasi_terakhir:'Edukasi terakhir',kode_institusi:'Institusi',
@@ -348,7 +348,7 @@
   return note('r','alert','Status pernikahan kandidat Belum Nikah'+(x.sumber==='ktp'?' (dari data KTP)':'')+', tetapi di Family ada '+(x.relasi||'pasangan')+(x.nama?' ('+x.nama+')':'')+'. HRIS menolak data ini. Perbaiki status pernikahannya, atau hapus baris pasangan di Candidate Detail › Family Member, lalu Muat ulang.')+
    (!canFix()||!X.inProc()?note('','info','Minta recruiter memperbaikinya. Akun Anda tidak punya hak Edit data kandidat.'):'<div style="margin:0 0 10px">'+
     (x.sumber==='ktp'&&ktp?B('Perbaiki data KTP','obcddoc',{sm:1,p:1,i:'edit',id:q.id+'|'+ktp.id}):B('Perbaiki data','obcdfix',{sm:1,p:1,i:'edit',id:'kode_status_pernikahan'}))+'</div>')};
- const secView=(d,s)=>{const rows=s.rows||[],byH=s.by_hris||[],errs=(s.errors||[]).flatMap(e=>[].concat(e.messages||[]));let h='';
+ const secView=(d,s)=>{const rows=s.rows||[],byH=(s.by_hris||[]).filter(f=>!(s.rows||[]).length||(s.rows||[]).some(r=>r[f]==null||r[f]==='')),errs=(s.errors||[]).flatMap(e=>[].concat(e.messages||[]));let h='';
   if(spBad(d,s))h+=spNote(d);
   if(errs.length)h+=note('r','alert','HRIS menolak bagian ini'+(errs.length?': '+errs.slice(0,3).join('; '):'')+'. Perbaiki datanya, lalu Muat ulang.');
   const ty=[...new Set(rows.flatMap(r=>Object.keys(r||{}).filter(f=>typed(d,f,r[f]))))];
@@ -370,7 +370,8 @@
  const notesView=d=>{const hc=d.hris_check||{},bl=cdBlk(d);
   const grp=(t,lines,col)=>'<div style="margin-top:16px"><div style="font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--mut);text-transform:uppercase;margin-bottom:6px">'+esc(t)+'</div>'+
    (lines.length?lines.map(l=>'<div style="font-size:12.5px;margin-bottom:4px;color:'+(col||'inherit')+'">• '+esc(l)+'</div>').join(''):'<div class="mut" style="font-size:12.5px">Tidak ada.</div>')+'</div>';
-  const byH=(d.sections||[]).filter(s=>(s.by_hris||[]).length).map(s=>(s.title||secLab(s.key))+': '+s.by_hris.map(fl).join(', '));
+  const emptyOf=s=>(s.by_hris||[]).filter(f=>!(s.rows||[]).length||(s.rows||[]).some(r=>r[f]==null||r[f]===''));
+  const byH=(d.sections||[]).filter(s=>emptyOf(s).length).map(s=>(s.title||secLab(s.key))+': '+emptyOf(s).map(fl).join(', '));
   return '<h3 style="font-size:15px;margin:0">Catatan</h3>'+(!hc.ran||!hc.ok?grp('Cek HRIS',[hc.message||'HRIS rejected the data.'],hc.ran?'#DC2626':null):'')+
    grp('Data wajib kurang (Pass ditolak)',(d.missing||[]).map(m=>MISS[m]||m),'#DC2626')+(d.problem?grp('Masalah isian onboarding',[d.problem],'#DC2626'):'')+(d.pasangan_belum_nikah&&d.hris_draft_id==null?grp('Data kandidat tidak cocok',['Belum Nikah tetapi ada '+(d.pasangan_belum_nikah.relasi||'pasangan')+' '+(d.pasangan_belum_nikah.nama||'')+' di Family.'],'#DC2626'):'')+
    grp('Pass belum bisa',bl.length?[blkText(bl)]:[])+grp('Dilewati (tidak dikirim)',(d.dilewati||[]).map(x=>secLab(x.bagian)+' — '+(x.alasan||'')))+grp('Diisi HRIS dari mapping (kosong di sini)',byH)};

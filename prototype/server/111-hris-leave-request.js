@@ -265,12 +265,13 @@
   checkBalance(()=>{const t=curType(),unpaid=hasUnpaid(),nik=FM.nik;
    recAsk({t:'Submit this leave request?',ok:'Yes, submit',cancel:'Check again',msg:esc(summary()+'. '+flow(unpaid)),go:()=>srvWork('Submitting leave...',async()=>{
     try{const d=await sapi('POST','leave-request/'+enc(nik),{kode_activity:t.id,date:FM.dates.slice(),start_time:t.needTime?FM.start:null,end_time:t.needTime?FM.end:null,reason:FM.reason.trim(),image:FM.images.map(x=>x.content)});
-     S.drawer=null;FM=null;const R=L();R.tab='req';R.filter=0;toast(esc(d.message||'Leave request sent'));load()}
+     // the period of the list grows to the dates just sent, so the new request is seen in it
+     const ds=FM.dates.slice().sort();S.drawer=null;FM=null;const R=L();R.tab='req';R.filter=0;if(ds.length){if(R.d1&&ds[0]<R.d1)R.d1=ds[0];if(R.d2&&ds[ds.length-1]>R.d2)R.d2=ds[ds.length-1]}toast(esc(d.message||'Leave request sent'));load()}
     catch(e){toast(esc(e.message||'Failed to submit leave'),'err')}})})})};
 
  /* ---------- the page: tabs above the list; "Leave requests" first ---------- */
  const _page111=page;page=function(){const r=S.v;if(r!==LS||!SRV.ready||!S.auth||!canMenu(LS))return _page111.apply(this,arguments);
-  const R=L();if(R.tab==='req'&&!R.rows&&!R.busy)setTimeout(load,0);
+  const R=L();if(R.tab==='req'&&!R.rows&&!R.busy){R.busy=1;setTimeout(load,0)}
   const h=_page111.apply(this,arguments);const at=typeof h==='string'?h.indexOf('<div class="card tbar"'):-1;
   if(R.tab==='rec')return at<0?h:h.slice(0,at)+tabs()+h.slice(at);
   const c=CFG[LS]||{},header=at>0?h.slice(0,at):ph(en(c.ti||'Schedule Leave & Absence'),c.su||'',xBtn(LS,'Add')?B('New Leave / Absence','new',{p:1,i:'plus',r:LS}):'');
