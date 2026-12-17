@@ -36,8 +36,9 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer
  if(t.name==='after_company'&&V_.after_location){const L=locsOfCompany(t.value||(e&&e.kode_perusahaan)||'').map(x=>String(x[0]));if(L.length&&!L.includes(String(V_.after_location)))V_.after_location=''}},true);
 
 /* ---------- 6. what the PCN type may not change ---------- */
-function pcnLock103(t,k){if(!t||!t.nama)return '';const L=String(t.r_nochange||'').split(',').filter(Boolean).filter(x=>!(x==='after_type'&&t.r_to)&&x!=='after_company'&&x!=='after_level');/* Company Rule and Job Level Rule decide those two (a stale tick is ignored, as the server) */
- if(L.includes(k)||(k==='after_company'&&pcnCoRule37(t)==='Must not change')||(k==='after_level'&&t.r_level==='No change'&&t.r_acting!=='Yes'))return k==='after_company'&&!L.includes(k)?t.nama+' may not change the company (Company Rule: Must not change): use a PCN type for Transfer Company.':'Not changed by '+t.nama+'.';return ''}
+function pcnLock103(t,k){if(!t||!t.nama)return '';const M_=pcnMay37(t);/* Data that this type changes (17-12-2026): not ticked = locked */
+ if(M_){if(k==='after_company')return pcnCoRule37(t)==='Must not change'?t.nama+' may not change the company: use a PCN type for Transfer Company.':'';if(!M_.includes(k))return 'Not changed by '+t.nama+'.'}const L=String(t.r_nochange||'').split(',').filter(Boolean).filter(x=>!(x==='after_type'&&t.r_to)&&x!=='after_company'&&x!=='after_level');/* Company Rule and Job Level Rule decide those two (a stale tick is ignored, as the server) */
+ if(L.includes(k)||(k==='after_company'&&pcnCoRule37(t)==='Must not change')||(k==='after_level'&&t.r_level==='No change'&&t.r_acting!=='Yes'))return k==='after_company'&&!L.includes(k)?t.nama+' may not change the company: use a PCN type for Transfer Company.':'Not changed by '+t.nama+'.';return ''}
 const _pcnRule103=pcnRule;pcnRule=function(n){const r=_pcnRule103.apply(this,arguments),t=pcnT37(n),types=(r.types||[]).slice();
  /* the employment type after posting is offered also for a type without other rules (Lulus Probation) */
  if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);
@@ -65,7 +66,7 @@ const _inp103=inp;inp=function(f,v,err){if(f&&isPCN()){const P=PCNCH.find(x=>x[0
   if(f.k==='deskripsi')return _inp103.apply(this,arguments)+'<div class="full" id="pcnfx103">'+pcnFxForm103()+'</div>'}
  let h=_inp103.apply(this,arguments);if(f&&f.k==='after_location'&&isPCN()&&pcnFollow103()&&typeof h==='string')h=h.replace('Any location of your data access.','Locations of the company (Company Detail); none mapped = any location.');return h};
 /* the PCN Type master: each group of ticks has its own title (the "Must not change" group was titled Allowed Employment Types) */
-const _ckGroup103=ckGroup;ckGroup=function(k){const h=_ckGroup103.apply(this,arguments),T={r_nochange:'Must Not Change',r_from:'Only for Current Employment Type',emp_types:'Allowed Employment Types (after posting)'}[k];
+const _ckGroup103=ckGroup;ckGroup=function(k){const h=_ckGroup103.apply(this,arguments),T={may_change:'Data that this type changes',r_nochange:'Must Not Change',r_from:'Only for Current Employment Type',emp_types:'Allowed Employment Types (after posting)'}[k];
  return T?h.replace('<span>Allowed Employment Types</span>','<span>'+T+'</span>'):h};
 
 /* ---------- 2. before → after: code - name for every field ---------- */
@@ -139,6 +140,7 @@ const _optsLv103=optsFor;optsFor=function(f,v){const O=_optsLv103.apply(this,arg
 /* a level that is not one of the new job title is cleared */
 document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer||!S.drawer.vals||t.name!=='after')return;const V_=S.drawer.vals,R=pcnTitleLv103(t.value);
  if(V_.after_level&&R&&!R.includes(String(V_.after_level)))V_.after_level=''},true);
-const _validateLv103=validate;validate=function(route,vals){const E=_validateLv103.apply(this,arguments)||{};if(route!==XPCN||!vals||E.after_level)return E;
- const e=vals.nik?empBy(vals.nik):null,ti=String(vals.after||''),lv=String(vals.after_level||'');if(!ti&&!lv)return E;
- const why=pcnTitleLvWhy103(ti||(e&&e.kode_posisi)||'',lv||(e&&e.kode_tingkat_jabatan)||'');if(why)E.after_level=why;return E};
+/* every new PCN ends with a level of the job title (the user, 17-12-2026): also when this PCN changes neither; the level is corrected in this PCN */
+const _validateLv103=validate;validate=function(route,vals){const E=_validateLv103.apply(this,arguments)||{};if(route!==XPCN||!vals||!vals.nik||E.after_level)return E;
+ const e=empBy(vals.nik),ti=String(vals.after||''),lv=String(vals.after_level||'');if(!e)return E;
+ const why=pcnTitleLvWhy103(ti||e.kode_posisi||'',lv||e.kode_tingkat_jabatan||'');if(why)E.after_level=why+(!lv&&pcnLock103(pcnT37(vals.tipe_pcn),'after_level')?' Correct the job level first with a PCN type that changes the job level.':' Correct the job level in this PCN.');return E};

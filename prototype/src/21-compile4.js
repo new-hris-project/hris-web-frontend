@@ -23,8 +23,8 @@ function pcnCurrent(e,k){if(!e)return '—';return {after_company:e.nama_perusah
 function locsOfCompany(co){const L_=(DB['/detail_perusahaan']||[]).filter(x=>x.kode_perusahaan===co).map(x=>x.kode_lokasi);return [...new Set(L_)].map(k=>[k,nmOf('/lokasi',k)||k])}
 const _inp21=inp;inp=function(f,v,err){
  if(S.drawer&&S.drawer.r==='/pcn_type'&&!S.modal){
-  if(f.k==='req_changes')return ckGroup('req_changes',v,PCNCH,'Fields that must be filled when this PCN type is used.');
-  if(f.k==='emp_types')return ckGroup('emp_types',v,refRows('/tipe_karyawan').map(x=>[x.kode,x.nama]),'Employment types that may be chosen. Leave all unticked when this PCN type does not change the employment type.')}
+  if(f.k==='req_changes')return ckGroup('req_changes',v,PCNCH,'Ticked items must change. Company ticked = Transfer Company; not ticked = the company stays.');
+  if(f.k==='emp_types')return ckGroup('emp_types',v,refRows('/tipe_karyawan').map(x=>[x.kode,x.nama]),'Employment types that may be chosen after posting; none ticked = no limit.')}
  if(isPCN()){const cur=drawerCur(),e=cur.nik?empBy(cur.nik):null,rule=pcnRule(cur.tipe_pcn);
   if(f.k==='tanggal_awal_lokasi_fisik'&&!v)v=cur.tanggal_efektif||'';
   const P=PCNCH.find(x=>x[0]===f.k);

@@ -11,21 +11,31 @@
  * length → end). New Hire is a system type (New Employee module only) and is not offered in PCN. The "Job Title"
  * required by the migrated types is cleared, and a job title can be chosen even when none is mapped to the organization. */
 const PT='/pcn_type',PCN_LV=['Free','Higher level','Higher golongan','Lower level','Lower golongan','No change'],PCN_CO=['Must change','May change','Must not change'];
-/* the Company Rule of a type (the user, 17-12-2026), as the server (MovementModule::companyRule): only a type for Transfer Company may change the company; no rule = Must change when the name or code says Transfer Company, else Must not change; the old No change / Free = Must not change / May change */
-const pcnCoRule37=t=>{const r=String((t&&t.r_company)||'').trim();if(r==='Must change')return r;if(r==='May change'||r==='Free')return 'May change';if(r==='Must not change'||r==='No change')return 'Must not change';return /transfer\s*company/i.test(((t&&t.nama)||'')+' '+((t&&t.kode)||''))?'Must change':'Must not change'};
+/* PCN Type › Data that this type changes (the user, 17-12-2026), as the server (MovementModule::mayChange): ticked = may change, not ticked = locked;
+   the employment type also when the type gives one after posting or has Allowed Employment Types; null = a type saved before the list (old rules) */
+const pcnMay37=t=>{if(!t||t.may_change==null)return null;const L=String(t.may_change).split(',').map(x=>x.trim()).filter(Boolean);const to=String(t.r_to||'').trim();if((to&&String(t.r_from||'').trim()!==to)||String(t.emp_types||'').trim())L.push('after_type');return [...new Set(L)]};
+/* the company (MovementModule::companyRule): Company ticked = it must change (Transfer Company); not ticked = it stays */
+const pcnCoRule37=t=>(pcnMay37(t)||String((t&&t.req_changes)||'').split(',').map(x=>x.trim())).includes('after_company')?'Must change':'Must not change';
 (function(){const c=CFG[PT];if(!c||c.F.some(f=>f.k==='r_level'))return;
- c.F=c.F.concat(pform('Job Level Rule#r_level:sel='+PCN_LV.join(',')+'|Change to Acting also counts#r_acting:sel=No,Yes|Company Rule#r_company:sel='+PCN_CO.join(',')+'|Must not change#r_nochange|Only for current employment type#r_from|Employment type after posting#r_to:ref=/tipe_karyawan|Contract extension#r_contract:sel=No,Yes|System type (not offered in PCN)#r_system:sel=No,Yes'));
+ /* one list instead of Required Changes (the user, 17-12-2026) */
+ const ri=c.F.findIndex(f=>f.k==='req_changes');c.F=c.F.filter(f=>f.k!=='req_changes');c.F.splice(ri<0?c.F.length:ri,0,...pform('Data that this type changes#may_change'));c.xk=(c.xk||[]).concat(['may_change']);
+ c.F=c.F.concat(pform('Job Level Rule#r_level:sel='+PCN_LV.join(',')+'|Change to Acting also counts#r_acting:sel=No,Yes|Only for current employment type#r_from|Employment type after posting#r_to:ref=/tipe_karyawan|Contract extension#r_contract:sel=No,Yes|System type (not offered in PCN)#r_system:sel=No,Yes'));
  c.F.forEach(f=>{if(/^r_/.test(f.k))f.req=false});c._D=null;
  const ci=c.C.findIndex(x=>/created/i.test(x.l));c.C.splice(ci<0?c.C.length:ci,0,{l:'Rules',k:'rules_txt'});
  const calc0=c.calc;c.calc=r=>{if(calc0)calc0(r);r.rules_txt=pcnRuleTxt37(r)}})();
-function pcnRuleTxt37(r){const o=[];if(r.r_system==='Yes')o.push('System type');if(r.r_level&&r.r_level!=='Free')o.push('Level: '+r.r_level+(r.r_acting==='Yes'?' or Acting':''));o.push('Company: '+pcnCoRule37(r));
+function pcnRuleTxt37(r){const o=[];if(r.r_system==='Yes')o.push('System type');if(r.r_level&&r.r_level!=='Free')o.push('Level: '+r.r_level+(r.r_acting==='Yes'?' or Acting':''));o.push(pcnCoRule37(r)==='Must change'?'Company must change':'Company stays');const my37=pcnMay37(r);if(my37){const ch=my37.filter(k=>k!=='after_company');o.push(ch.length?'Changes: '+ch.map(k=>(PCNCH.find(x=>x[0]===k)||[,k])[1]).join(', '):'Changes no data')}
  const nc37=String(r.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level');if(nc37.length)o.push('No change: '+nc37.map(k=>(PCNCH.find(x=>x[0]===k)||[,k])[1]).join(', '));if(r.r_from)o.push('Only for '+String(r.r_from).split(',').map(k=>nmOf('/tipe_karyawan',k)||k).join(' / '));
  if(r.r_to)o.push('Becomes '+(nmOf('/tipe_karyawan',r.r_to)||r.r_to));if(r.r_contract==='Yes')o.push('Contract extension');return o.join(' · ')||'Free'}
 const pcnT37=n=>{const A=DB[PT]||[];return A.find(t=>t.kode===n)||A.find(t=>t.nama===n)||{}};
 const _inp37pt=inp;inp=function(f,v,err){if(S.drawer&&S.drawer.r===PT&&!S.modal){
+  if(f.k==='may_change')return ckGroup('may_change',v==null?'':v,PCNCH,'Ticked = may change in this PCN; not ticked = locked. Company ticked = the company must change.');
   if(f.k==='r_nochange')return ckGroup('r_nochange',v,PCNCH.filter(x=>x[0]!=='after_company'&&x[0]!=='after_level'),'Items that may not be changed by this PCN type (company and job level have their own rules).');
-  if(f.k==='r_from')return ckGroup('r_from',v,refRows('/tipe_karyawan').map(x=>[x.kode,x.nama]),'Leave all unticked = any employment type.')}
+  if(f.k==='r_from')return ckGroup('r_from',v,refRows('/tipe_karyawan').map(x=>[x.kode,x.nama]),'Only employees with a ticked type can get this PCN; none ticked = everyone.')}
  return _inp37pt.apply(this,arguments)};
+/* PCN Type simplified (the user, 17-12-2026): one short sentence under each rule */
+const PCN_HINT37={r_level:'How the job level must move with this PCN.',r_acting:'Yes = a change to Acting also meets the Job Level Rule.'};
+const _inp37hint=inp;inp=function(f,v,err){const h=_inp37hint.apply(this,arguments);if(!(S.drawer&&S.drawer.r===PT&&!S.modal&&f&&PCN_HINT37[f.k])||typeof h!=='string')return h;
+ return h.replace(/<\/label>$/,'<span class="mut small">'+esc(PCN_HINT37[f.k])+'</span></label>')};
 /* defaults for the migrated types (once); the user can change or clear every rule */
 function pcnSeed37(){if(DB.__pcnrule37)return 0;const D={'New Hire':{r_system:'Yes'},'Demotion':{r_level:'Lower level'},'Demotion with Transfer Company':{r_level:'Lower level',r_company:'Must change'},
   'Lulus Probation':{r_from:'PRB',r_to:'PMN'},'Perpanjangan Kontrak':{r_from:'CON',r_to:'CON',r_contract:'Yes'},'Promotion':{r_level:'Higher golongan',r_acting:'Yes'},
@@ -65,7 +75,7 @@ const _validate37pc=validate;validate=function(route,vals,id){const E=_validate3
  const lv=t.r_level||'Free';let okL=true,why='';
  if(lv==='Higher level'){okL=r1>r0;why='a higher job level'}else if(lv==='Higher golongan'){okL=g1>g0;why='a higher golongan (now '+g0+')'}else if(lv==='Lower level'){okL=r1<r0&&r1>=0;why='a lower job level'}else if(lv==='Lower golongan'){okL=g1<g0;why='a lower golongan (now '+g0+')'}else if(lv==='No change'){okL=!vals.after_level||vals.after_level===L0;why='no job level change'}
  if(!okL&&!(t.r_acting==='Yes'&&act))E.after_level=nm+' needs '+why+(t.r_acting==='Yes'?', or a change to Acting':'')+'.';
- const co=pcnCoRule37(t);if(co==='Must change'&&(!vals.after_company||vals.after_company===e.kode_perusahaan))E.after_company=nm+' needs another company.';if(co==='Must not change'&&vals.after_company&&vals.after_company!==e.kode_perusahaan)E.after_company=nm+' may not change the company (Company Rule: Must not change): use a PCN type for Transfer Company.';
+ const co=pcnCoRule37(t);if(co==='Must change'&&(!vals.after_company||vals.after_company===e.kode_perusahaan))E.after_company=nm+' needs another company.';if(co==='Must not change'&&vals.after_company&&vals.after_company!==e.kode_perusahaan)E.after_company=nm+' may not change the company: use a PCN type for Transfer Company.';
  String(t.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level').forEach(k=>{if(vals[k])E[k]=(PCNCH.find(x=>x[0]===k)||[,k])[1]+' may not be changed by '+nm+'.'});
  if(t.r_contract==='Yes'){if(!(+vals.kontrak_bulan>0))E.kontrak_bulan='Fill the extension in months.';else{vals.kontrak_mulai=ctrStart37(e,vals.tanggal_efektif);vals.kontrak_selesai=dAdd(mAdd(vals.kontrak_mulai,+vals.kontrak_bulan),-1)}}
  if(E.after==='Fill at least one proposed change'&&(t.r_contract==='Yes'||t.r_to))delete E.after;
@@ -74,7 +84,7 @@ const _validate37pc=validate;validate=function(route,vals,id){const E=_validate3
 (function(){const c=CFG['/employee_movement'],op=c&&c.onPost;if(!c||c.__ctr37)return;c.__ctr37=1;c.onPost=r=>{const out=op?op(r):undefined;if(r.kontrak_selesai){const e=empBy(r.nik);if(e){e.kontrak_awal=r.kontrak_mulai;e.kontrak_akhir=r.kontrak_selesai;e.updated_at=nowS()}}return out}})();
 
 /* a type with its own rules uses its own "must fill" list, even when empty (the old built-in defaults required Job Title for Promotion) */
-const _pcnRule37=pcnRule;pcnRule=function(n){const t=pcnT37(n);if(t&&t.r_level!=null){const req=String(t.req_changes||'').split(',').filter(Boolean),types=String(t.emp_types||'').split(',').filter(Boolean);if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);return {req,types}}return _pcnRule37.apply(this,arguments)};
+const _pcnRule37=pcnRule;pcnRule=function(n){const t=pcnT37(n);if(pcnMay37(t)){const types=String(t.emp_types||'').split(',').filter(Boolean);if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);return {req:pcnCoRule37(t)==='Must change'?['after_company']:[],types}}if(t&&t.r_level!=null){const req=String(t.req_changes||'').split(',').filter(Boolean),types=String(t.emp_types||'').split(',').filter(Boolean);if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);return {req,types}}return _pcnRule37.apply(this,arguments)};
 
 /* ---------- UAT4 quick items ---------- */
 /* UAT4-13: "Manual Form" → "Input New Hire" */
