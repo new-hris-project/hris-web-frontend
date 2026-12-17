@@ -9,14 +9,14 @@
  const DT={};
  const me=()=>String((SRV.me||{}).employee_no||'');
  const LEGCITY=new WeakMap();
- const D=r=>DT[r]||(DT[r]={id:null,data:null,om:true,busy:0,err:'',rq:0,coll:{},tab:'trip',menu:null,raw:''});
+ const D=r=>DT[r]||(DT[r]={id:null,data:null,om:true,busy:0,err:'',rq:0,coll:{},open:{},tab:'trip',menu:null,raw:''});
  const load=(r,silent)=>{const s=D(r),id=s.id,q=s.rq=s.rq+1;if(!silent)s.busy=1;
   return btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(q!==s.rq||s.id!==id)return;const raw=JSON.stringify(j);if(silent&&raw===s.raw)return 'same';
     s.raw=raw;s.data=j.data||null;(s.data&&s.data.destinations||[]).forEach(l=>(l.transports||[]).forEach(x=>LEGCITY.set(x,{o:l.nama_origin_city,d:l.nama_destination_city})));s.om=!(j.is_office_management===false||j.is_office_management===0);s.err=s.data?'':'Business trip not found'},
    e=>{if(q!==s.rq)return;if(!silent||!s.data)s.err=e.message||'Business trip not found'}).then(x=>{if(q===s.rq){s.busy=0;if(x!=='same'&&S.v===r)render()}})};
  /* the other screen (or the other party) may have changed the trip meanwhile: a screen opened again reloads its trip quietly */
  window.addEventListener('hashchange',()=>Object.values(DT).forEach(s=>{s.stale=1}));
- window.btDetail=(r,id)=>{const s=D(r);if(String(s.id)!==String(id)){Object.assign(s,{id,data:null,err:'',coll:{},tab:'trip',menu:null,raw:'',stale:0});load(r)}
+ window.btDetail=(r,id)=>{const s=D(r);if(String(s.id)!==String(id)){Object.assign(s,{id,data:null,err:'',coll:{},open:{},tab:'trip',menu:null,raw:'',stale:0});load(r)}
   else if(s.stale&&s.data){s.stale=0;load(r,1)}return view(r)};
  window.btDetailReload=()=>{const r=S.v;if(DT[r]&&DT[r].id)load(r,1)};
  /* every action reloads the detail and, silently, the list (also when it fails: the trip may have changed) */
@@ -77,7 +77,7 @@
  const partner=x=>btYes(x.hotel_kerja_sama),noPrice=x=>partner(x)&&actPax(x).some(p=>issued(p)&&btEmpty(p.harga));
  const rowTitle=(x,h)=>h?'Hotel · '+(x.nama_hotel||x.hotel_lainnya||'-'):(x.nama_transport_type||'Transport')+' · '+route(x);
  /* the card and the Book form show the route in their own row, so the title of an airplane is only its type */
- const cardTitle=(x,h)=>!h&&isAir(x)?x.nama_transport_type||'Airplane':rowTitle(x,h);
+ const cardTitle=(x,h)=>h?rowTitle(x,h):x.nama_transport_type||(isAir(x)?'Airplane':'Transport');/* the route of a transport is in the From - To line (the user, 16-12-2026) */
  const rowWhen=(x,h)=>h?btD(x.check_in)+' - '+btD(x.check_out):btDTm(x.departure_at)+(btEmpty(x.return_at)?'':' · '+RET(x).toLowerCase()+' '+btDTm(x.return_at));
  /* the schedule the traveller asked for in an open reschedule (falls back to the current one) */
  const newWhen=(x,h)=>{const rs=x.after_issue_request,nv=(rs&&(rs.new_dates||rs.requested_values))||{},v=k=>btEmpty(nv[k])?x[k]:nv[k];
@@ -128,10 +128,10 @@
   if(!btEmpty(x.canceled_at)||String(x.status).toLowerCase()==='canceled')return ['Canceled','grey'];if(String(x.status).toLowerCase()==='refund')return ['Refunded','grey'];
   if(x.booking_cancellation)return ['Cancellation pending','red'];if(x.pending_change)return ['Change requested','amber'];if(x.after_issue_request)return ['Reschedule','amber'];
   if(!partner(x)&&x.confirmation_status==='needs_offer')return ['City changed · book again','red'];if(!partner(x)&&x.confirmation_status==='rejected')return ['Rejected · book again','red'];
-  if(direct(x))return canBook(t)?['Ready to issue','green']:['Not issued','grey'];
-  if(partner(x)&&booked(x))return actPax(x).some(p=>!issued(p))?['Guarantee Letter to send','blue']:noPrice(x)?['GL sent · price pending','amber']:['Issued','grey'];
+  if(direct(x))return canBook(t)?['Ready to issue','blue']:['Not issued','grey'];
+  if(partner(x)&&booked(x))return actPax(x).some(p=>!issued(p))?['Guarantee Letter to send','blue']:noPrice(x)?['GL sent · price pending','amber']:['Issued','green'];
   if(!booked(x))return ['Needs booking','blue'];if(x.confirmation_status==='pending')return ['Waiting for '+who,'amber'];
-  if(actPax(x).some(p=>!issued(p)))return ['Ready to issue','green'];return ['Issued','grey']};
+  if(actPax(x).some(p=>!issued(p)))return ['Ready to issue','blue'];return ['Issued','green']};
  const CONF={pending:'Waiting acceptance',confirmed:'Accepted',rejected:'Rejected, needs new offer',needs_offer:'City changed, needs new offer'};
  /* the label of a row in the booking progress (DinasBookingSummary) */
  const sumLabel=x=>{const st=String(x.status||'').toLowerCase();
@@ -185,11 +185,32 @@
   '.bt-q{flex:1 0 140px;padding:8px 10px;gap:8px}.bt-q .i{width:32px;height:32px;border-radius:9px}.bt-q .i svg{width:16px;height:16px}.bt-q .n{font-size:18px}.bt-q .l{font-size:12px;margin-top:2px}.bt-q .h{display:none!important}'+
   '.btd-acts{margin-left:0;width:100%}.btd-h .tt{font-size:15px}.btd-todo .it{flex-wrap:wrap}}'+
   '.btd-ct{font-size:13px;font-weight:700;color:#0F172A;margin:0 0 10px;display:flex;gap:8px;align-items:center}.btd-ap{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:6px 0;border-top:1px solid #F1F5F9}';
+  s.textContent+=
+  /* redesign (the user, 16-12-2026): a booking is a card that opens and closes; open it shows its steps, what to do now, then its data */
+  '.btv-hd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.btv-hd .x{flex:1 1 min(340px,calc(100% - 60px));min-width:0}.btv-hd .tt{font-size:17px;font-weight:700;color:#0F172A;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btv-hd .ac{display:flex;gap:6px;flex-wrap:wrap;min-width:0}'+
+  '.btv-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px 18px}.btv-g span{display:block;font-size:11.5px;color:#64748B;margin-bottom:1px}.btv-g b{display:block;font-size:12.5px;font-weight:600;color:#0F172A;line-height:1.45;overflow-wrap:anywhere}.btv-hd+.btv-g{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:14px;padding-top:12px;border-top:1px solid #EEF2F7}'+
+  '.btv-nx{border:1px solid #BFD3FE;background:#EFF5FF;border-radius:14px;padding:12px 14px}.btv-nx.q{border-color:#E2E8F0;background:#fff;color:#475569;font-size:12.5px;display:flex;gap:8px;align-items:center}.btv-nx>b{font-size:13px;color:#0F172A}.btv-nx .mut{display:block;font-size:12px;margin-top:6px}'+
+  '.btv-nx button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;width:100%;margin-top:8px;background:#fff;border:1px solid #DCE1EA;border-radius:10px;padding:9px 12px}.btv-nx button:hover{border-color:#2563EB}.btv-nx button:focus-visible{outline:2px solid #2563EB}.btv-nx button>span{flex:1;min-width:0;font-size:13px;font-weight:600;color:#0F172A}.btv-nx button small{display:block;font-size:12px;font-weight:400;color:#64748B}.btv-nx button em{font-style:normal;font-size:12px;font-weight:700;color:#1D4ED8;white-space:nowrap}'+
+  '.btv-lh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.btv-lh .btd-lh{flex:1;width:auto;min-width:200px}.btv-lh .ad{display:flex;gap:6px;flex:none}.btv-no{font-size:12.5px;color:#64748B;margin:10px 0 0}'+
+  '.btv-row{scroll-margin-top:72px;border:1px solid #DCE1EA;border-radius:14px;margin-top:10px;background:#fff}.btv-row.me{border-color:#93B4FB;box-shadow:0 0 0 1px #93B4FB}.btv-row.bad{border-color:#FECACA}.btv-row.off{opacity:.7}.btv-row.hit{animation:btvhit 1.6s ease-out}@keyframes btvhit{0%,40%{box-shadow:0 0 0 4px rgba(37,99,235,.35)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}@media(prefers-reduced-motion:reduce){.btv-row.hit{animation:none}}'+
+  '.btv-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px}.btv-top .btx-act{width:auto;margin-left:auto}.btd-file{max-width:100%;min-width:0}.btd-file svg{flex:none}.btd-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btd-fg,.btd-fg .fl{min-width:0;max-width:100%}.btv-h{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 min(290px,100%);min-width:0;display:flex;gap:12px;align-items:center}.btv-h:focus-visible{outline:2px solid #2563EB;outline-offset:4px;border-radius:8px}.btv-h .ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none}.btv-h .tx{flex:1;min-width:0}'+
+  '.btv-h .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:700;color:#0F172A}.btv-h .l{display:block;font-size:12.5px;color:#334155;margin-top:3px;line-height:1.45}.btv-h .l em{font-style:normal;color:#64748B}.btv-ch{color:#64748B;display:inline-flex;transition:transform .15s}.btv-ch.o{transform:rotate(180deg)}'+
+  '.btv-bd{border-top:1px solid #EEF2F7;padding:14px}.btv-bd>*+*{margin-top:14px}'+
+  '.btv-st{list-style:none;margin:0;padding:0;display:flex}.btv-st li{flex:1;min-width:0;position:relative;text-align:center;font-size:12px;color:#64748B;padding-top:30px;line-height:1.35}.btv-st li i{position:absolute;left:50%;top:0;margin-left:-12px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2px solid #CBD5E1;background:#fff;display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:700;color:#64748B;z-index:1}'+
+  '.btv-st li:before{content:"";position:absolute;top:11px;left:-50%;width:100%;height:2px;background:#E2E8F0}.btv-st li:first-child:before{display:none}.btv-st li.ok{color:#166534}.btv-st li.ok i{background:#16A34A;border-color:#16A34A;color:#fff}.btv-st li.ok:before,.btv-st li.cur:before{background:#16A34A}.btv-st li.cur{color:#1D4ED8;font-weight:700}.btv-st li.cur i{border-color:#2563EB;background:#2563EB;color:#fff}.btv-st li.cur.w{color:#92400E}.btv-st li.cur.w i{border-color:#D97706;background:#D97706}'+
+  '.btv-now{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:12px;padding:12px 14px;background:var(--nb);color:#0F172A}.btv-now .m{flex:1;min-width:180px;font-size:13px;font-weight:600;line-height:1.45}.btv-now .m small{display:block;font-size:11.5px;font-weight:700;color:var(--nc);margin-bottom:1px}.btv-now .b{display:flex;gap:6px}'+
+  '.btv-s h5{font-size:12.5px;font-weight:700;color:#0F172A;margin:0 0 8px}.btv-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:1180px){.btv-two{grid-template-columns:1fr}}.btv-two .btv-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}'+
+  '.btv-s table{width:100%;border-collapse:collapse;font-size:12.5px}.btv-s th{text-align:left;color:#64748B;font-weight:600;padding:6px 8px;white-space:nowrap}.btv-s td{padding:8px;border-top:1px solid #F1F5F9;vertical-align:middle}'+
+  '.btv-p{border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px}.btv-p+.btv-p{margin-top:8px}.btv-p .n{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:700;color:#0F172A}.btv-p .n .sp{flex:1}.btv-p .btv-g{margin-top:8px}.btv-p .btd-file{font-weight:500}.btv-car{background:#F8FAFC;border-radius:10px;padding:10px 12px;margin:0 0 8px}.btv-p .btv-car{margin:10px 0 0}'+
+  '.btv-mb{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;gap:4px;align-items:center;height:32px;padding:0 8px 0 11px;border:1px solid #DCE1EA;border-radius:9px;font-size:12.5px;font-weight:600;color:#334155;background:#fff}.btv-mb:hover{background:#F8FAFC}.btv-mb:focus-visible{outline:2px solid #2563EB}'+
+  '@media(max-width:640px){.btv-st{display:block}.btv-st li{display:flex;gap:8px;align-items:center;text-align:left;padding:0 0 8px}.btv-st li i{position:static;margin:0;flex:none}.btv-st li:before{display:none}}';
   document.head.appendChild(s)}
  const nt=(tone,icon,txt)=>{const c=BTTONE[tone];return '<div class="btd-note" style="color:'+c[0]+';background:'+c[1]+';border-color:'+c[2]+'">'+ic(icon,16)+'<span>'+txt+'</span></div>'};
  const kv=a=>'<div class="btd-kv">'+a.filter(z=>z&&!btEmpty(z[1])).map(([k,v])=>'<span>'+esc(k)+': <b>'+esc(v)+'</b></span>').join('')+'</div>';
+ /* label above value; empty values are left out */
+ const gv=a=>'<div class="btv-g">'+a.filter(z=>z&&!btEmpty(z[1])).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
  const menu=(r,key,items)=>{items=items.filter(Boolean);if(!items.length)return '';const s=D(r),open=s.menu===key;
-  return '<span class="bt-menu"><button type="button" class="bt-ib" data-act="btdm" data-id="'+esc(key)+'" aria-haspopup="menu" aria-expanded="'+open+'" title="More" aria-label="More actions">'+ic('dots',16)+'</button>'+
+  return '<span class="bt-menu"><button type="button" class="btv-mb" data-act="btdm" data-id="'+esc(key)+'" aria-haspopup="menu" aria-expanded="'+open+'" aria-label="More actions">More'+ic('chevD',14)+'</button>'+
    (open?'<div role="menu">'+items.map(([l,act,id,d,dis,tip])=>'<button type="button" role="menuitem" data-act="'+act+'" data-id="'+esc(id)+'"'+(d?' class="d"':'')+(dis?' disabled':'')+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(l)+'</button>').join('')+'</div>':'')+'</span>'};
  ACT.btdm=k=>{const s=D(S.v);s.menu=s.menu===k?null:k;render()};
  /* a click anywhere else closes the menu of a row */
@@ -208,10 +229,12 @@
   if(!t)return '<div class="bt-none">'+(s.err?'<div>'+esc(s.err)+'</div>':'<div role="status">Loading…</div>')+'</div>';
   t._golden=golden(t);const A=acc(r,t),om=r===BTOM;
   let h='<div class="btd" aria-busy="'+(s.busy?'true':'false')+'">'+header(r,t,A)+banner(t);
-  if(om){h+=pause(t,A,s)+todo(r,t,A)+'<div class="btd-tl">'+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('')||'<div class="btd-c mut">No routes</div>')+'</div>'}
+  if(om){h+=pause(t,A,s)+todo(r,t,A)+allBar(t,s)+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('')||'<div class="btd-c mut">No routes</div>')}
   else{h+=progress(t)+recTabs(s.tab,[['trip','Trip'],['pax','Passengers'],['rows','Transport & Hotel'+(()=>{const n=allRows(t,0).concat(allRows(t,1)).filter(x=>!rowOff(x)&&sumLabel(x)!=='Issued').length;return n?' ('+n+')':''})()]],'btdtab');
-   h+=s.tab==='pax'?paxCard(r,t,A):s.tab==='rows'?'<div class="btd-c">'+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('<hr style="border:0;border-top:1px solid #EEF2F7;margin:14px 0">')||'<div class="mut">No routes</div>')+'</div>':tripCards(r,t,A)}
+   h+=s.tab==='pax'?paxCard(r,t,A):s.tab==='rows'?allBar(t,s)+'<div class="btd-c">'+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('<hr style="border:0;border-top:1px solid #EEF2F7;margin:14px 0">')||'<div class="mut">No routes</div>')+'</div>':tripCards(r,t,A)}
   return h+'</div>'};
+ /* above the bookings: their number, and all open / all closed */
+ const allBar=(t,s)=>{const n=allRows(t,0).length+allRows(t,1).length;if(n<2)return '';return '<div style="display:flex;gap:6px;align-items:center;margin:2px 2px -4px"><b style="flex:1;font-size:13px;color:#0F172A">Bookings · '+n+'</b>'+B('Open all','btdall',{sm:1,id:1})+B('Close all','btdall',{sm:1,id:0})+'</div>'};
  ACT.btdtab=k=>{D(S.v).tab=k;render()};
  const header=(r,t,A)=>{const om=r===BTOM,stx=btStatusText(t),re=btReapproval(t),n=paxCount(t);
   const dates=btD(t.start_date)+' – '+btD(t.end_date)+(btYes(t.end_date_estimated)?' (estimated)':'');
@@ -223,12 +246,11 @@
   /* Close Trip: Office Management closes every trip in HRIS (employee, guest, candidate); the mobile app has no Finish trip (user, 12-12-2026) */
   if(om&&A.closeTrip&&canFinish(t))acts.push(started(t)?B('Close Trip','btdfin',{sm:1,i:'flag'}):'<span title="'+esc('Can be closed from '+btD(t.start_date))+'">'+B('Close Trip','btdfin',{sm:1,i:'flag',dis:1})+'</span>');
   if(om)acts.push(B('Trip details','btddet',{sm:1,i:'info'}));
-  acts.push('<button type="button" class="bt-ib" data-act="btdref" title="Refresh" aria-label="Refresh">'+ic('refresh',16)+'</button>');
   const name=btIsCand(t)?(t.candidate||{}).nama:t.nama_employee;
-  return '<div class="btd-c"><div class="btd-h">'+(om?'<div class="btd-av" aria-hidden="true">'+esc(initials(name))+'</div>':'')+'<div style="flex:1;min-width:220px">'+
-   '<div class="tt" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+esc(btTraveller(t))+btStatusChip(stx)+(re?(om?btPill('Waiting re-approval','amber'):'<span title="Waiting for re-approval after the requester changed it" style="color:#D97706;display:inline-flex">'+ic('replay',16)+'</span>'):'')+'</div>'+
-   '<div class="sb">'+esc(om?[t.id,routeLabel(t),dates,n+' passenger'+(n===1?'':'s'),t.nama_requester?'requested by '+t.nama_requester:''].filter(Boolean).join(' · '):routeLabel(t)+' · '+dates+' · '+t.id)+'</div></div>'+
-   '<div class="btd-acts">'+acts.join('')+'</div></div></div>'};
+  return '<div class="btd-c"><div class="btv-hd"><div class="btd-av" aria-hidden="true">'+esc(initials(name))+'</div><div class="x"><div class="tt">'+esc(btTraveller(t))+btStatusChip(stx)+
+   (re?(om?btPill('Waiting re-approval','amber'):'<span title="Waiting for re-approval after the requester changed it" style="color:#D97706;display:inline-flex">'+ic('replay',16)+'</span>'):'')+'</div>'+
+   (btEmpty(t.purpose)?'':'<div class="mut small" style="margin-top:3px">'+esc(t.purpose)+'</div>')+'</div><div class="ac">'+acts.join('')+'</div></div>'+
+   gv([['Trip no.',t.id],['Route',routeLabel(t)],['Travel dates',dates],['Passengers',String(n)],['Requested by',t.nama_requester]])+'</div>'};
  const banner=t=>{const a=[];if(t.status==='Rejected')a.push('Rejected '+btDTm(t.rejected_at)+' by '+(t.nama_rejected_by||'-')+': '+(t.rejected_reason||'-'));
   if(t.status==='Canceled')a.push('Canceled '+btDTm(t.canceled_at)+' by '+(t.nama_canceled_by||'-')+': '+(t.canceled_reason||'-'));
   const dr=(t.cancellation||{}).om_denied_reason;if(dr)a.push('Trip cancellation not possible: '+dr);
@@ -240,78 +262,88 @@
  const progress=t=>{const tr=allRows(t,0),ho=allRows(t,1);if(!canBook(t)&&!tr.concat(ho).some(booked))return '';
   const n=t.status==='Finished'?'':btClosed(t)?'Trip closed. OM must check any remaining supplier bookings.':!canBook(t)?'Waiting for trip approval, booking is paused.':'';
   return '<div class="btd-c" style="padding:12px 16px"><div class="btd-ct" style="margin:0">'+ic('ticket',16)+'Booking progress</div>'+kv([['Transport',summary(tr)],['Hotel',summary(ho)]])+(n?'<div class="mut small" style="margin-top:4px">'+esc(n)+'</div>':'')+'</div>'};
- /* the to-do of OM on this trip */
- const todo=(r,t,A)=>{const items=[];let waiting=0;
-  (t.destinations||[]).forEach(l=>[[0,l.transports],[1,l.hotels]].forEach(([h,rows])=>(rows||[]).forEach(x=>{const st=step(t,l,x,!!h,A);if(!st)return;if(st.wait){waiting++;return}if(st.k==='price'&&btYmd(new Date())<ymdOf(x.check_out))return;items.push({l,x,h:!!h,st})})));
-  if(!items.length&&!waiting)return '';
-  const it=items.map(({x,h,st})=>{const w=h?'hotel':isAir(x)?'flight':'transport',key=(h?1:0)+'|'+x.id;
-   const [tone,icon,ttl,btn]=st.k==='issue'?['green','taskok',st.msg,B(h?'Issue booking':isRent(x)?'Issue rental':'Issue ticket','btdiss',{sm:1,ok:1,id:key+'|'+st.p.id})]:
-    st.k==='gl'?['blue','out',st.msg,B('Guarantee Letter','btdgl',{sm:1,p:1,id:key})]:st.k==='price'?['amber','receipt',st.msg,B('Enter price','btdprc',{sm:1,p:1,id:key})]:
-    st.k==='book'&&needsOffer(x)?['red','replay','Book the '+w+' again',B('Book again','btdbook',{sm:1,p:1,id:key})]:
-    st.k==='book'?['blue','ticket',st.resch?'Book the new schedule':'Book the '+w,B('Book','btdbook',{sm:1,p:1,id:key})]:['amber',h?'bed':'info',st.msg,''];
-   const c=BTTONE[tone],det=x.confirmation_status==='rejected'&&note(x)?'Rejected: "'+note(x)+'"':st.resch?rowTitle(x,h)+' · new schedule '+newWhen(x,h):rowTitle(x,h)+' · '+rowWhen(x,h);
-   return '<div class="it" style="background:'+c[1]+';border-color:'+c[2]+'"><span style="color:'+c[3]+';display:inline-flex">'+ic(icon,18)+'</span><div class="tx"><b style="color:'+c[0]+'">'+esc(ttl)+'</b><span>'+esc(det)+'</span></div>'+btn+'</div>'}).join('');
-  return '<div class="btd-c btd-todo"><div class="btd-ct" style="margin:0">'+esc(items.length?'Your to-do on this trip · '+items.length:'Nothing to do on this trip right now')+'</div>'+it+
-   (waiting?'<p class="mut small" style="margin:8px 0 0">'+esc(waiting+(waiting===1?' item is':' items are')+' waiting for someone else. Each flight and hotel is answered on its own: a rejected one does not reopen the accepted ones.')+'</p>':'')+'</div>'};
+ /* the price of a partner hotel comes with its invoice: before the check-out day it is not work for today */
+ const early=(x,st)=>!!st&&st.k==='price'&&btYmd(new Date())<ymdOf(x.check_out);
+ /* what OM has to do on this trip: one line for each booking; a click opens its card, where the button is (one button for one action) */
+ const todo=(r,t,A)=>{const items=[];let waiting=0,all=0;
+  (t.destinations||[]).forEach(l=>[[0,l.transports],[1,l.hotels]].forEach(([h,rows])=>(rows||[]).forEach(x=>{if(!rowOff(x))all++;const open=!btClosed(t)&&!rowOff(x),rs=x.after_issue_request,C=x.capabilities||{};
+   let m='';if(open&&x.pending_change&&A.declineChange)m='Answer the change the requester asked for';else if(x.booking_cancellation&&A.cancel&&btYes(C.can_complete_booking_cancellation))m='Complete the cancellation with the supplier';else if(open&&rs&&rs.status==='waiting_om'&&A.book)m='Process the reschedule: check the new schedule with the supplier';
+   const st=m?{msg:m}:step(t,l,x,!!h,A);if(!st){if(open&&(x.booking_cancellation||x.pending_change||rs))waiting++;return}if(st.wait){waiting++;return}if(early(x,st))return;items.push({x,h:!!h,st})})));
+  const w=waiting?waiting+(waiting===1?' booking is':' bookings are')+' waiting for someone else. Each flight and hotel is answered on its own: a rejected one does not reopen the accepted ones.':'';
+  if(!items.length)return !all||btClosed(t)?'':'<div class="btv-nx q">'+ic(waiting?'hour':'taskok',16)+'<span>'+esc('Nothing for you to do on this trip right now. '+(w||(canFinish(t)?started(t)?'Close the trip when the traveller is back.':'The trip can be closed from '+btD(t.start_date)+'.':'')))+'</span></div>';
+  return '<div class="btv-nx"><b>'+esc(items.length===1?'Your next step':'Your next steps · '+items.length)+'</b>'+items.map(({x,h,st})=>'<button type="button" data-act="btdgo" data-id="'+esc((h?1:0)+'|'+x.id)+'">'+ic(h?'bed':isAir(x)?'plane':'car',18)+'<span>'+esc(st.msg)+'<small>'+esc(rowTitle(x,h)+' · '+(st.resch?'new schedule '+newWhen(x,h):rowWhen(x,h)))+'</small></span><em>Show ›</em></button>').join('')+
+   (w?'<span class="mut">'+esc(w)+'</span>':'')+'</div>'};
+ ACT.btdgo=key=>{const s=D(S.v),f=find(S.v,key);if(!f)return;s.open[key]=1;s.coll[f.l.id]=false;render();const e=document.querySelector('.btv-row[data-row="'+key+'"]');if(e){e.scrollIntoView({block:e.offsetHeight>innerHeight-180?'start':'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});e.classList.add('hit')}};
+ /* open or close one booking (id "key|1" / "key|0"), or every booking of the trip */
+ ACT.btdopen=id=>{const i=String(id).lastIndexOf('|');D(S.v).open[id.slice(0,i)]=+id.slice(i+1);render()};
+ ACT.btdall=v=>{const s=D(S.v);(s.data&&s.data.destinations||[]).forEach(l=>{if(+v)s.coll[l.id]=false;(l.transports||[]).forEach(x=>{s.open['0|'+x.id]=+v});(l.hotels||[]).forEach(x=>{s.open['1|'+x.id]=+v})});render()};
+ ACT.btdreal=key=>{const f=find(S.v,key);if(f&&window.btRealFor)window.btRealFor(f.h?'hotel':'transport',f.t.id)};
 
  /* ---------- a route with its rows ---------- */
  const leg=(r,t,l,A)=>{const s=D(r),om=r===BTOM,off=legOff(l),many=(t.destinations||[]).length>1,shut=many&&s.coll[l.id],key=String(l.id);
   const canAdd=A.edit&&!btClosed(t)&&!off&&canAddRows(t);
   const dates=btD(l.departure_date)+(btEmpty(l.return_date)?'':' - '+btD(l.return_date));
   const lmenu=!om&&A.editRoute&&!btClosed(t)&&!off?menu(r,'L'+l.id,[['Edit Route','btdled',key],['Cancel Route','btdlcx',key,1]]):'';
-  const head='<div style="display:flex;gap:8px;align-items:flex-start"><button type="button" class="btd-lh" '+(many?'data-act="btdcol" data-id="'+key+'" aria-expanded="'+!shut+'" title="'+(shut?'Expand route':'Collapse route')+'"':'aria-disabled="true" tabindex="-1"')+'>'+
-   '<span style="flex:1;min-width:0"><span class="rt">'+esc((om?'':'Route '+l.seq+': ')+(l.nama_origin_city||l.origin_city||'-')+' → '+(l.nama_destination_city||l.destination_city||'-'))+'</span>'+
-   '<span class="mut small" style="display:block;margin-top:2px">'+esc(dates)+(off?' '+btStatusChip('Canceled')+(l.canceled_reason?' '+esc(l.canceled_reason):''):'')+'</span></span>'+(many?'<span class="mut">'+ic(shut?'chevD':'chevU',16)+'</span>':'')+'</button>'+lmenu+'</div>';
+  const tr_=l.transports||[],ho_=l.hotels||[],noT=t.allow_ticket===0&&!tr_.length,noH=t.allow_hotel===0&&!ho_.length;
+  const add=canAdd&&!shut?'<span class="ad">'+(noT?'':B('+ Add Transport','btdaddt',{sm:1,id:key}))+(noH?'':B('+ Add Hotel','btdaddh',{sm:1,id:key}))+'</span>':'';
+  const head='<div class="btv-lh"><button type="button" class="btd-lh" '+(many?'data-act="btdcol" data-id="'+key+'" aria-expanded="'+!shut+'" title="'+(shut?'Expand route':'Collapse route')+'"':'aria-disabled="true" tabindex="-1"')+'>'+
+   '<span style="flex:1;min-width:0"><span class="rt">'+esc((om&&!many?'':'Route '+l.seq+': ')+(l.nama_origin_city||l.origin_city||'-')+' → '+(l.nama_destination_city||l.destination_city||'-'))+'</span>'+
+   '<span class="mut small" style="display:block;margin-top:2px">'+esc(dates)+(off?' '+btStatusChip('Canceled')+(l.canceled_reason?' '+esc(l.canceled_reason):''):'')+'</span></span>'+(many?'<span class="mut">'+ic(shut?'chevD':'chevU',16)+'</span>':'')+'</button>'+add+lmenu+'</div>';
   let body='';
   if(shut){const tr=l.transports||[],ho=l.hotels||[];body='<p class="mut small" style="margin:8px 0 0">'+esc(tr.length||ho.length?'Transport: '+summary(tr)+'  |  Hotel: '+summary(ho):'No transport or hotel on this route')+'</p>'}
-  else{const part=(h,rows)=>{const lab=h?'hotel':'transport';let o=rows.map(x=>rowCard(r,t,l,x,h,A)).join('');
-    if(canAdd||!rows.length)o+='<div class="btd-add"><span>'+esc(rows.length?'':'No '+lab+' requested for this route')+'</span>'+(canAdd?B('+ Add '+WHAT(h),h?'btdaddh':'btdaddt',{sm:1,id:key}):'')+'</div>';return o};
-   const tr=l.transports||[],ho=l.hotels||[];
-   body=!tr.length&&!ho.length&&!canAdd?'<p class="mut small" style="margin:8px 0 0">No transport or hotel on this route</p>':
-    (t.allow_ticket===0&&!tr.length?'':part(false,tr))+(t.allow_hotel===0&&!ho.length?'':part(true,ho))}
-  return om?'<div class="btd-leg'+(off?' off':'')+'"><span class="btx-n" aria-hidden="true">'+esc(l.seq)+'</span><div class="btd-c"'+(off?' style="opacity:.7"':'')+'>'+head+body+'</div></div>':
+  else{const none=[!tr_.length&&!noT?'transport':'',!ho_.length&&!noH?'hotel':''].filter(Boolean);
+   body=tr_.map(x=>rowCard(r,t,l,x,false,A)).join('')+ho_.map(x=>rowCard(r,t,l,x,true,A)).join('')+(none.length?'<p class="btv-no">'+esc('No '+none.join(' or ')+' requested for this route')+'</p>':'')}
+  return om?'<div class="btd-c"'+(off?' style="opacity:.7"':'')+'>'+head+body+'</div>':
    '<div'+(off?' style="opacity:.7"':'')+'>'+head+body+'</div>'};
  if(!IC.chevD)IC.chevD='<path d="m6 9 6 6 6-6"/>';if(!IC.chevU)IC.chevU='<path d="m18 15-6-6-6 6"/>';if(!IC.edit)IC.edit='<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';if(!IC.plane)IC.plane='<path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3 8l6.5 4-3 3-2.5-.5L2.5 16l3.5 1.5L7.5 21l1.5-1.5-.5-2.5 3-3 4 6.5z"/>';if(!IC.car)IC.car='<path d="M5 17h14v-5l-2-5H7l-2 5zM5 17v2M19 17v2M7 13h.01M17 13h.01"/>';
  ACT.btdcol=k=>{const s=D(S.v);s.coll[k]=!s.coll[k];render()};
 
  /* ---------- a row card (DinasLegCard._manageCard) ---------- */
- const rowCard=(r,t,l,x,h,A)=>{const key=(h?1:0)+'|'+x.id,off=rowOff(x)||legOff(l),cl=btClosed(t),bk=booked(x),[stl,stt]=rowState(t,x),st=step(t,l,x,h,A);
-  const tone=stt==='red'?'red':stt==='green'?'green':'grey',c=BTTONE[tone];
-  const border=btYes(x.out_of_range)?BTTONE.amber[2]:tone!=='grey'?c[2]:'#DCE1EA',icon=h?'bed':isAir(x)?'plane':'car';
-  const who='requester';
-  /* what was requested */
+const rowCard=(r,t,l,x,h,A)=>{const key=(h?1:0)+'|'+x.id,s=D(r),off=rowOff(x)||legOff(l),cl=btClosed(t),bk=booked(x),[stl,stt]=rowState(t,x),st=step(t,l,x,h,A);
+  const icon=h?'bed':isAir(x)?'plane':'car',who='requester',rq=requests(r,t,x,h,A),late=early(x,st),mine=!!st&&!st.wait&&!late,ap=actPax(x),iss=ap.length>0&&ap.every(issued),real=iss&&ap.every(p=>!btEmpty(p.tanggal_realisasi));
+  /* closed cards are the ones with nothing to do; a choice of the user wins */
+  const open=s.open[key]==null?mine||!!rq||!off&&!cl&&needsOffer(x)&&!partner(x):!!s.open[key];
+  const tone=real&&!off&&stt==='green'?'green':stt,c=BTTONE[tone]||BTTONE.grey,btn=mainBtn(t,x,h,st,key);
+  /* the two lines that tell the booking without opening it */
+  const num=[...new Set(ap.filter(issued).map(p=>h?p.nomor_booking:p.nomor_tiket).filter(v=>!btEmpty(v)))],sum=ap.filter(p=>!btEmpty(p.harga)).reduce((a,p)=>a+(+p.harga||0)+(+p.harga_tambahan||0),0);
+  const l1=h?btD(x.check_in)+' – '+btD(x.check_out)+(btEmpty(x.jumlah_kamar)?'':' · '+x.jumlah_kamar+' room'+(+x.jumlah_kamar===1?'':'s')):route(x)+(btEmpty(x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text)?'':' · '+(x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text));
+  const l2=[h?'':DEP(x)+' '+btDTm(x.departure_at)+(btEmpty(x.return_at)?'':' · '+RET(x)+' '+btDTm(x.return_at)),!open&&num.length?(h?'Booking no. ':isRent(x)?'Rental no. ':'Ticket no. ')+num.join(', '):'',!open&&sum?btRp(sum).replace(/ /g,'\u00a0'):''].filter(Boolean).join(' · ');
+  let o='<div class="btv-row'+(off&&!bk||cl&&!bk?' off':'')+(mine&&!off?' me':stt==='red'?' bad':'')+'" data-row="'+esc(key)+'"><div class="btv-top"><button type="button" class="btv-h" data-act="btdopen" data-id="'+esc(key+'|'+(open?0:1))+'" aria-expanded="'+open+'" title="'+(open?'Hide the details':'Show the details')+'"><span class="ico" style="background:'+c[1]+';color:'+c[3]+'">'+ic(icon,20)+'</span><span class="tx">'+
+   '<span class="t">'+esc(cardTitle(x,h))+btPill(real&&stl==='Issued'?'Issued and realised':stl,stt)+(btYes(x.out_of_range)?'<span title="Dates are outside the trip dates, please adjust this row" style="color:#D97706;display:inline-flex">'+ic('warn',16)+'</span>':'')+'</span><span class="l">'+esc(l1)+(l2?'<br><em>'+esc(l2)+'</em>':'')+'</span></span><span class="btv-ch'+(open?' o':'')+'" aria-hidden="true">'+ic('chevD',18)+'</span></button>'+
+   '<div class="btx-act">'+(open?'':btn)+rowMenu(r,t,l,x,h,A,key)+'</div></div>';
+  if(!open)return o+(btEmpty(x.canceled_reason)?'':'<p class="small" style="color:#B91C1C;margin:0;padding:0 14px 12px 66px">Canceled: '+esc(x.canceled_reason)+'</p>')+'</div>';
+  o+='<div class="btv-bd">';
+  if(!off)o+=tracker(t,x,h,st);
+  /* what to do now: the only place of the main button while the card is open */
+  const now=(tone,small,msg,b)=>'<div class="btv-now" style="--nb:'+BTTONE[tone][1]+';--nc:'+BTTONE[tone][0]+'"><div class="m"><small>'+esc(small)+'</small>'+esc(msg)+'</div>'+(b?'<div class="b">'+b+'</div>':'')+'</div>';
+  if(st)o+=st.wait?now('amber','Waiting',st.msg):late?now('grey','Later','Enter the price when the hotel invoice arrives',btn):now('blue','Your next step',st.msg,btn||(st.k==='rooms'&&A.assignRoom&&(x.rooms||[]).length?B('Set room type','btdrme',{sm:1,p:1,id:key+'|'+x.rooms.findIndex(z=>btEmpty(z.kode_room_type))}):''));
+  else if(iss&&!off&&!rq&&A.om)o+=real?now('green','Done','Issued and realised. The cost is in the Purchase Report.'):cl?'':now('grey','Last step','Confirm the final cost of this '+(h?'hotel':isRent(x)?'rental':'ticket')+' in the Realization tab',B('Open Realization','btdreal',{sm:1,id:key}));
+  if(needsOffer(x)&&!partner(x)){const lo=h?[x.nama_room_type,x.nama_travel_agent||x.travel_agent_text].filter(v=>!btEmpty(v)).join(' · '):[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ');
+   o+='<div>'+nt('red','undo',esc(x.confirmation_status==='needs_offer'?'A city changed: send a new offer.':'Rejected by the '+who+(note(x)?': "'+note(x)+'"':'.'))+(lo?'<br>Last offer: '+esc(lo):''))+'</div>'}
+  if(!btEmpty(x.canceled_reason))o+='<p class="small" style="color:#B91C1C;margin:6px 0 0">Canceled: '+esc(x.canceled_reason)+'</p>';
+  const rn=doneCancel(x,A)+rsNote(x);if(rn)o+='<div>'+rn+'</div>';
+  if(rq)o+='<div>'+rq+'</div>';
+  /* what the traveller asked for */
   let req;
   if(h){const rm=x.rooms||[];req=[['Stay',btD(x.check_in)+' - '+btD(x.check_out)],['Rooms',x.jumlah_kamar]];
    if(!rm.length&&!btEmpty(x.kode_room_type))req.push(['Room type',(x.nama_room_type||'not confirmed')+' (requested: '+(x.nama_room_type_requested||'-')+')']);
    if(!rm.length&&x.breakfast_included!=null)req.push(['Breakfast',(btYes(x.breakfast_included)?'Yes':'No')+' (requested: '+(x.breakfast_requested==null?'-':btYes(x.breakfast_requested)?'Yes':'No')+')']);
-   else if(x.breakfast_requested!=null)req.push(['Breakfast requested',btYes(x.breakfast_requested)?'Yes':'No']);
-   if(x.smoking_requested!=null)req.push(['Smoking requested',btYes(x.smoking_requested)?'Smoking':'Non-smoking']);req.push(['Note',x.deskripsi])}
-  else req=[[isAir(x)?'Airport':'From - To',route(x)],[isAir(x)?'Airline':'Provider',x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text]];
-  /* the schedule of a transport has its own line */
-  const when=h?[]:[[DEP(x),btDTm(x.departure_at)],[RET(x),btEmpty(x.return_at)?'':btDTm(x.return_at)],['Note',x.deskripsi]];
-  let o='<div class="btx-row" style="border-color:'+border+(off&&!bk||cl&&!bk?';opacity:.7':'')+'"><div class="btx-top"><span class="ico" style="background:'+c[1]+';color:'+c[3]+'">'+ic(icon,20)+'</span><div style="flex:1;min-width:0">'+
-   '<div class="rt">'+esc(cardTitle(x,h))+btPill(stl,stt)+(btYes(x.out_of_range)?'<span title="Dates are outside the trip dates, please adjust this row" style="color:#D97706;display:inline-flex">'+ic('warn',16)+'</span>':'')+'</div>'+kv(req)+(h?'':kv(when));
-  if(needsOffer(x)&&!partner(x)){const lo=h?[x.nama_room_type,x.nama_travel_agent||x.travel_agent_text].filter(v=>!btEmpty(v)).join(' · '):[x.nama_operator,x.flight_number].filter(v=>!btEmpty(v)).join(' ');
-   o+='<div style="margin-top:8px">'+nt('red','undo',esc(x.confirmation_status==='needs_offer'?'A city changed: send a new offer.':'Rejected by the '+who+(note(x)?': "'+note(x)+'"':'.'))+(lo?'<br>Last offer: '+esc(lo):''))+'</div>'}
-  if(!btEmpty(x.canceled_reason))o+='<p class="small" style="color:#B91C1C;margin:6px 0 0">Canceled: '+esc(x.canceled_reason)+'</p>';
-  o+=doneCancel(x,A);o+=rsNote(x);
-  o+='</div><div class="btx-act">'+mainBtn(t,x,h,st,key)+rowMenu(r,t,l,x,h,A,key)+'</div></div>';
-  /* requests and the waiting note go under the row header at full width (not squeezed next to the buttons) */
-  const rq=requests(r,t,x,h,A)+(st&&(st.wait||st.k==='rooms')?'<div style="margin-top:8px">'+nt(st.wait?'grey':'amber',st.wait?'hour':'info',esc(st.msg))+'</div>':'');
-  if(rq)o+='<div class="btx-rq">'+rq+'</div>';
-  /* the lower sections */
+   else if(x.breakfast_requested!=null)req.push(['Breakfast',btYes(x.breakfast_requested)?'Yes':'No']);
+   if(x.smoking_requested!=null)req.push(['Smoking',btYes(x.smoking_requested)?'Smoking':'Non-smoking']);req.push(['Note',x.deskripsi])}
+  else req=[[isAir(x)?'Airport':'From - To',route(x)],[isAir(x)?'Airline':'Provider',x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text],[DEP(x),btDTm(x.departure_at)],[RET(x),btEmpty(x.return_at)?'':btDTm(x.return_at)],['Note',x.deskripsi]];
+  const sec=(ttl,body)=>'<div class="btv-s"><h5>'+ttl+'</h5>'+body+'</div>';
   /* a rental car issued without a booking has only its provider here, which the row header already shows */
   const rentOnly=isRent(x)&&btEmpty(x.tanggal_pesan)&&!(x.booking_files||[]).length&&btEmpty(x.booking_file_path)&&!CONF[x.confirmation_status];
-  if(!rentOnly&&(bk||!btEmpty(x.tanggal_pesan)))o+='<div class="btd-sec"><h5>'+(isRent(x)?'Rental':'Booking')+'</h5>'+bookingSec(r,t,x,h,A,key)+'</div>';
-  if(h)o+='<div class="btd-sec"><h5>Rooms</h5>'+roomsSec(r,t,l,x,A,key)+'</div>';
-  if(bk||actPax(x).some(issued))o+='<div class="btd-sec"><h5>'+(h?'Guests':isRent(x)?'Passengers':'Passengers &amp; tickets')+'</h5>'+paxTable(r,t,l,x,h,A,key)+'</div>';
-  if(!off)o+=tracker(t,x,h);
-  return o+'</div>'};
- const mainBtn=(t,x,h,st,key)=>{if(!st||st.wait||st.k==='rooms')return '';
+  const bks=!rentOnly&&(bk||!btEmpty(x.tanggal_pesan))?sec(isRent(x)?'Rental':'Booking',bookingSec(r,t,x,h,A,key)):'';
+  o+=bks?'<div class="btv-two">'+sec('Request',gv(req))+bks+'</div>':sec('Request',gv(req));
+  if(h)o+=sec('Rooms',roomsSec(r,t,l,x,A,key));
+  if(bk||ap.some(issued))o+=sec(h?'Guests':isRent(x)?'Passengers':'Passengers &amp; tickets',paxTable(r,t,l,x,h,A,key));
+  return o+'</div></div>'};
+  const mainBtn=(t,x,h,st,key)=>{if(!st||st.wait||st.k==='rooms')return '';
   if(st.k==='confirm')return B('Reject','btdrej',{sm:1,id:key})+B('Accept','btdacc',{sm:1,ok:1,id:key});
-  if(st.k==='issue')return B(st.repl?'Issue replacement':h?'Issue booking':isRent(x)?'Issue rental':'Issue ticket','btdiss',{sm:1,ok:1,id:key+'|'+st.p.id});
+  if(st.k==='issue')return B(st.repl?'Issue replacement':h?'Issue booking':isRent(x)?'Issue rental':'Issue ticket','btdiss',{sm:1,p:1,id:key+'|'+st.p.id});
   if(st.k==='gl')return B('Preview / Send GL','btdgl',{sm:1,p:1,id:key});
-  if(st.k==='price')return B('Enter price','btdprc',{sm:1,p:1,id:key});
+  if(st.k==='price')return B('Enter price','btdprc',{sm:1,p:!early(x,st),id:key});
   return B(needsOffer(x)?'Book again':booked(x)&&!x.after_issue_request?'Re-Book':x.after_issue_request?'Book new schedule':'Book '+whatOf(x,h),'btdbook',{sm:1,p:1,id:key})};
  const rowMenu=(r,t,l,x,h,A,key)=>{if(btClosed(t)||rowOff(x)||legOff(l))return '';const C=x.capabilities||{},W=WHAT(h),bk=booked(x);
   return menu(r,'R'+key,[
@@ -322,12 +354,12 @@
    !A.om&&A.refund&&bk&&!x.booking_cancellation?['Request Refund','btdrfd',key]:null,
    A.om&&A.cancel&&btYes(C.can_request_booking_cancellation)?['Request Supplier Cancellation','btdscq',key]:null,
    A.cancelRow&&!bk&&!actPax(x).some(issued)?['Cancel '+W,'btdcxr',key,1]:null])};
- const tracker=(t,x,h)=>{const bk=booked(x)&&!needsOffer(x),acc_=bk&&['confirmed','legacy_exempt'].includes(x.confirmation_status),ap=actPax(x),n=ap.filter(issued).length,
+ const tracker=(t,x,h,st)=>{const bk=booked(x)&&!needsOffer(x),acc_=bk&&['confirmed','legacy_exempt'].includes(x.confirmation_status),ap=actPax(x),n=ap.filter(issued).length,
    iss=acc_&&ap.length>0&&n===ap.length,real=iss&&ap.every(p=>!btEmpty(p.tanggal_realisasi));
   const lab=h?'Issue booking':isRent(x)?'Issue rental':'Issue ticket',steps=(isRent(x)?[]:[[needsOffer(x)?'Book again':'Book',bk],['Requester accepts',acc_]]).concat([[n>0&&n<ap.length?lab+' '+n+' of '+ap.length:lab,iss],['Realised',real]]);
   if(h&&partner(x))steps.splice(0,steps.length,['Guarantee Letter sent',bk&&ap.length>0&&n===ap.length],['Price from invoice',n===ap.length&&n>0&&!noPrice(x)],['Realised',real]);
   let cur=steps.findIndex(z=>!z[1]);
-  return '<div class="btd-trk" aria-label="Steps">'+steps.map(([l_,ok],i)=>'<span class="'+(ok?'k-ok':i===cur?'k-cur':'k-no')+'"><i aria-hidden="true"></i>'+esc(l_)+'</span>').join('')+'</div>'};
+  return '<ol class="btv-st" aria-label="Steps">'+steps.map(([l_,ok],i)=>'<li class="'+(ok?'ok':i===cur?'cur'+(st&&st.wait?' w':''):'')+'"'+(i===cur?' aria-current="step"':'')+'><i aria-hidden="true">'+(ok?ic('check',13):i+1)+'</i>'+esc(l_)+'</li>').join('')+'</ol>'};
 
  /* the requests on a row: requested change, supplier cancellation, reschedule */
  const CHL={kode_transport_type:'Transport type',kode_operator_requested:'Provider',operator_requested_text:'Provider',origin_location:'From',origin_text:'From',destination_location:'To',destination_text:'To',
@@ -374,7 +406,7 @@
   a.push(['Order date',btEmpty(x.tanggal_pesan)?'':btD(x.tanggal_pesan)]);if(booked(x)&&!isRent(x))a.push([partner(x)?'GL sent':'Booked',btDTm(x.booking_at)+(x.nama_booking_by?' by '+x.nama_booking_by:'')]);
   if(booked(x)&&CONF[x.confirmation_status])a.push(['Requester',CONF[x.confirmation_status]]);
   if(!A.om&&x.confirmation_status==='rejected'&&note(x))a.push(['Rejection reason',note(x)]);
-  let o=kv(a);
+  let o=gv(a);
   const F=x.booking_files||[];
   if(A.viewFile&&F.length){const G=[];F.forEach(f=>{const g=G.find(z=>z.u===(f.upload||f.group+'|'+f.uploaded_at));if(g)g.f.push(f);else G.push({u:f.upload||f.group+'|'+f.uploaded_at,g:f.group,at:f.uploaded_at,f:[f]})});
    o+=G.map((g,i)=>{const last=i===G.length-1,dd=btDate(g.at),when=dd?' · '+btD(g.at,0)+' '+String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0'):'';
@@ -402,21 +434,23 @@
   return L.some(f=>f.file_path===p.file_path)?L:[{file_path:'',file_name:'Current ticket'}].concat(L.map(f=>Object.assign({},f,{file_name:f.file_name+' (earlier)'})))};
  /* the passengers of a row with their tickets */
  const paxTable=(r,t,l,x,h,A,key)=>{const P=x.passengers||[];if(!P.length)return '<p class="mut small" style="margin:0">No passengers</p>';
-  const fee=P.some(p=>!btEmpty(p.biaya_reschedule)||!btEmpty(p.biaya_refund));
-  const head=['Passenger',h?'Booking No.':isRent(x)?'Rental No.':'Ticket No.','Price','Status','Issued','Media / Payment'].concat(fee?['Reschedule / Refund']:[]).concat(['']);
-  const rows=P.map(p=>{const pk=key+'|'+p.id,iss=issued(p),files=tfiles(p);
+  const car=p=>RENTF.map(([k,l_])=>[l_,p[k]]).concat([['Notes',p.rental_catatan]]),sig=p=>JSON.stringify(car(p).map(z=>z[1]||'')),drv=p=>isRent(x)&&issued(p)&&!btEmpty(p.rental_nama_driver),C_=P.filter(drv);
+  /* one car for everyone: its data is shown once */
+  const one=C_.length>1&&C_.every(p=>sig(p)===sig(C_[0]));
+  return (one?'<div class="btv-car">'+gv(car(C_[0]))+'</div>':'')+P.map(p=>{const pk=key+'|'+p.id,iss=issued(p),files=tfiles(p);
    const hint=rowOff(x)||legOff(l)?'This row has been canceled':!canBook(t)?'Trip is not approved yet':!booked(x)&&!direct(x)?'Book this row first':issueDenied(x);
    const rs=x.after_issue_request,repl=rs&&rs.status==='issuing';
-   const items=[];if(A.viewFile)files.forEach(f=>items.push([files.length===1?'View file':'View '+f.file_name,'btdfile',(h?'issued_hotel':'issued_transport')+'|'+p.id+'|'+(f.file_path||'')]));
+   const items=[];
    /* a passenger not issued yet has no menu: the Issue button of the card does it (the user, 16-12-2026) */
    if(A.issue&&iss&&!partner(x))items.push([repl?'Issue replacement':'Re-Issue','btdiss',pk,0,!!hint||p.passenger_removed,hint||'']);
+   if(A.issue&&iss&&isRent(x))items.push(['Additional price','btdxpr',pk]);
    if(A.issue&&iss)items.push(['Reschedule / refund fees','btdfee',pk]);
-   return '<tr><td'+(p.passenger_removed?' style="text-decoration:line-through"':'')+'>'+esc((p.nama||'-')+tag(t,p))+'</td><td>'+esc((h?p.nomor_booking:p.nomor_tiket)||'-')+'</td><td>'+(btEmpty(p.harga)?partner(x)&&iss?'<span class="mut">After invoice</span>':'-':esc(btRp(p.harga)))+'</td>'+
-    '<td>'+btStatusChip(p.passenger_removed?'Canceled':iss?'Issued':'Pending')+'</td><td>'+(iss?esc(btDTm(p.issued_at))+'<br><span class="mut">'+esc(p.nama_issued_by||'')+'</span>':'-')+'</td>'+
-    '<td>'+esc([p.nama_dinas_media,p.nama_dinas_metode_pembayaran,p.nama_dinas_kelas_maskapai].filter(v=>!btEmpty(v)).join(' · ')||'-')+'</td>'+
-    (fee?'<td>'+esc([btEmpty(p.biaya_reschedule)?'':'Resch. '+btRp(p.biaya_reschedule),btEmpty(p.biaya_refund)?'':'Refund '+btRp(p.biaya_refund),p.catatan_biaya||''].filter(Boolean).join(' · ')||'-')+'</td>':'')+
-    '<td style="text-align:right;position:sticky;right:0;background:#fff">'+menu(r,'P'+pk,items)+'</td></tr>'}).join('');
-  return '<div style="overflow-x:auto"><table style="min-width:'+(fee?860:700)+'px"><thead><tr>'+head.map(z=>'<th>'+esc(z)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'};
+   const fl=A.viewFile?files.map(f=>'<button type="button" class="btd-file" title="'+esc(f.file_name||'file')+'" data-act="btdfile" data-id="'+esc((h?'issued_hotel':'issued_transport')+'|'+p.id+'|'+(f.file_path||''))+'">'+ic('clip',13)+'<span>'+esc(files.length===1?'View file':f.file_name||'file')+'</span></button>').join(' '):'';
+   return '<div class="btv-p"><div class="n"><span'+(p.passenger_removed?' style="text-decoration:line-through"':'')+'>'+esc((p.nama||'-')+tag(t,p))+'</span>'+(p.passenger_removed?btPill('Canceled','red'):iss?btPill('Issued','green'):btPill('Not issued yet','grey'))+'<span class="sp"></span>'+fl+menu(r,'P'+pk,items)+'</div>'+
+    (iss||!btEmpty(p.harga)||!btEmpty(h?p.nomor_booking:p.nomor_tiket)?gv([[h?'Booking No.':isRent(x)?'Rental No.':'Ticket No.',h?p.nomor_booking:p.nomor_tiket],['Price',btEmpty(p.harga)?partner(x)&&iss?'After invoice':'Not entered yet':btRp(p.harga)],isRent(x)?['Additional Price',btEmpty(p.harga_tambahan)?'':btRp(p.harga_tambahan)]:null,
+     ['Reschedule fee',btEmpty(p.biaya_reschedule)?'':btRp(p.biaya_reschedule)],['Refund',btEmpty(p.biaya_refund)?'':btRp(p.biaya_refund)],['Fee note',p.catatan_biaya],
+     ['Media / Payment',[p.nama_dinas_media,p.nama_dinas_metode_pembayaran,p.nama_dinas_kelas_maskapai].filter(v=>!btEmpty(v)).join(' · ')],['Issued',iss?btDTm(p.issued_at)+(p.nama_issued_by?' by '+p.nama_issued_by:''):'']]):'')+
+    (drv(p)&&!one?'<div class="btv-car">'+gv(car(p))+'</div>':'')+'</div>'}).join('')};
 
  /* ---------- Trip details (dialog in the OM screen, tabs in the requester screen) ---------- */
  const kvg=a=>'<div class="btd-kvg">'+a.filter(z=>z&&!btEmpty(z[1])).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
@@ -445,7 +479,6 @@
  ACT.btddet=()=>{D(S.v).dtab='trip';openModal({k:'btdet'})};
  ACT.btddt=k=>{D(S.v).dtab=k;render()};
  /* Refresh of a trip detail only; on the Business Trip Dashboard and Purchase Report (99-hris-bt-dash.js) Refresh keeps its own action */
- /* Refresh detail trip saja; Dashboard/Purchase Report (99) punya aksi sendiri btdashref (fix 12-12-2026) */ ACT.btdref=function(){const r=S.v;if(!DT[r]||!DT[r].id)return;load(r);if(window.btReload)window.btReload(r,1)};
  {const _m101=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='btdet')return _m101();const r=S.v,s=D(r),t=s.data;if(!t)return _m101();const A=acc(r,t);
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto;background:#F8FAFC">'+
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="mdt" style="font-size:18px;font-weight:700;margin:0;flex:1">'+esc('Trip details · '+btTraveller(t))+'</h2><button type="button" class="bt-ib" data-act="btdetx" title="Close" aria-label="Close">'+ic('xx',16)+'</button></div>'+
@@ -480,7 +513,7 @@
 
  /* ---------- form helpers ---------- */
  const digits=v=>String(v==null?'':v).replace(/[^\d]/g,'');
- const rp=(k,l,req,msg)=>({k,l,t:'text',req,ph:'Rp',msg:msg||(req?'Invalid price':undefined),chk:v=>btEmpty(String(v[k]||'').trim())||/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v[k]))?'':'Invalid price'});
+ const rp=(k,l,req,msg)=>({k,l,t:'text',rp:1,max:20,req,ph:'Rp',msg:msg||(req?'Invalid price':undefined),chk:v=>btEmpty(String(v[k]||'').trim())||/^[\d.,\s]*\d[\d.,\s]*$/.test(String(v[k]))?'':'Invalid price'});
  const files64=async a=>Promise.all((a||[]).map(async f=>{const x=await recFile64(f);return {file:x.content,file_name:x.name}}));
  const agentF=list=>[{k:'agent',l:'Travel Agent',t:'sel',opts:()=>[['__other','Other (type it yourself)']].concat(list.map(z=>[z.kode,z.nama+'  ('+z.kode+')']))},
   {k:'travel_agent_text',l:'Travel Agent name',t:'text',max:150,req:1,msg:'Travel Agent name is required',show:v=>v.agent==='__other'}];
@@ -508,7 +541,7 @@
   const top=()=>{let o='<p class="small" style="margin:0 0 8px;font-weight:700;color:'+(no?'#B91C1C':'#1D4ED8')+'">'+esc(eyebrow)+'</p>';
    if(no)o+=nt('red','undo',x.confirmation_status==='needs_offer'?'A city of this route changed, so the last offer no longer fits.':'Why the '+who+' rejected the last offer'+(note(x)?'<br>"'+esc(note(x))+'"':''));
    others.forEach(z=>{const zh=(l.hotels||[]).includes(z);o+='<div style="margin-top:6px">'+nt('green','taskok',esc(rowTitle(z,zh)+(!zh&&isRent(z)?' stays as issued.':' stays accepted.')+(!h&&zh?' Check-in is '+btD(z.check_in)+': keep the new schedule in line with it.':h&&!zh?' The flight / transport is on '+btDTm(z.departure_at)+'.':'')))+'</div>'});
-   const rq=h?[['Stay',btD(x.check_in)+' - '+btD(x.check_out)],['Rooms',x.jumlah_kamar],['Room type',x.nama_room_type_requested]]:[[isAir(x)?'Airport':'Route',route(x)],['Departure',btDTm(x.departure_at)],[isAir(x)?'Airline':'Provider',x.nama_operator_requested||x.operator_requested_text]];
+   const rq=h?[['Stay',btD(x.check_in)+' - '+btD(x.check_out)],['Rooms',x.jumlah_kamar],['Room type',x.nama_room_type_requested]]:[[isAir(x)?'Airport':'Route',route(x)],['Departure',btDTm(x.departure_at)]].concat(rs||btEmpty(x.return_at)?[]:[['Return',btDTm(x.return_at)]],[[isAir(x)?'Airline':'Provider',x.nama_operator_requested||x.operator_requested_text]]);
    /* booking a reschedule: the traveller asked for a new schedule, show it next to the current one */
    const nv=(rs&&(rs.new_dates||rs.requested_values))||{},to=(a,b,f)=>btEmpty(b)||String(a)===String(b)?f(a):f(a)+' → '+f(b);
    if(rs&&h)rq[0]=['Stay',to(ymdOf(x.check_in),nv.check_in,btD)+' - '+to(ymdOf(x.check_out),nv.check_out,btD)];
@@ -528,7 +561,7 @@
    hint:rebook?'PDF / JPG / PNG / WEBP (optional, keeps the current file)':'PDF / JPG / PNG / WEBP'});
   const d=Object.assign({kode_operator:x.kode_operator||x.kode_operator_requested||'',
    tanggal_pesan:btYmd(new Date())},agentInit(x),!h&&!isAir(x)?provInit(x):{});
-  form({t:cardTitle(x,h),sub:rowWhen(x,h)+' · '+btTraveller(t),w:600,F,d,top,ok:no?'Send new offer':rebook?'Re-Book':'Book '+w,
+  form({t:!h&&isAir(x)?(no?'Book flight again':rs?'Book new flight schedule':rebook?'Re-Book flight':'Book flight'):rowTitle(x,h),sub:rowWhen(x,h)+' · '+btTraveller(t),w:600,F,d,top,ok:no?'Send new offer':rebook?'Re-Book':'Book '+w,
    extra:()=>'<div class="bt-sum" style="grid-template-columns:1fr;margin:12px 0 0"><div style="font-size:11px;font-weight:700;color:#64748B">WHAT HAPPENS NEXT</div><div style="font-size:12.5px">1. The '+who+' gets this offer and accepts or rejects it.<br>2. Once accepted, you issue the '+(h?'booking':'ticket')+' and enter the price.</div></div>'+
     '<p class="mut small" style="margin:8px 0 0">The '+who+' answers this '+w+' only.</p>',
    go:async v=>{const fl=await files64(v.files),b=Object.assign({id:x.id},agentBody(v));
@@ -537,13 +570,12 @@
     b.files=fl;return sendR(r,'PATCH',h?'book_dinas_hotel':'book_dinas_transport')(b)}})});
 
  /* ---------- 3.1b Guarantee Letter of a partner hotel: preview, then send it to the hotel (15-12-2026) ---------- */
- const glDoc=async(v,files,x,g)=>{const f=files.tanda_tangan,b={id:x.id,sent_count:g.sent_count};['email','no_telp','no_hp','laundry','catatan'].forEach(k=>b[k]=String(v[k]||'').trim());
-  if(f)b.tanda_tangan=(await files64([f]))[0].file;return b};
+ const glDoc=(v,x,g)=>{const b={id:x.id,sent_count:g.sent_count};['email','no_telp','no_hp','laundry','catatan'].forEach(k=>b[k]=String(v[k]||'').trim());return b};
  let GLF=null;
  ACT.btdgl=key=>srvWork('Loading…',async()=>{const r=S.v,f=find(r,key);D(r).menu=null;if(!f)return;const {t,x}=f;let g;try{g=(await btApi('GET','dinas_hotel_gl?id='+enc(x.id))).data}catch(e){btOops(e);return}
-  const files={},me=GLF={x,g,files,v:null,url:''},rs=g.mode==='reschedule',again_=g.mode==='resend';
+  const me=GLF={x,g,v:null},rs=g.mode==='reschedule',again_=g.mode==='resend';
   const rooms=Object.entries((x.rooms||[]).reduce((a,z)=>{const k=(z.nama_room_type||z.kode_room_type||'-')+', '+(btYes(z.smoking_room)?'smoking':'non-smoking')+(btYes(z.breakfast_included!=null?z.breakfast_included:x.breakfast_requested)?', breakfast':'');a[k]=(a[k]||0)+1;return a},{})).map(([k,n])=>n+' × '+k).join('; ');
-  const top=()=>'<div class="bt-sum" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+[['GL No.',g.no_gl||'Made when sent'],['Stay',btD(g.check_in)+' - '+btD(g.check_out)+(rs?' (new dates)':'')],['Rooms',rooms],['Guests',(g.tamu||[]).join(', ')],['Company',g.nama_perusahaan],['Signed by',[g.nama,g.jabatan].filter(Boolean).join(' · ')]]
+  const top=()=>'<div class="bt-sum" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+[['GL No.',g.no_gl||'Made when sent'],['Stay',btD(g.check_in)+' - '+btD(g.check_out)+(rs?' (new dates)':'')],['Rooms',rooms],['Guests',(g.tamu||[]).join(', ')],['Company',g.nama_perusahaan],['Contact person',[g.nama,g.jabatan].filter(Boolean).join(' · ')]]
     .map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(btEmpty(b)?'-':b)+'</b></div>').join('')+'</div>'+
    (g.kop_surat?'':'<div style="margin-top:8px">'+nt('red','warn',esc('The letterhead of '+(g.nama_perusahaan||g.kode_perusahaan||'this company')+' is not set. Fill it in at Recruitment › Configuration › Letterhead, then open this form again.'))+'</div>')+
    (again_?'<div style="margin-top:8px">'+nt('amber','info','The hotel already received this letter. It is sent again as revision '+g.sent_count+'.')+'</div>':'');
@@ -551,16 +583,13 @@
   const F=[{k:'email',l:'Hotel email',t:'text',max:500,req:1,w:1,msg:'Hotel email is required',ph:'reservation@hotel.com',chk:v=>addr(v.email).every(okMail)?'':'Invalid email address'},
    {k:'no_hp',l:'Your mobile number',t:'text',max:50,req:1,msg:'Mobile number is required'},{k:'no_telp',l:'Office phone',t:'text',max:50},
    {k:'laundry',l:'Laundry',t:'sel',req:1,opts:()=>[['company','Company Charge'],['personal','Personal Charge']]},
-   {k:'catatan',l:'Notes to the hotel',t:'area',rows:2,max:500,w:1},
-   {k:'tanda_tangan',l:g.tanda_tangan?'Change your signature':'Your signature',t:'file',ext:['png','jpg','jpeg'],accept:'.png,.jpg,.jpeg',req:!g.tanda_tangan,msg:'Upload your signature first',w:1,hint:'PNG / JPG, max 1 MB. It is kept for your next letter.'}];
-  form({t:(rs?'Guarantee Letter · new dates: ':'Guarantee Letter: ')+(g.nama_hotel||'-'),sub:'Check it with Preview, then send it to the hotel by email',w:600,F,d:g,files,top,ok:again_?'Send again':'Send to hotel',prep:v=>{me.v=v},
-   extra:()=>{const p=files.tanda_tangan;if(p!==me.f){if(me.url)URL.revokeObjectURL(me.url);me.f=p;me.url=p?URL.createObjectURL(p):''}const src=me.url||g.tanda_tangan;
-    return (src?'<img alt="Your signature" src="'+esc(src)+'" style="display:block;max-width:200px;max-height:90px;margin:8px 0 0;border:1px solid #E2E8F0;border-radius:8px;padding:6px;background:#fff">':'')+
-     '<div style="margin:12px 0 0">'+B('Preview GL','btdglp',{sm:1,i:'eye',dis:!g.kop_surat})+'</div>'+
-     (again_?'':'<p class="mut small" style="margin:10px 0 0">Sending books the hotel: the requester does not need to confirm it, and the price can be entered after the invoice arrives.</p>')},
-   go:async()=>{if(files.tanda_tangan&&files.tanda_tangan.size>1048576)throw new Error('The signature may be at most 1 MB');return sendR(r,'POST','dinas_hotel_gl_send')(await glDoc(me.v,files,x,g))}})});
+   {k:'catatan',l:'Notes to the hotel',t:'area',rows:2,max:500,w:1}];
+  form({t:(rs?'Guarantee Letter · new dates: ':'Guarantee Letter: ')+(g.nama_hotel||'-'),sub:'Check it with Preview, then send it to the hotel by email',w:600,F,d:g,top,ok:again_?'Send again':'Send to hotel',prep:v=>{me.v=v},
+   extra:()=>'<div style="margin:12px 0 0">'+B('Preview GL','btdglp',{sm:1,i:'eye',dis:!g.kop_surat})+'</div>'+
+     (again_?'':'<p class="mut small" style="margin:10px 0 0">Sending books the hotel: the requester does not need to confirm it, and the price can be entered after the invoice arrives.</p>'),
+   go:()=>sendR(r,'POST','dinas_hotel_gl_send')(glDoc(me.v,x,g))})});
  ACT.btdglp=async()=>{const m=GLF;if(!m||!m.v)return;const w=window.open('','_blank');
-  try{const j=await btApi('POST','dinas_hotel_gl_preview',await glDoc(m.v,m.files,m.x,m.g)),bin=atob(j.data.pdf),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  try{const j=await btApi('POST','dinas_hotel_gl_preview',glDoc(m.v,m.x,m.g)),bin=atob(j.data.pdf),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
    const u=URL.createObjectURL(safeBlob([a],'application/pdf'));if(w)w.location=u;else window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
   catch(e){if(w)w.close();btOops(e)}};
  /* the price of a partner hotel, from its invoice; editable until it is realised */
@@ -575,6 +604,9 @@
  /* the voucher of a hotel, to look at (it is uploaded at Book only): the files of the newest upload */
  const vouchers=x=>{const L=x.booking_files||[],z=L[L.length-1];if(!z)return btEmpty(x.booking_file_path)?[]:[{file_path:'',file_name:'Voucher'}];return L.filter(f=>f.upload===z.upload&&f.group===z.group&&f.uploaded_at===z.uploaded_at)};
  const voucherView=x=>{const L=vouchers(x);return L.length?'<div class="btd-fg" style="--d:#2563EB;margin:0 0 12px"><div class="fh"><i aria-hidden="true"></i>Voucher</div><div class="fl">'+L.map(f=>'<button type="button" class="btd-file" data-act="btdfile" data-id="'+esc('booked_hotel|'+x.id+'|'+f.file_path)+'">'+ic('eye',13)+'<span>'+esc(f.file_name||'file')+'</span></button>').join('')+'</div></div>':''};
+ /* what OM types for a rental car at Issue: [field, label, max]. The passengers of one car share it, so the next one starts with the first one's */
+ const RENTF=[['rental_tipe_mobil','Car type',100],['rental_plat_nomor','Car plate no.',30],['rental_nama_driver','Driver name',100],['rental_hp_driver','Driver phone no.',50],['rental_email','Rental email',100]];
+ const rentInit=(x,p)=>{const has=z=>!btEmpty(z.rental_nama_driver),q=has(p)?p:actPax(x).find(has)||{},o={};RENTF.map(z=>z[0]).concat('rental_catatan').forEach(k=>{o[k]=q[k]||''});return o};
  ACT.btdiss=id=>srvWork('Loading…',async()=>{const r=S.v,[h_,rid,pid]=String(id).split('|'),f=find(r,h_+'|'+rid);D(r).menu=null;if(!f)return;const {t,x,h}=f,p=(x.passengers||[]).find(z=>String(z.id)===String(pid));if(!p)return;
   const rent=!h&&isRent(x);
   let ty,al,op=[];try{ty=await types();al=rent?[]:await agents();if(rent)op=(await ops(x.kode_transport_type)).filter(z=>z.kode_transport_type===x.kode_transport_type)}catch(e){btOops(e);return}
@@ -582,25 +614,31 @@
   const doc=h?'Booking':rent?'Rental':'Ticket';
   /* a rental car: provider and price first, the number and the file are optional, no travel agent (UAT OM 15-12-2026) */
   const F=[{k:'files',l:doc+' file'+(rent?' (optional)':''),t:'file',multi:repl?1:10,maxMb:5,ext:['pdf'],accept:'.pdf',req:fneed,msg:'Upload the '+doc.toLowerCase()+' file first',w:1,hint:fneed||rent?'PDF only':'PDF only (optional, adds to the current files)'},
-   {k:nk,l:L,t:'text',max:50,req:!rent},rp('harga',doc+' price',1)];
+   {k:nk,l:L,t:'text',max:50,req:!rent},rp('harga',doc+' price'+(rent?' (optional)':''),!rent)];
+  /* a rental car: no file, the car and driver instead (the user, 16-12-2026) */
+  if(rent){F.shift();F.push(...RENTF.map(([k,l,max])=>({k,l,t:'text',max,req:1,msg:l+' is required'})),{k:'rental_catatan',l:'Notes (optional)',t:'area',max:500,w:1})}
   /* a hotel has no file here: the voucher was uploaded at Book (the user, 15-12-2026) */
   if(h)F.shift();
   if(rent){F.unshift(...provF(op).map((z,i)=>i?z:Object.assign(z,{req:1,msg:'Provider is required'})))}
   else{if(!h&&!isAir(x))F.push({k:'operator_text',l:'Provider',t:'text',max:150});F.push(...agentF(al))}
   F.push({k:'kode_dinas_metode_pembayaran',l:'Payment Method',t:'sel',req:1,msg:'Please select Payment Method',opts:()=>(ty.payment_methods||[]).map(z=>[z.kode,z.nama])});
   if(!h&&isAir(x))F.push({k:'kode_dinas_kelas_maskapai',l:'Airline Class',t:'sel',opts:()=>(ty.airline_classes||[]).map(z=>[z.kode,z.nama])});
-  if(rent){const O=['prov','operator_text','harga','kode_dinas_metode_pembayaran',nk,'files'];F.sort((a,b)=>O.indexOf(a.k)-O.indexOf(b.k))}
+  if(rent){const O=['prov','operator_text'].concat(RENTF.map(z=>z[0]),['kode_dinas_metode_pembayaran','harga',nk,'rental_catatan']);F.sort((a,b)=>O.indexOf(a.k)-O.indexOf(b.k))}
   const ai=agentInit(x),d=Object.assign({[nk]:repl&&!rent?'':p[nk]||'',harga:repl||btEmpty(p.harga)?'':String(Math.round(+p.harga)),operator_text:x.nama_operator||x.operator_text||x.nama_operator_requested||x.operator_requested_text||'',
-   kode_dinas_metode_pembayaran:p.kode_dinas_metode_pembayaran||'',kode_dinas_kelas_maskapai:p.kode_dinas_kelas_maskapai||''},ai,rent?provInit(x):{});
+   kode_dinas_metode_pembayaran:p.kode_dinas_metode_pembayaran||'',kode_dinas_kelas_maskapai:p.kode_dinas_kelas_maskapai||''},ai,rent?Object.assign(provInit(x),rentInit(x,p)):{});
   const ttl=repl?'Issue Replacement: ':iss?'Re-Issue '+(h?'Booking':rent?'Rental Car':'Ticket')+': ':'Issue '+(h?'Booking':rent?'Rental Car':'Ticket')+': ';
   form({t:ttl+(p.nama||'-'),sub:rent?route(x)+' · '+(repl?newWhen:rowWhen)(x,h):h?'Check the voucher, then enter the booking number and price':'Upload the ticket file (PDF), number and price',w:460,F,d,top:h?()=>voucherView(x):null,ok:'Submit Issue',
    go:async v=>{const b={id:p.id,id_round:x.id_current_booking_round,offer_version:x.offer_version,[nk]:String(v[nk]).trim(),harga:digits(v.harga)};
-    const fl=h?[]:await files64(v.files);if(fl.length)b.files=fl;
-    if(rent)Object.assign(b,provBody(v));else if(!h&&!isAir(x)&&String(v.operator_text||'').trim())b.operator_text=String(v.operator_text).trim();
+    const fl=h||rent?[]:await files64(v.files);if(fl.length)b.files=fl;
+    if(rent){Object.assign(b,provBody(v));RENTF.map(z=>z[0]).concat('rental_catatan').forEach(k=>{b[k]=String(v[k]||'').trim()})}else if(!h&&!isAir(x)&&String(v.operator_text||'').trim())b.operator_text=String(v.operator_text).trim();
     if(!rent)if(v.agent!==ai.agent||v.agent==='__other'&&v.travel_agent_text!==ai.travel_agent_text)Object.assign(b,v.agent?agentBody(v):{kode_travel_agent:'',travel_agent_text:''});
     b.kode_dinas_metode_pembayaran=v.kode_dinas_metode_pembayaran;if(!h&&isAir(x)&&v.kode_dinas_kelas_maskapai!==d.kode_dinas_kelas_maskapai)b.kode_dinas_kelas_maskapai=v.kode_dinas_kelas_maskapai||'';
     return sendR(r,'PATCH',h?'issued_dinas_hotel_passenger':'issued_dinas_transport_passenger')(b)}})});
  /* 3.3 fees */
+ /* additional price of an issued rental car, only an amount; empty clears it (the user, 16-12-2026) */
+ ACT.btdxpr=id=>{const r=S.v,[h_,rid,pid]=String(id).split('|'),f=find(r,h_+'|'+rid);D(r).menu=null;if(!f)return;const p=(f.x.passengers||[]).find(z=>String(z.id)===String(pid));if(!p)return;
+  form({t:'Additional Price',sub:p.nama,w:420,F:[rp('harga_tambahan','Additional price')],d:{harga_tambahan:btEmpty(p.harga_tambahan)?'':String(p.harga_tambahan)},ok:'Save',
+   go:v=>sendR(r,'PATCH','dinas_transport_passenger_fee')({id:p.id,harga_tambahan:digits(v.harga_tambahan)})})};
  ACT.btdfee=id=>{const r=S.v,[h_,rid,pid]=String(id).split('|'),f=find(r,h_+'|'+rid);D(r).menu=null;if(!f)return;const {x,h}=f,p=(x.passengers||[]).find(z=>String(z.id)===String(pid));if(!p)return;
   const n=v=>btEmpty(v)?'':String(Math.round(+v));
   form({t:'Reschedule / Refund Fees',sub:p.nama,w:460,F:[rp('biaya_reschedule','Reschedule fee'),rp('biaya_refund','Refund fee'),{k:'catatan_biaya',l:'Fee note',t:'area',rows:3,max:255,w:1}],

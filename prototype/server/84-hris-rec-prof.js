@@ -177,15 +177,19 @@
   else if(f.t==='pick'){const l=v?(FM.lab[f.k]||nm(f.list,v)||v):'';
    c='<div class="pf-pk"><button type="button" class="btn" data-act="pffpk" data-id="'+esc(f.k)+'" title="'+esc(l)+'"'+dis+'><span class="pf-pkl">'+esc(l||(f.req?'Choose':'-'))+'</span></button>'+(v&&!f.req?'<button type="button" class="btn" data-act="pffclr" data-id="'+esc(f.k)+'" aria-label="Clear" title="Clear"'+dis+'>×</button>':'')+'</div>'}
   else if(f.t==='area')c='<textarea data-recinp="pff" data-k="'+esc(f.k)+'" rows="'+(f.rows||3)+'"'+(f.max?' maxlength="'+f.max+'"':'')+' style="width:100%"'+dis+'>'+esc(v||'')+'</textarea>';
-  else c='<input data-recinp="pff" data-k="'+esc(f.k)+'"'+(f.t==='date'?' type="date" min="1950-01-01" max="2100-12-31"':f.t==='month'?' type="month"':f.t==='dtl'?' type="datetime-local"':'')+(f.t==='int'||f.t==='dec'?' inputmode="decimal"':'')+
-   (f.max?' maxlength="'+f.max+'"':'')+' value="'+esc(v||'')+'" placeholder="'+esc(f.t==='month'&&f.empty?f.empty:(f.ph||''))+'" style="width:100%"'+dis+'>';
+  else c='<input data-recinp="pff" data-k="'+esc(f.k)+'"'+(f.t==='date'?' type="date" min="1950-01-01" max="2100-12-31"':f.t==='month'?' type="month"':f.t==='dtl'?' type="datetime-local"':'')+(f.t==='int'||f.t==='dec'?' inputmode="decimal"':'')+(f.rp?' inputmode="numeric" data-rp="1"':'')+
+   (f.max?' maxlength="'+f.max+'"':'')+' value="'+esc(f.rp?rpText(v):v||'')+'" placeholder="'+esc(f.t==='month'&&f.empty?f.empty:(f.ph||''))+'" style="width:100%"'+dis+'>';
   return '<label style="display:block"'+(f.w?' class="w"':'')+'><span>'+lab+'</span>'+c+(e?'<span class="err" style="display:block;font-size:11.5px">'+esc(e)+'</span>':'')+'</label>'};
  {const _m84=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='pff'||!FM)return _m84();let body='',cur='';
    const flush=()=>{if(cur)body+='<div class="pf-f">'+cur+'</div>';cur=''};
    FM.F.forEach(f=>{if(f.g){flush();body+='<div class="pf-gt" style="margin-top:14px">'+esc(f.g)+'</div>';return}if(f.form===false||!vis(f))return;cur+=field(f)});flush();
    return frame(FM.w||720,hd(FM.t,FM.sub)+(FM.top&&!FM.load?FM.top(FM.v):'')+(FM.load?'<div class="card empty" role="status" style="min-height:200px">Loading…</div>':body+(FM.extra?FM.extra(FM.v):''))+
     (FM.err?'<div class="err" role="alert" style="margin-top:10px">'+esc(FM.err)+'</div>':''),B('Cancel','pffx',{dis:FM.busy})+B(FM.busy?'Saving…':(FM.ok||'Save'),'pffgo',{p:1,dis:FM.busy||FM.load}))}}
- RECINP.pff=el=>{if(FM){FM.v[el.dataset.k]=el.value;if(FM.e[el.dataset.k])FM.e[el.dataset.k]=''}};
+ /* f.rp: an amount shown as "Rp 1.500.000" while typing; the form keeps the digits only. The cursor stays behind the same digit (the user, 16-12-2026) */
+ const rpText=v=>{const n=String(v==null?'':v).replace(/\D/g,'').replace(/^0+(?=\d)/,'');return n?'Rp '+n.replace(/\B(?=(\d{3})+$)/g,'.'):''};
+ const rpType=el=>{const right=el.value.slice(el.selectionEnd).replace(/\D/g,'').length;el.value=rpText(el.value);let i=el.value.length;for(let n=right;i>3&&n>0;)if(/\d/.test(el.value[--i]))n--;while(i>3&&el.value[i-1]==='.')i--;
+  if(document.activeElement===el)el.setSelectionRange(i,i);return el.value.replace(/\D/g,'')};
+ RECINP.pff=el=>{if(FM){FM.v[el.dataset.k]=el.dataset.rp?rpType(el):el.value;if(FM.e[el.dataset.k])FM.e[el.dataset.k]=''}};
  const clr=f=>(f.clr||[]).forEach(k=>{FM.v[k]='';delete FM.lab[k]});
  CHG.pffs=el=>{if(!FM)return;const f=FM.F.find(x=>x.k===el.dataset.k);FM.v[el.dataset.k]=el.value;FM.e[el.dataset.k]='';if(f)clr(f);render()};
  CHG.pffile=el=>{if(!FM)return;const f=FM.F.find(x=>x.k===el.dataset.k),fl=el.files&&el.files[0];FM.files=FM.files||{};FM.e[el.dataset.k]='';
