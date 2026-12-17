@@ -4,7 +4,8 @@
  * It stays an Individual item, calculated with the Performance Allowance Rate. A posted upload for a month replaces the
  * calculated amount (and an amount from Salary by Schedule) of that employee and month; it is paid as uploaded. */
 const isTp37=code=>!!code&&String(code)===String(prPol().tp);
-const oidOk37=k=>!!k&&(k.metode==='Editable'||isTp37(k.kode));
+/* O-30 (17-12-2026): Editable items, THR items and Tunjangan Prestasi; never an Individual item (as the server) */
+const oidOk37=k=>!!k&&(k.metode==='Editable'||isTp37(k.kode)||/^THR$/i.test(k.sistem||''));
 const tpUpl37=(nik,p)=>(DB[OID]||[]).filter(s=>s.nik===nik&&s.status==='Posted'&&isTp37(s.kode_komponen_gaji)&&String(s.periode).startsWith(p));
 /* never paid twice: with more than one posted upload in a month only the last one counts */
 function tpUse37(s){if(!isTp37(s.kode_komponen_gaji))return true;const R=tpUpl37(s.nik,String(s.periode).slice(0,7));return !R.some(x=>(+x.id||0)>(+s.id||0))}

@@ -414,7 +414,7 @@ POLPAGES.forEach(p=>{if(p.l==='Termination'&&typeof p.f==='string')p.f=p.f.split
 MS('/kategori_komponen_gaji','Salary Item Category','Salary items of one category are shown as one column in the payroll reports','Add Category','Search category...','','',[]);
 navAdd30('pay-set1',N('Salary Item Category','/kategori_komponen_gaji'));XNEW.push('/kategori_komponen_gaji');
 {const n=IDX_R['/kategori_komponen_gaji'],g=(IDX['g:pay-set1']||[]).slice(-1)[0];if(n&&g){g.k=g.k.filter(x=>x!==n);const i=g.k.findIndex(x=>x.r==='/komponen_gaji');g.k.splice(i<0?g.k.length:i+1,0,n)}}
-addF('/komponen_gaji','Category#kode_kategori:ref=/kategori_komponen_gaji>kode_kategori,nama_kategori|Show on Salary Slip#tampil_slip:sel=Yes,No|Variable (rate % per month)#variabel:sel=Yes,No|Monthly Upload Replaces#upload_replaces:sel=No,Yes');
+addF('/komponen_gaji','Category#kode_kategori:ref=/kategori_komponen_gaji>kode_kategori,nama_kategori|Show on Salary Slip#tampil_slip:sel=Yes,No|Variable (rate % per month)#variabel:sel=Yes,No');/* Monthly Upload Replaces retired (O-30, 17-12-2026): an Individual item is never uploaded; stored values stay harmless */
 {const c=CFG['/komponen_gaji'];if(c&&!c.C.some(x=>x.k==='kode_kategori')){const i=c.C.findIndex(x=>/created/i.test(x.l));c.C.splice(i<0?c.C.length:i,0,{l:'Category',k:'kode_kategori'},{l:'On Slip',k:'tampil_slip'},{l:'Variable',k:'variabel'})}}
 /* the category of a salary item code: {k,l,o} or null */
 function catOf(code){const k=code&&refFind('/komponen_gaji',code);if(!k||!k.kode_kategori)return null;const c=refFind('/kategori_komponen_gaji',k.kode_kategori);return {k:'cat:'+k.kode_kategori,l:c?c.nama:k.kode_kategori,o:c?+c.urutan||0:0}}
