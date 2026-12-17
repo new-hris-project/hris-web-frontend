@@ -17,50 +17,72 @@
  const tabsOf=(act,cur,L_)=>'<div class="tabs" role="tablist" style="margin:0 0 12px">'+L_.map(t=>'<button role="tab" aria-selected="'+(cur===t[0])+'" class="'+(cur===t[0]?'on':'')+'" data-act="'+act+'" data-id="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>';
 
  /* ---------- Monthly Salary Terminated Employee ---------- */
- /* like Monthly Salary Editor (the user, 15-12-2026): step 1 the Period, step 2 a search on the server (employees with a posted
-  * termination in the year of the month, also with a later end date), one page at a time; nothing is listed before a search. */
- const tP=()=>{const P=xp(XTRM);if(P.per===undefined)P.per='';if(!(P.sel&&P.sel.constructor===Object))P.sel={};P.tab=P.tab||'';P.errs=P.errs||[];P.pg=P.pg||1;return P};
- const TRM_SUB='Employees who left before the month and still get rights of their working period (remaining salary, overtime, back pay). Process puts them in the Monthly Salary of the month without salary or BPJS; add their items in Monthly Salary Editor. PPh 21: the year is taxed again up to the resign month (the 1721-A1 is corrected). A payment in a later year: use Mantan Pegawai.';
+ /* findings A2-29..A2-31 (16-12-2026): the list is shown at once for the Period (no search needed), only employees who resigned in the
+  * 2 months before it (resign August: September and October), filter by resign month (End Date) and Show Data All / Selected as Proint;
+  * the items paid are those of the salary template of the resign month; tab Tax Correction: the final tax before and after the payment,
+  * the month it was processed in and the month whose SPT Masa / 1721-A1 must be corrected (Pembetulan). */
+ const tP=()=>{const P=xp(XTRM);if(!P.per)P.per=month0();if(!(P.sel&&P.sel.constructor===Object))P.sel={};P.tab=P.tab||'';P.errs=P.errs||[];P.pg=P.pg||1;P.rm=P.rm||'';P.show=P.show||'all';return P};
+ const TRM_SUB='Employees who resigned in the 2 months before the Period (resign August: paid in September or October) and still get rights of their working period. Process puts them in the Monthly Salary of the month without salary or BPJS; only the items of their salary template of the resign month are paid (add them in Monthly Salary Editor; unpaid items of other modules come in by themselves). PPh 21: the final tax of the year is calculated again with this payment as income of the resign month; see the tab Tax Correction for the 1721-A1 and SPT Masa to correct.';
  const TRM_PS=25,monName=p=>{const [y,m]=String(p).split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m-1]+' '+y};
- SRVX[XTRM]=r=>{const P=tP(),tab=P.tab,per=P.per,need=tab===''&&!P.q;
-  if(per&&!xLoad(r,async p=>{p.d=await sapi('GET','payroll/terminated?period='+p.per+'&tab='+(p.tab==='res'?'res':'open')+'&page='+(need?1:p.pg)+'&limit='+(need?1:TRM_PS)+(p.q?'&search='+encodeURIComponent(p.q):''))}))return xWait(r,'Monthly Salary Terminated Employee',TRM_SUB);
-  const d=per?P.d||{}:{},run=d.run,c=d.counts||{open:0,res:0},L_=need||!per?[]:(d.rows||[]),total=need?0:(d.total||0);
+ const prevMonths=p=>{const [y,m]=String(p).split('-').map(Number),f=k=>{const d=new Date(Date.UTC(y,m-1-k,1));return d.toISOString().slice(0,7)};return [f(2),f(1)]};
+ SRVX[XTRM]=r=>{const P=tP(),tab=P.tab,per=P.per;
+  if(tab==='tax'){if(!xLoad(r,async p=>{p.tx=await sapi('GET','payroll/terminated/tax?year='+p.per.slice(0,4));const nos=[...new Set((p.tx.rows||[]).map(x=>x.employee_no))];p.info={};
+    for(let i=0;i<nos.length;i+=2000)Object.assign(p.info,await sapi('POST','pph/info',{employees:nos.slice(i,i+2000),date:TODAY}))}))return xWait(r,'Monthly Salary Terminated Employee',TRM_SUB)}
+  else if(!xLoad(r,async p=>{p.d=await sapi('GET','payroll/terminated?period='+p.per+'&tab='+(p.tab==='res'?'res':'open')+'&page='+p.pg+'&limit='+TRM_PS+(p.q?'&search='+encodeURIComponent(p.q):'')+(p.rm?'&resign_month='+p.rm:''))}))return xWait(r,'Monthly Salary Terminated Employee',TRM_SUB);
+  const d=P.d||{},run=d.run,c=d.counts||{open:0,res:0},all=d.rows||[],total=d.total||0,rms=d.resign_months||prevMonths(per);
+  const L_=P.show==='sel'?all.filter(x=>P.sel[x.employee_no]):all;
   const can=x=>tab==='res'||x.payable,pick=L_.filter(can),sel=Object.keys(P.sel),allOn=pick.length&&pick.every(x=>P.sel[x.employee_no]);
   const step=(n,t)=>'<b class="small" style="white-space:nowrap">'+n+'. '+t+'</b>';
-  const state=!per?'<span class="mut small">Choose the month of the payment first.</span>':'<span class="small">Monthly Salary '+esc(monName(per))+': </span>'+(run?chipFor(run.status):'<span class="mut small">not generated yet</span>');
+  const state='<span class="small">Monthly Salary '+esc(monName(per))+': </span>'+(run?chipFor(run.status):'<span class="mut small">not generated yet</span>');
   const head='<div class="card" style="margin-bottom:12px;display:grid;gap:10px">'+
    '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+step(1,'Period')+'<input type="month" data-chg="xtrmper" value="'+esc(per)+'" aria-label="Period" style="width:170px">'+state+'</div>'+
-   '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+step(2,'Find employees')+'<input data-chg="xtrmq" value="'+esc(P.q||'')+'" placeholder="Employee ID or name, then Enter" aria-label="Search employee" style="max-width:260px"'+(per?'':' disabled')+'>'+
-    '<span class="mut small">'+(per?'Employees with a posted termination in '+esc(per.slice(0,4))+', also when the end date has not come yet.':'')+'</span></div>'+
-   '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">'+step(3,tab==='res'?'Choose and act':'Choose and process')+B('Refresh','xagain',{sm:1,id:r,i:'refresh',dis:!per})+
+   (tab==='tax'?'<div class="mut small">Payments processed in '+esc(per.slice(0,4))+'. '+B('Download Excel','xtrmtxl',{sm:1,i:'download',dis:!((P.tx||{}).rows||[]).length})+'</div>':
+   '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+step(2,'Filter')+
+    '<label class="row small" style="gap:6px">End Date<select data-chg="xtrmrm" aria-label="Resign month"><option value="">'+esc(monName(rms[0])+' and '+monName(rms[1]))+'</option>'+rms.map(m=>'<option value="'+m+'"'+(P.rm===m?' selected':'')+'>'+esc(monName(m))+'</option>').join('')+'</select></label>'+
+    '<input data-chg="xtrmq" value="'+esc(P.q||'')+'" placeholder="Employee ID or name, then Enter" aria-label="Search employee" style="max-width:240px">'+
+    '<span class="row small" style="gap:8px" role="radiogroup" aria-label="Show data">Show Data<label class="row" style="gap:4px"><input type="radio" name="xtrmshow" data-chg="xtrmshow" value="all"'+(P.show!=='sel'?' checked':'')+'>All</label><label class="row" style="gap:4px"><input type="radio" name="xtrmshow" data-chg="xtrmshow" value="sel"'+(P.show==='sel'?' checked':'')+'>Selected</label></span></div>'+
+   '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">'+step(3,tab==='res'?'Choose and act':'Choose and process')+B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+
     (tab===''?B('Process'+(sel.length?' ('+sel.length+')':''),'xtrmgo',{sm:1,p:1,i:'play',dis:!sel.length}):'')+
-    (tab==='res'?B('Process Again','xtrmgo',{sm:1,p:1,i:'play',dis:!sel.length})+B('Ungenerate','xtrmung',{sm:1,i:'undo',dis:!sel.length})+B('Cancel Process','xtrmcan',{sm:1,i:'x',dis:!sel.length})+B('Monthly Salary Editor','xtrmed',{sm:1,i:'edit',dis:!per}):'')+'</div></div>';
-  const tabs=tabsOf('xtrmtab',tab,[['','Monthly Process'+(per?' ('+c.open+')':'')],['res','Process Result'+(per?' ('+c.res+')':'')],['err','Employee Not Processed ('+P.errs.length+')']]);
+    (tab==='res'?B('Process Again','xtrmgo',{sm:1,p:1,i:'play',dis:!sel.length})+B('Ungenerate','xtrmung',{sm:1,i:'undo',dis:!sel.length})+B('Cancel Process','xtrmcan',{sm:1,i:'x',dis:!sel.length})+B('Monthly Salary Editor','xtrmed',{sm:1,i:'edit'}):'')+'</div>')+'</div>';
+  const tabs=tabsOf('xtrmtab',tab,[['','Monthly Process ('+c.open+')'],['res','Process Result ('+c.res+')'],['err','Employee Not Processed ('+P.errs.length+')'],['tax','Tax Correction']]);
   let h;
   if(tab==='err')h=xTable([['Employee ID'],['Message']],P.errs.map(x=>'<tr><td>'+esc(x.employee_no)+'</td><td>'+esc(x.message)+'</td></tr>'),'Nothing was refused in the last Process.');
-  else{h=xTable([['<input type="checkbox" data-chg="xtrmall" aria-label="Choose all on this page"'+(allOn?' checked':'')+(pick.length?'':' disabled')+'>'],['Employee ID'],['Employee Name'],['Company'],['Start Date'],['End Date'],['Job Title Code'],['Organization'],['Salary Status']],
-   L_.map(x=>'<tr><td><input type="checkbox" data-chg="xtrmck" data-id="'+esc(x.employee_no)+'" aria-label="Choose '+esc(x.employee_no)+'"'+(P.sel[x.employee_no]?' checked':'')+(can(x)?'':' disabled title="The end date is not before '+esc(per)+': paid in the Monthly Salary of the month"')+'></td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(x.company_code||'')+'</td>'+
-    '<td>'+esc(d10(x.join_date))+'</td><td>'+esc(d10(x.resign_date))+'</td><td>'+esc(x.job_title_code||'')+'</td><td>'+esc(nmOf('/department',x.department_code)||x.department_code||'')+'</td><td>'+(x.status?chipFor(x.status):can(x)?'<span class="mut small">-</span>':'<span class="mut small">Ends in or after '+esc(per)+': paid in the Monthly Salary</span>')+'</td></tr>'),
-   !per?'Choose the Period first.':need?'Search an employee ID or name to list employees.':tab==='res'?'Nobody is processed for '+per+(P.q?' with this search':'')+'.':'No employee with a posted termination found for this search.');
+  else if(tab==='tax'){const R=(P.tx||{}).rows||[],inf=no=>(P.info||{})[no]||{},b=x=>x||{};
+   h='<div class="tw"><table><thead><tr><th rowspan="2">Employee ID</th><th rowspan="2">Name</th><th rowspan="2">Processed In</th><th rowspan="2">Correction Period (Pembetulan)</th><th rowspan="2">PPh start</th><th rowspan="2">PPh end</th><th rowspan="2">KPP code</th><th rowspan="2">KPP name</th><th rowspan="2">Company NPWP</th><th rowspan="2">NPWP</th><th rowspan="2">PTKP</th><th rowspan="2">Reason</th><th rowspan="2">Salary Status</th><th colspan="2" style="text-align:center">Before</th><th colspan="2" style="text-align:center">After (final)</th><th colspan="3" style="text-align:center">Difference</th></tr><tr>'+
+    ['Bruto','PPh 21','Bruto','PPh 21','Bruto','PPh 21','Tunjangan PPh'].map(x=>'<th class="r">'+x+'</th>').join('')+'</tr></thead><tbody>'+
+    (R.map(x=>{const i=inf(x.employee_no);return '<tr><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(monName(x.processed_period))+'</td><td><b>'+esc(x.correction_period?monName(x.correction_period):'')+'</b></td><td class="nowrap">'+esc(x.m1?monName(x.m1):'')+'</td><td class="nowrap">'+esc(d10(x.resign_date))+'</td>'+
+     '<td>'+esc(i.kpp||'')+'</td><td>'+esc(i.kpp_name||'')+'</td><td class="nowrap">'+esc(i.company_npwp||'')+'</td><td class="nowrap">'+esc(i.npwp||'')+'</td><td>'+esc(x.ptkp||i.ptkp||'')+'</td><td>'+esc(x.reason||'')+'</td><td>'+chipFor(x.status)+'</td>'+
+     [b(x.before).bruto,b(x.before).pph,b(x.after).bruto,b(x.after).pph,b(x.difference).bruto,b(x.difference).pph,x.tunj].map(v=>'<td class="r">'+xAmt(v)+'</td>').join('')+'</tr>'}).join('')||'<tr><td colspan="20" class="empty">No payment of Monthly Salary Terminated Employee processed in '+esc(per.slice(0,4))+'.</td></tr>')+'</tbody></table></div>'}
+  else{h=xTable([['<input type="checkbox" data-chg="xtrmall" aria-label="Choose all on this page"'+(allOn?' checked':'')+(pick.length?'':' disabled')+'>'],['Employee ID'],['Employee Name'],['Salary Template'],['Start Date'],['End Date'],['Decision No.'],['Effective Date'],['Company'],['Job Title Code'],['Job Title Name'],['Organization'],['Salary Status']],
+   L_.map(x=>'<tr><td><input type="checkbox" data-chg="xtrmck" data-id="'+esc(x.employee_no)+'" aria-label="Choose '+esc(x.employee_no)+'"'+(P.sel[x.employee_no]?' checked':'')+(can(x)?'':' disabled title="'+esc(x.why||'')+'"')+'></td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name)+'</td><td>'+esc(x.template||'')+'</td>'+
+    '<td>'+esc(d10(x.join_date))+'</td><td>'+esc(d10(x.resign_date))+'</td><td>'+esc(x.decision_no||'')+'</td><td>'+esc(d10(x.decision_date))+'</td><td>'+esc(x.company_code||'')+'</td><td>'+esc(x.job_title_code||'')+'</td><td>'+esc(nmOf('/posisi',x.job_title_code)||'')+'</td>'+
+    '<td>'+esc(nmOf('/department',x.department_code)||x.department_code||'')+'</td><td>'+(x.status?chipFor(x.status):can(x)?'<span class="mut small">-</span>':'<span class="mut small">'+esc(x.why||'')+'</span>')+'</td></tr>'),
+   P.show==='sel'?'No employee chosen on this page.':tab==='res'?'Nobody is processed for '+per+(P.q?' with this search':'')+'.':'No employee resigned in '+monName(rms[0])+' or '+monName(rms[1])+(P.q?' with this search':'')+'.');
    const pages=Math.max(1,Math.ceil(total/TRM_PS));
-   if(total>TRM_PS)h+='<div class="tbar">'+B('Previous','xtrmpg',{sm:1,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+pages+' · '+total+' employees</span>'+B('Next','xtrmpg',{sm:1,id:P.pg+1,dis:P.pg>=pages})+'</div>'}
-  const note=tab==='res'?'<p class="mut small" style="margin:0 0 10px">To add rights: Ungenerate (the employee stays processed) → enter them in Other Income &amp; Deduction or Monthly Salary Editor → Process Again. Cancel Process takes the employee out of the month.</p>':'';
+   if(total>TRM_PS&&P.show!=='sel')h+='<div class="tbar">'+B('Previous','xtrmpg',{sm:1,id:P.pg-1,dis:P.pg<2})+'<span class="mut small">Page '+P.pg+' of '+pages+' · '+total+' employees</span>'+B('Next','xtrmpg',{sm:1,id:P.pg+1,dis:P.pg>=pages})+'</div>'}
+  const note=tab==='res'?'<p class="mut small" style="margin:0 0 10px">To add rights: Ungenerate (the employee stays processed) → enter them in Other Income &amp; Deduction or Monthly Salary Editor (only items of the salary template of the resign month) → Process Again. Cancel Process takes the employee out of the month.</p>':
+   tab==='tax'?'<p class="mut small" style="margin:0 0 10px">Before: the yearly bruto and PPh 21 already withheld. After: the yearly PPh 21 again with this payment as income of the resign month. Correct the 1721-A1 and the SPT Masa of the Correction Period.</p>':'';
   return ph('Monthly Salary Terminated Employee',TRM_SUB)+head+tabs+note+'<section class="card" style="overflow:hidden">'+h+'</section>'};
  V.xtrm=r=>SRVX[XTRM](r);
  const tAgain=()=>{const P=tP();P.st='';P.sel={};render()};
- CHG.xtrmper=el=>{const P=tP();P.per=el.value||'';P.q='';P.pg=1;P.errs=[];tAgain()};
+ CHG.xtrmper=el=>{if(!el.value)return;const P=tP();P.per=el.value;P.q='';P.rm='';P.pg=1;P.errs=[];tAgain()};
  CHG.xtrmq=el=>{const P=tP();P.q=el.value.trim();P.pg=1;tAgain()};
+ CHG.xtrmrm=el=>{const P=tP();P.rm=el.value;P.pg=1;tAgain()};
+ CHG.xtrmshow=el=>{const P=tP();P.show=el.value==='sel'?'sel':'all';render()};
  CHG.xtrmck=el=>{const P=tP();if(el.checked)P.sel[el.dataset.id]=1;else delete P.sel[el.dataset.id];render()};
  CHG.xtrmall=el=>{const P=tP();((P.d&&P.d.rows)||[]).filter(x=>P.tab==='res'||x.payable).forEach(x=>{if(el.checked)P.sel[x.employee_no]=1;else delete P.sel[x.employee_no]});render()};
- ACT.xtrmtab=id=>{const P=tP();P.tab=id;P.pg=1;P.st='';P.sel={};render()};
+ ACT.xtrmtab=id=>{const P=tP();P.tab=id;P.pg=1;P.st='';P.sel={};P.show='all';render()};
  ACT.xtrmpg=id=>{const P=tP();P.pg=Math.max(1,+id||1);tAgain()};
- const tRun=(action,word)=>{const P=tP(),nos=Object.keys(P.sel);if(!P.per)return srvInfo('No period',['Choose the Period first.']);if(!nos.length)return srvInfo('Nobody chosen',['Choose the employees first.']);
-  srvWork(word+'…',()=>sapi('POST','payroll/terminated/'+action,{period:P.per,employees:nos})).then(d=>{P.errs=d.errors||[];P.st='';P.sel={};P.tab=P.errs.length?'err':(action==='cancel'?'':'res');render();
+ const tRun=(action,word)=>{const P=tP(),nos=Object.keys(P.sel);if(!nos.length)return srvInfo('Nobody chosen',['Choose the employees first.']);
+  srvWork(word+'…',()=>sapi('POST','payroll/terminated/'+action,{period:P.per,employees:nos})).then(d=>{P.errs=d.errors||[];P.st='';P.sel={};P.show='all';P.tab=P.errs.length?'err':(action==='cancel'?'':'res');render();
    toast(d.employees+' employee(s) '+({process:'processed',ungenerate:'ungenerated (still processed)',cancel:'taken out of '+P.per})[action]+(P.errs.length?', '+P.errs.length+' not processed':'')+'.')},e=>srvInfo(word+' failed',[e.message]))};
  ACT.xtrmung=()=>tRun('ungenerate','Ungenerating');
  ACT.xtrmgo=()=>tRun('process','Processing');
  ACT.xtrmcan=()=>tRun('cancel','Canceling');
  ACT.xtrmed=()=>{const P=tP();xp(XED_R).per=P.per;xp(XED_R).st='';go(XEDM)};
+ ACT.xtrmtxl=()=>{const P=tP(),R=(P.tx||{}).rows||[],inf=no=>(P.info||{})[no]||{},n=v=>+v||0,b=x=>x||{};
+  offerCsv('Terminated Employee Tax Correction '+P.per.slice(0,4),toCsv(['Employee ID','Name','Processed In','Correction Period','PPh start month','PPh end date','KPP code','KPP name','Company NPWP','NPWP','PTKP','Reason','Salary Status','Bruto before','PPh 21 before','Bruto after','PPh 21 after','Bruto difference','PPh 21 difference','Tunjangan PPh difference'],
+   R.map(x=>{const i=inf(x.employee_no);return [x.employee_no,x.full_name,x.processed_period,x.correction_period||'',x.m1||'',x.resign_date||'',i.kpp||'',i.kpp_name||'',i.company_npwp||'',i.npwp||'',x.ptkp||i.ptkp||'',x.reason||'',x.status||'',n(b(x.before).bruto),n(b(x.before).pph),n(b(x.after).bruto),n(b(x.after).pph),n(b(x.difference).bruto),n(b(x.difference).pph),n(x.tunj)]})),{text:['Employee ID','Processed In','Correction Period','PPh start month','KPP code','Company NPWP','NPWP']})};
 
  /* ---------- Mantan Pegawai ---------- */
  const MP_SUB='PPh 21 of a payment to a former employee after the resign month (bonus, tantiem, jasa produksi or another right the company pays this way). Pasal 17 x the bruto of the tax period, without PTKP or job cost (PMK 168/2023 Pasal 16(6)). The proof is a BP 21 of that tax period; the 1721-A1 does not change.';
