@@ -41,6 +41,7 @@ Tidak diuji ulang: Send GL (mengirim email ke hotel) dan Close Trip (baru bisa m
 ## Perubahan field & kontrak data (untuk developer / AI)
 
 - Tidak ada perubahan field, endpoint, validasi, atau skema database.
+- Kepala kartu Rental car tidak menampilkan rute lagi (permintaan pengguna 17-12); rute tetap ada di bagian Request (From - To). Provider dan jadwal tetap tampil. Tampilan saja. Diuji di layar 17-12 (om.uji): DNS/2026/12/00028 dan 00041 tanpa rute di kepala kartu, rute ada di Request; kartu Airplane dan Hotel di 7 trip tidak berubah.
 - Tombol refresh di kepala trip (`btdref`) dibuang (permintaan pengguna 16-12); refresh di daftar memuat ulang daftar dan trip yang terbuka.
 - Aksi tampilan baru: `btqall`, `btrcol`, `btdgo`, `btdopen`, `btdall`, `btdreal`; fungsi `window.btRealFor(type, id)`.
 - Jumlah baris bawaan daftar Accommodation & Transport 10 → 50 (`limit`), supaya pengelompokan mencakup lebih banyak trip. Lebih dari itu, pengelompokan berlaku per halaman.
