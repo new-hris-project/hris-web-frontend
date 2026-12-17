@@ -106,7 +106,7 @@
   srvWork('Saving…',async()=>{try{await sapi('POST','time/schedule',{employee_no:P.emp,shift_code:M.shift,from:M.from,to:M.to||null});S.modal=null;toast('Shift saved');reload(WS)}catch(e){M.err=err(e);render()}})};
 
  /* ---------- Attendance Payment ---------- */
- SRVX[AP]=r=>{const P=xp(r);const title='Attendance Payment',sub='The salary items paid per day: which attendance codes are paid, and the cut-off day of each company.';
+ SRVX[AP]=r=>{const P=xp(r);const title='Attendance Payment',sub='The salary items paid per day: which attendance codes are paid and the rate per day.';
   if(!xLoad(r,async p=>{p.res=await sapi('GET','time/daily-setup')}))return xWait(r,title,sub);
   const x=P.res,ed=xBtn(r,'Edit'),cn={};(x.codes||[]).forEach(c=>cn[c.code]=c.name);const it={};(x.items||[]).forEach(i=>it[i.code]=i);
   const items='<section class="card" style="overflow:hidden;margin-bottom:16px"><div class="tbar"><b style="flex:1">Daily items</b>'+(ed?B('Add Daily Item','tmapadd',{p:1,i:'plus'}):'')+'</div>'+
@@ -114,12 +114,8 @@
     'No daily item yet. An item added here is paid per day by Daily Wages Calculation, no longer as a monthly amount.')+
    '<p class="mut small" style="margin:8px 14px 12px">Only salary items with Calculated by another module = Attendance Payment. Payment = the number of paid attendance codes in the daily cut-off period × the rate per day of the item (a code of an approved ESS request counts by the date of its last approval). The payroll pays it only after Daily Wages Calculation.</p></section>';
   const per=c=>{if(!c)return '';const p=month(),a=c<=1?p+'-01':addM(p,-1)+'-'+pad(c),b=c<=1?'end of month':p+'-'+pad(c-1);return mon(p)+': '+dfmt(a)+' – '+(c<=1?b:dfmt(b))};
-  const cut='<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">Cut-off day per company</b><span class="mut small">Without its own day a company uses '+x.default_cutoff+' (Payroll Policy › Daily cut-off day)</span></div>'+
-   xTable([['Company'],['Cut-off day'],['Example'],['',1]],(x.companies||[]).map(c=>{const v=P.cut&&P.cut[c.code]!=null?P.cut[c.code]:(c.cutoff||'');
-    return '<tr><td>'+esc(c.code+' - '+c.name)+'</td><td><input type="number" min="1" max="28" value="'+esc(v)+'" placeholder="'+x.default_cutoff+'" style="width:80px" data-chg="tmapcut" data-k="'+esc(c.code)+'"'+(ed?'':' disabled')+'></td><td class="small mut">'+esc(per(+(v||x.default_cutoff)))+'</td><td class="r">'+(ed&&P.cut&&P.cut[c.code]!=null&&String(P.cut[c.code])!==String(c.cutoff||'')?B('Save','tmapcutok',{sm:1,p:1,id:c.code}):'')+'</td></tr>'}),'No company.')+'</section>';
-  return ph(title,sub)+essNote(x)+items+cut};
- CHG.tmapcut=el=>{const P=xp(AP);P.cut=P.cut||{};P.cut[el.dataset.k]=el.value;render()};
- ACT.tmapcutok=code=>{const P=xp(AP);srvWork('Saving…',async()=>{try{await sapi('POST','time/daily-setup/cutoff',{company_code:code,cutoff_day:+P.cut[code]});delete P.cut[code];toast('Cut-off saved');reload(AP)}catch(e){toast(err(e),'err')}})};
+  /* the Daily cut-off is global (the user, O-27, 17-12-2026): Payroll Policy only, no day per company */
+  return ph(title,sub)+essNote(x)+items+'<p class="mut small" style="margin:0 4px">Cut-off: day '+esc(x.default_cutoff)+' of Payroll Policy › Proration & Cut-off › Daily cut-off day, the same for every company ('+esc(per(+x.default_cutoff))+').</p>'};
  const apOpen=d=>openModal({k:'tmap',code:d?d.code:'',edit:!!d,active:d?d.active:true,st:new Set(d?d.statuses:[]),basis:d&&d.basis||APB[0],base:d&&d.base_item_code||'',div:d&&d.divisor!=null?String(+d.divisor):'',amt:d&&d.amount!=null?String(+d.amount):'',err:''});
  /* the formula of the rate per day (findings A2-24, 16-12-2026): the item amount, a base item / a divisor of the user, or a fixed amount */
  const APB=['Amount of the item per day','Base item / divisor','Fixed amount per day'];
