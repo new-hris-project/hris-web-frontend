@@ -17,6 +17,7 @@ const x230Chip='<span class="chip" style="margin-left:6px;font-size:11px" title=
  const A=o._f230=o._f230||Object.assign({},o._f140||o.fields),type=o.v.type||'',ref=X140OV[type];
  const F={};Object.keys(A).forEach(k=>{if(k==='prorate'&&ref)return;if(k==='amount'&&!ref&&type&&type!=='Fixed amount')return;F[k]=A[k]});
  if(F.prorate)F.prorate=Object.assign({},A.prorate,{label:'Prorate (by the effective date)'});
+ if(F.to)F.to=Object.assign({},A.to,{label:'To (last day of a month)'});
  /* the 140 wrapper builds the form of the type from o._f140 */
  const keep=o.fields;o._f140=F;o.fields=F;let h;try{h=_f.apply(this,arguments)}finally{if(o.fields===F)o.fields=keep}
  if(typeof h!=='string')return h;
@@ -31,8 +32,9 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.datas
  return out}}
 ACT.x230end=(id,b)=>{const [act,rid]=String(id).split('|'),r=X140CNB,x=(xp(r).rows||[]).find(z=>String(z.id)===rid);if(!x)return;const d=x.data||{};
  openModal({k:'pmf',t:(act==='close'?'Close':'Extend')+' C&B Diary',sub:esc((x.employee_no||'')+' '+(x.full_name||''))+' · '+esc(d.code?xShow(xMS('/komponen_gaji'),d.code):d.type)+'. Now '+esc(dfmt(d.from))+' – '+esc(d.to?dfmt(d.to):'open')+'.',
-  fs:(act==='close'?'Close on (last day)*':'Extend to (last day)*')+'#to:date|Reason*#reason:area',vals:{to:''},act:'x230end',ctx:{act,x},ok:act==='close'?'Close':'Extend',i:'check'})};
-PMOK.x230end_v=o=>{const E={};if(!o.to)E.to='Choose the date.';if(!String(o.reason||'').trim())E.reason='Give the reason.';return E};
+  fs:(act==='close'?'Close on (last day of a month)*':'Extend to (last day of a month)*')+'#to:date|Reason*#reason:area',vals:{to:''},act:'x230end',ctx:{act,x},ok:act==='close'?'Close':'Extend',i:'check'})};
+const x230MonthEnd=d=>{const t=new Date(d+'T00:00:00');return !isNaN(t)&&new Date(t.getFullYear(),t.getMonth()+1,0).getDate()===t.getDate()};
+PMOK.x230end_v=o=>{const E={};if(!o.to)E.to='Choose the date.';else if(!x230MonthEnd(o.to))E.to='Choose the last day of a month.';if(!String(o.reason||'').trim())E.reason='Give the reason.';return E};
 PMOK.x230end=async(o,M)=>{const {act,x}=M.ctx;try{await sapi('POST','payroll/cnb-diary/'+x.id+'/end',{version:x.version,action:act,to:o.to,reason:String(o.reason).trim()});S.modal=null;xAgain(X140CNB);toast(act==='close'?'The C&B Diary is closed on '+dfmt(o.to)+'.':'The C&B Diary is extended to '+dfmt(o.to)+'.')}
  catch(e){M.err={to:e.message||'Not saved.'};M.vals=o;render()}};
 {const _c=ACT.xmcsv;ACT.xmcsv=function(r){if(r!==X140CNB)return _c.apply(this,arguments);const rows=xp(r).rows||[];
