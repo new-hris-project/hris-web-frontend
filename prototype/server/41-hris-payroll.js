@@ -99,7 +99,7 @@ ACT.xslip=(id,b)=>{const r=b.dataset.r,P=xp(r);srvWork('Loading…',()=>sapi('GE
   /* THR & Bonus: the employee and the totals as Blue's Allowance Editor (the user, 10-12-2026) */
   const head=thr&&typeof wipHtml==='function'?wipHtml(String(d.employee_no)).replace('class="wip full"','class="wip"'):'';
   const tot=thr?'<div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">'+[['Total Income',sum(['Income'])],['Total Deduction',sum(['Deduction','Tax'])],['Total Allowance',+d.net||0]].map(c=>'<div class="card" style="min-width:160px;padding:10px 14px"><div class="mut small">'+c[0]+'</div><b>'+xAmt(c[1])+'</b></div>').join('')+'</div>':'';
-  S.modal={k:'info',t:esc(d.full_name),w:thr?860:720,b:'<div class="mut small">'+esc(d.employee_no)+' · revision '+d.revision+(d.totals.final?' · final tax ('+esc(d.totals.final.reason)+')':'')+'</div>'+head+part('Income',['Income'])+part('Deductions',['Deduction','Tax'])+part('Paid by the company',['Employer'])+(thr?tot:'<div class="row jb" style="margin-top:14px"><b>Net</b><b>'+xAmt(d.net)+'</b></div>')};render()},e=>()=>srvInfo('Not opened',[e.message]))).then(f=>f&&f())};
+  S.modal={k:'info',t:esc(d.full_name),w:thr?860:720,b:'<div class="mut small">'+esc(d.employee_no)+' · revision '+d.revision+(d.totals.final?' · final tax ('+esc(d.totals.final.reason)+')':'')+'</div>'+head+part('Income',['Income'])+(typeof xBackPay==='function'?xBackPay(d):'')+part('Deductions',['Deduction','Tax'])+part('Paid by the company',['Employer'])+(thr?tot:'<div class="row jb" style="margin-top:14px"><b>Net</b><b>'+xAmt(d.net)+'</b></div>')};render()},e=>()=>srvInfo('Not opened',[e.message]))).then(f=>f&&f())};
 
 /* ---------- PPh21 Final ---------- */
 const XFIN='/pph_correction';
