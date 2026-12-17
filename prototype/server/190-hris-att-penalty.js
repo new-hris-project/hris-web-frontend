@@ -14,7 +14,7 @@
  /* Payroll Policy › Proration & Cut-off: the Daily cut-off of Daily Wages Calculation (findings A2-22, 16-12-2026), like the monthly one;
     empty = the monthly cut-off day. The divisor of Attendance Penalty is set per row now (A2-24). */
  {const pg=POLPAGES.find(x=>x.k==='pay'),t=pg&&pg.tabs.find(x=>x.l==='Proration & Cut-off');
-  if(t&&!/#daily_cutoff/.test(t.f))t.f+='|Daily cut-off day (Daily Wages Calculation: Attendance Payment and Penalty; empty = the cut-off day above)#daily_cutoff:num'}
+  if(t&&!/#daily_cutoff/.test(t.f))t.f+='|Daily cut-off day (Daily Wages Calculation, Attendance Payment and Penalty; empty = the cut-off day above)#daily_cutoff:num'}
  const enc=encodeURIComponent;
  const err=e=>{const k=Object.keys(e.errors||{})[0];return k?[].concat(e.errors[k])[0]:e.message};
  const reload=()=>{xp(APN).st='';render()};
