@@ -43,13 +43,15 @@
  const plural=(n,w)=>n+' '+w+(n===1?'':'s');
  const badge=(t,c)=>'<span class="rec-bdg" style="--bc:'+c+'">'+esc(t)+'</span>';
  const note=(t,c)=>'<div class="rec-note" style="--nc:'+(c||'#d97706')+'">'+t+'</div>';
- const GREEN='#16a34a',RED='#dc2626',AMBER='#d97706',BLUE='#2563eb',GREY='#94a3b8',MUTED='#64748b';
- const PST={waiting_approval:['Waiting Approval',AMBER],waiting_od:['Waiting OD','#4f46e5'],rejected:['Rejected',RED],rejected_od:['Rejected by OD',RED],
+ const GREEN='#16a34a',RED='#dc2626',AMBER='#d97706',BLUE='#2563eb',GREY='#94a3b8',MUTED='#64748b',CYAN='#0e7490';
+ const PST={waiting_approval:['Waiting Approval',AMBER],waiting_verification:['Waiting Verification',CYAN],waiting_od:['Waiting OD','#4f46e5'],rejected:['Rejected',RED],rejected_verification:['Rejected at Verification',RED],rejected_od:['Rejected by OD',RED],
   approved:['Approved',BLUE],posted:['Posted',GREEN],cancelled:['Cancelled',RED],closed:['Closed',MUTED]};
  const stB=s=>{const x=PST[s]||[s||'',MUTED];return badge(x[0],x[1])};
  const nm=o=>o?(o.nama||o.nik||''):'';
  const myNik=()=>String((SRV.me||{}).employee_no||'');
- const ended=s=>['rejected','rejected_od','cancelled','closed'].includes(s);
+ const ended=s=>['rejected','rejected_verification','rejected_od','cancelled','closed'].includes(s);
+ /* the people who verify a PTK of this location (PTK Verification), while nobody decided yet */
+ const vfy=p=>(((p||{}).verification||{}).verifiers||[]).map(nm).filter(Boolean);
  const hasRec=p=>!!(p.recruiter&&p.recruiter.nik);
  const advertisable=p=>!p.is_rahasia&&p.is_diiklankan!==false;
  const canPost=p=>p.status==='approved'&&hasRec(p)&&advertisable(p);
@@ -76,6 +78,7 @@
  /* the step waiting on a PTK: [label, action, primary] */
  const next=p=>{const s=p.status;
   if(s==='waiting_approval')return ['Waiting approver'];
+  if(s==='waiting_verification')return ['Waiting verification'];
   if(s==='waiting_od')return recCan(K.od)?['OD Verify','pqod',1]:['Waiting OD'];
   if(s==='approved'&&!hasRec(p))return recCan(K.rec)?['Assign recruiter','pqrec',1]:['No recruiter yet'];
   if(s==='approved'&&canPost(p))return recCan(K.post)?['Post vacancy','pqpost',1]:['Not posted'];
@@ -93,10 +96,11 @@
   if(!xLoad(r,async p=>{p.res=await rpApi('GET',listUrl(p))}))return xWait(r,T,SUB);
   const res=P.res||{},sm=res.summary||{},sc=res.status_count||{},rows=res.data||[],M=res.meta||{};
   if(!rows.some(x=>x.kode===P.sel))P.sel=rows[0]?rows[0].kode:null;
-  const wa=sm.waiting_approval||{},wo=sm.waiting_od||{},ns=sm.needed_soon||{},cm=sm.closed_this_month||{};
+  const wa=sm.waiting_approval||{},wo=sm.waiting_od||{},wv=sm.waiting_verification||{},ns=sm.needed_soon||{},cm=sm.closed_this_month||{};
   const kpi=(k,l,v,n,c)=>'<button type="button" class="card kpi'+(P.card===k?' on':'')+'" style="--kc:'+c+'" data-act="pqcard" data-id="'+k+'" aria-pressed="'+(P.card===k)+'"><span class="mut small">'+l+'</span><b>'+esc(String(v||0))+'</b><span class="mut small">'+esc(n)+'</span></button>';
   const kpis='<div class="rec-kpis">'+
    kpi('waiting_approval','Waiting approval',wa.count,wa.count&&wa.oldest_days!=null?'oldest filed '+plural(wa.oldest_days,'day')+' ago':'nothing waiting',AMBER)+
+   kpi('waiting_verification','Waiting verification',wv.count,wv.count&&wv.oldest_days!=null?'oldest approved '+plural(wv.oldest_days,'day')+' ago':'nothing waiting',CYAN)+
    kpi('waiting_od','Waiting OD verification',wo.count,wo.count&&wo.oldest_days!=null?'oldest approved '+plural(wo.oldest_days,'day')+' ago':'nothing waiting','#4f46e5')+
    kpi('no_recruiter','Approved, no recruiter',sm.no_recruiter,'assign before posting',RED)+
    kpi('not_posted','Approved, not posted',sm.not_posted,'recruiter assigned',BLUE)+
@@ -104,8 +108,8 @@
    kpi('closed_this_month','Closed this month',cm.count,plural(cm.seats||0,'seat')+' filled',GREEN)+'</div>';
   const total=Object.values(sc).reduce((a,b)=>a+(+b||0),0);
   const fc=(k,l,mu)=>'<button type="button" class="'+(P.f===k&&!P.card?'on':'')+(mu?' mu':'')+'" data-act="pqf" data-id="'+k+'">'+l+'<span>'+(k?(sc[k]||0):total)+'</span></button>';
-  const flow='<div class="rec-flow" role="group" aria-label="Status">'+fc('','All')+'<i>›</i>'+fc('waiting_approval','Waiting Approval')+'<i>›</i>'+fc('waiting_od','Waiting OD')+'<i>›</i>'+
-   fc('approved','Approved')+'<i>›</i>'+fc('posted','Posted')+'<i>›</i>'+fc('closed','Closed')+'<i style="padding:0 6px">|</i>'+fc('rejected','Rejected',1)+fc('rejected_od','Rejected by OD',1)+fc('cancelled','Cancelled',1)+'</div>';
+  const flow='<div class="rec-flow" role="group" aria-label="Status">'+fc('','All')+'<i>›</i>'+fc('waiting_approval','Waiting Approval')+'<i>›</i>'+fc('waiting_verification','Waiting Verification')+'<i>›</i>'+fc('waiting_od','Waiting OD')+'<i>›</i>'+
+   fc('approved','Approved')+'<i>›</i>'+fc('posted','Posted')+'<i>›</i>'+fc('closed','Closed')+'<i style="padding:0 6px">|</i>'+fc('rejected','Rejected',1)+fc('rejected_verification','Rejected at Verification',1)+fc('rejected_od','Rejected by OD',1)+fc('cancelled','Cancelled',1)+'</div>';
   const bar='<div class="row" style="gap:8px;margin-bottom:10px;align-items:center"><input id="pq_q" type="search" placeholder="Search PTK, position or requester" value="'+esc(P.q||'')+'" data-recinp="pqq" aria-label="Search PTK, position or requester" style="min-width:300px">'+
    (P.card?'<span class="mut small">Card filter on</span>'+B('Clear','pqcard',{sm:1,id:P.card}):'')+'<span style="flex:1"></span>'+B('Refresh','pqref',{sm:1,i:'refresh'})+'</div>';
   const tr=p=>{const d=due(p.tanggal_dibutuhkan,p.status);
@@ -133,6 +137,8 @@
 
  /* the warning of the side panel (the first that applies) */
  const sideNote=p=>{const s=p.status,sla=p.sla,d=until(p.tanggal_dibutuhkan);
+  if(s==='waiting_verification')return note('Approved by the superiors in MSS and waiting for verification'+(vfy(p).length?' by '+esc(vfy(p).join(' or ')):'')+'. OD verifies it after that.'+(vfy(p).length?'':' No verifier is set for this location in PTK Verification.'),CYAN);
+  if(s==='rejected_verification'){const o=p.verification||{};return note('Rejected at verification'+(o.oleh?' ('+esc(nm(o.oleh))+')':'')+(o.catatan?': '+esc(o.catatan):'.'),RED)}
   if(s==='waiting_od')return note('Approved in MSS and waiting for OD verification. A recruiter can be assigned once OD verifies it.','#4f46e5');
   if(s==='rejected_od'){const o=p.od||{};return note('Rejected by OD'+(o.oleh?' ('+esc(nm(o.oleh))+')':'')+(o.catatan?': '+esc(o.catatan):'.'),RED)}
   if(s==='approved'&&!hasRec(p))return note('Approved but no recruiter yet. Assign one so the vacancy can be posted.',RED);
@@ -155,6 +161,9 @@
     return s==='approved'?st('Approved by '+n,'Approver '+(i+1)+' · '+rD(a.approved_at),GREEN,GREEN):s==='rejected'?st('Rejected by '+n,'Approver '+(i+1)+' · in MSS'+(rej.at?' · '+rD(rej.at):''),RED,RED):
      s==='waiting'?st('Waiting for '+n,'Approver '+(i+1)+' · in MSS','#fff',AMBER):st('Not reached: '+n,'Approver '+(i+1),'#fff','#cbd5e1')}).join('')+
    (p.status==='rejected'&&!(p.approvers||[]).some((a,i)=>apState(p,i)==='rejected')?st('Rejected'+(rej.oleh?' by '+nm(rej.oleh):''),['in MSS',rD(rej.at)].filter(Boolean).join(' · '),RED,RED):'')+
+   (p.verification?(v=>v.status==='verified'?st('Verified by '+(nm(v.oleh)||'-'),['Verification',rD(v.at)].filter(Boolean).join(' · '),GREEN,GREEN):
+    v.status==='rejected'?st('Rejected by '+(nm(v.oleh)||'-'),['Verification',rD(v.at),v.catatan].filter(Boolean).join(' · '),RED,RED):
+    st((v.status==='waiting'?'Waiting for verification':'Verification')+(vfy(p).length?' by '+vfy(p).join(' or '):''),v.status==='waiting'?'In MSS, before OD':'After the approvals, before OD','#fff',v.status==='waiting'?AMBER:'#cbd5e1'))(p.verification):'')+
    (o?(o.status==='verified'?st('Verified by '+(nm(o.oleh)||'OD'),['OD',rD(o.at),o.catatan].filter(Boolean).join(' · '),GREEN,GREEN):o.status==='rejected'?st('Rejected by '+(nm(o.oleh)||'OD'),['OD',rD(o.at),o.catatan].filter(Boolean).join(' · '),RED,RED):
     st('Waiting for OD verification','OD verifies before a recruiter is assigned','#fff',AMBER)):'')+
    (p.status==='approved'||p.status==='posted'?st(nx,'Next','#fff',BLUE):'')+
@@ -220,6 +229,10 @@
     return '<div class="row" style="gap:10px;align-items:center"><span class="rec-dots"><i style="--df:'+DOT[s][0]+';--dc:'+DOT[s][1]+'">'+DOT[s][2]+'</i></span><div style="flex:1;min-width:0"><b style="font-size:13px;font-weight:600">'+esc(nm(a))+'</b> <span class="mut small">'+esc(a.nik||'')+'</span>'+
      '<div class="small" style="color:'+c+'">'+(s==='approved'?'Approved · '+esc(rD(a.approved_at)):s==='rejected'?'Rejected in MSS'+(rj.at?' · '+esc(rD(rj.at)):''):s==='waiting'?'Waiting response':'Not reached')+'</div></div></div>'}).join('')+
    (p.status==='waiting_approval'?'<p class="mut small" style="margin:0">Approved via MSS.</p>':'')+
+   (p.verification?(x=>'<div class="small" style="border-top:1px solid var(--line);padding-top:8px">'+(x.status==='verified'?'<span style="color:'+GREEN+'">Verified</span> · '+esc([nm(x.oleh),rD(x.at)].filter(Boolean).join(' · ')):
+     x.status==='rejected'?'<span style="color:'+RED+'">Rejected at verification</span> · '+esc([nm(x.oleh),rD(x.at)].filter(Boolean).join(' · ')):
+     '<span style="color:'+(x.status==='waiting'?AMBER:'var(--mut)')+'">'+(x.status==='waiting'?'Waiting for verification in MSS':'Verification after the approvals')+'</span> · '+(vfy(p).length?esc(vfy(p).join(' or ')):'no verifier is set for this location'))+
+     (x.catatan?'<div class="mut">'+esc(x.catatan)+'</div>':'')+'</div>')(p.verification):'')+
    (o?'<div class="small" style="border-top:1px solid var(--line);padding-top:8px">'+(o.status==='verified'?'<span style="color:'+GREEN+'">Verified by OD</span> · '+esc([nm(o.oleh),rD(o.at)].filter(Boolean).join(' · ')):o.status==='rejected'?'<span style="color:'+RED+'">Rejected by OD</span> · '+esc([nm(o.oleh),rD(o.at)].filter(Boolean).join(' · ')):'<span style="color:'+AMBER+'">Waiting for OD verification</span>')+
     (o.catatan?'<div class="mut">'+esc(o.catatan)+'</div>':'')+'</div>':'')+
    (p.status==='rejected'?'<div class="small" style="color:'+RED+'">Rejected in MSS'+(rj.oleh?' by '+esc(nm(rj.oleh)):'')+(rj.at?' · '+esc(rD(rj.at)):'')+(rj.catatan?'<div class="mut">'+esc(rj.catatan)+'</div>':'')+'</div>':'')+

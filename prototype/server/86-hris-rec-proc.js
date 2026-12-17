@@ -34,7 +34,7 @@ const RPROC={R:'/recruitment_process'};
  const PROG={not_started:['Not Started','#64748B'],in_progress:['In Progress','#2563EB'],passed:['Passed','#16A34A'],failed:['Failed','#DC2626']};
  const RST={in_process:['In Process','#2563EB'],failed:['Failed','#DC2626'],withdrawn:['Withdrawn','#B45309'],completed:['Completed','#16A34A']};
  const CST={reviewed_by_hr:['Reviewed by HR','#64748B'],waiting_user_review:['Waiting User Review','#B45309'],confirmed_by_user:['Confirmed by User','#16A34A'],released:['Released','#DC2626']};
- const PTKS={waiting_approval:['Waiting Approval','#B45309'],waiting_od:['Waiting OD','#4F46E5'],rejected:['Rejected','#DC2626'],rejected_od:['Rejected by OD','#DC2626'],approved:['Approved','#2563EB'],
+ const PTKS={waiting_approval:['Waiting Approval','#B45309'],waiting_verification:['Waiting Verification','#0E7490'],waiting_od:['Waiting OD','#4F46E5'],rejected:['Rejected','#DC2626'],rejected_verification:['Rejected at Verification','#DC2626'],rejected_od:['Rejected by OD','#DC2626'],approved:['Approved','#2563EB'],
   posted:['Posted','#16A34A'],cancelled:['Cancelled','#DC2626'],closed:['Closed','#64748B']};
  const SLAS={on_track:'On track',at_risk:'At risk',overdue:'Over SLA',offer_passed:'Offer passed',offer_passed_late:'Offer passed late'};
  const SRC={career_portal:'Career Portal',manual_input:'Manual Input',candidate_pool:'Candidate Pool'};
