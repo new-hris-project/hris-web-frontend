@@ -164,20 +164,25 @@
    .concat(R.map(x=>['',m,y,xT(x.tin||''),xT(x.full_name),xT(x.object_code||''),{v:Math.round(+x.bruto||0),s:0},{v:100,s:0},{v:+x.rate||0,s:0},{v:Math.round(+x.pph||0),s:0},xT(x.document||''),xT(dmy(x.date)),xT(x.id_tku||''),xT(x.kpp||'')]));
   saveXlsx('Bupot BP21 Mantan Pegawai '+P.per+(P.kpp?' '+P.kpp:''),xlsxBook([{name:'DATA',rows,opt:{widths:[4,10,10,20,30,16,18,8,9,16,22,14,24,12]}}]))};
 
- /* A1: the payment after the resign month is income of the 1721-A1 (Monthly Salary Terminated Employee, THR Re-final) */
+ /* A1: the payment after the resign month is income of the 1721-A1 (Monthly Salary Terminated Employee, THR Re-final); also a payment in
+  * January / February of the next year corrects the A1 of the resign year (the user, O-21 / O-23 17-12-2026): such a row is a Pembetulan */
  if(typeof a1Cases==='function'){const _a1=a1Cases;a1Cases=function(P){const R=_a1.apply(this,arguments),y=P.yr||'2026';
   const it=pphNoOf;
   R.forEach(c=>{if(c.kind!=='Resign')return;const more=[];
-   for(let m=c.m2+1;m<=12;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.calc&&z.calc.final&&z.calc.final.refinal);
+   const pers=[];for(let m=c.m2+1;m<=12;m++)pers.push(y+'-'+String(m).padStart(2,'0'));pers.push((+y+1)+'-01',(+y+1)+'-02');
+   pers.forEach(p=>{const run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.calc&&z.calc.final&&z.calc.final.refinal&&String(z.calc.final.to||y).startsWith(y));
     /* the items as calculated (no BPJS after leaving: payLines would estimate JKK and JHT) */
-    if(x){more.push(p);const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)c.iuran+=amt;return}if(ded&&!k)return;const v=ded?-amt:amt;
+    if(x){more.push(p);c.pembetulan=1;const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)c.iuran+=amt;return}if(ded&&!k)return;const v=ded?-amt:amt;
       if(k==='01')c.gaji+=v;else if(k==='02')c.tpph+=v;else if(k==='04')c.hon+=v;else if(k==='05')c.asur+=v;else if(k==='06')c.nat+=v;else if(k==='07')c.thr+=v;else c.tunj+=v};
      if(+x.calc.basic)put('I01',+x.calc.basic,false);(x.calc.comp||[]).forEach(([n,a,code])=>{const v=+a||0;if(v)put(code||compCode(n),Math.abs(v),v<0)})}
-    (DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.refinal).forEach(z=>{c.thr+=+z.upah||0;if(!more.includes(p))more.push(p);
+    if(p.startsWith(y))(DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes'&&z.refinal).forEach(z=>{c.thr+=+z.upah||0;if(!more.includes(p))more.push(p);
      /* the tax period was extended (PPh 21 Template ending later): Masa Akhir is that month */
-     if(typeof z.refinal==='string'&&+z.refinal.slice(5,7)>c.m2){c.m2=+z.refinal.slice(5,7);c.extended=1}}))}
+     if(typeof z.refinal==='string'&&+z.refinal.slice(5,7)>c.m2){c.m2=+z.refinal.slice(5,7);c.extended=1}}))});
    if(more.length)c.note=(c.note?c.note+' ':'')+(c.extended?'Tax period extended to month '+c.m2+' by the PPh 21 Template: final with the THR of '+more.join(', ')+'.':'Paid after the resign month ('+more.join(', ')+'): taxed again in this A1, so the A1 and the SPT Masa of the resign month are corrected (Pembetulan).')});
-  return R}}
+  return P.pbo?R.filter(c=>c.pembetulan):R}}
+ /* the A1 screen: Pembetulan only (O-23) */
+ if(typeof V.bpa1==='function'){const _v=V.bpa1;V.bpa1=route=>{const P=pst(route);return _v(route).replace('<label class="small"><input type="checkbox" data-chg="a1prev"','<label class="small"><input type="checkbox" data-chg="a1pbo"'+(P.pbo?' checked':'')+'> Pembetulan only (paid after the resign month by Monthly Salary Terminated Employee)</label><label class="small"><input type="checkbox" data-chg="a1prev"')};
+  CHG.a1pbo=el=>{pst('/bupot_a1').pbo=el.checked;render()}}
 
  /* BPMP: a payment after the resign month is not a TER month */
  if(typeof bpmpRows==='function'){const _bp=bpmpRows;bpmpRows=function(){return _bp.apply(this,arguments).filter(z=>!(z.x.calc&&z.x.calc.final&&z.x.calc.final.refinal))}}
