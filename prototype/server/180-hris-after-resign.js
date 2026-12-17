@@ -86,44 +86,83 @@
 
  /* ---------- Mantan Pegawai ---------- */
  const MP_SUB='PPh 21 of a payment to a former employee after the resign month (bonus, tantiem, jasa produksi or another right the company pays this way). Pasal 17 x the bruto of the tax period, without PTKP or job cost (PMK 168/2023 Pasal 16(6)). The proof is a BP 21 of that tax period; the 1721-A1 does not change.';
- const mItems=()=>(DB['/komponen_gaji']||[]).filter(k=>k.iod!=='Deduction'&&k.metode==='Editable'&&!k.sistem&&(k.aktif||'Active')!=='Inactive'),mCode=v=>String(v||'').split(' – ')[0].trim();
- SRVX[XMP]=r=>{const P=xp(r);
-  if(!xLoad(r,async p=>{p.d=await sapi('GET','transactions?type=%2Fmantan_pegawai&with_data=1&limit=200'+(p.q?'&search='+encodeURIComponent(p.q):''))}))return xWait(r,'Mantan Pegawai',MP_SUB);
-  const rows=P.d.rows||[],can=b=>typeof xBtn!=='function'||xBtn(r,b);
-  const act=x=>[B('Tax','xmptax',{sm:1,id:x.id}),B('PDF','xmppdf',{sm:1,id:x.id,i:'download'}),x.status==='Open'&&can('Approve')?B('Approve','xmpdo',{sm:1,id:x.id+'|approve|'+x.version}):'',
-   x.status==='Approved'&&can('Post')?B('Post','xmpdo',{sm:1,p:1,id:x.id+'|post|'+x.version}):'',x.status==='Open'&&can('Edit')?B('Cancel','xmpdo',{sm:1,id:x.id+'|cancel|'+x.version}):'',
-   x.status==='Posted'&&can('Unpost')?B('Unpost','xmpdo',{sm:1,id:x.id+'|unpost|'+x.version}):''].join(' ');
-  const head='<div class="card tbar" style="margin-bottom:12px"><input data-chg="xmpq" value="'+esc(P.q||'')+'" placeholder="Number, employee ID or name, then Enter" aria-label="Search" style="max-width:280px">'+
-   '<div class="row" style="gap:6px">'+B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+(can('Add')?B('New Bukti Potong','xmpnew',{sm:1,p:1,i:'plus'}):'')+'</div></div>';
-  const h=xTable([['No. Bukti Potong'],['Tax Period'],['Date'],['Employee ID'],['Employee Name'],['Item'],['Bruto',1],['Status'],['']],
-   rows.map(x=>{const d=x.data||{};return '<tr><td>'+esc(x.number||'-')+'</td><td>'+esc(x.period||d.periode||'')+'</td><td>'+esc(d10(d.tanggal||x.transaction_date))+'</td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name||'')+'</td>'+
-    '<td>'+esc((d.kode_komponen_gaji||'')+' '+(nmOf('/komponen_gaji',d.kode_komponen_gaji)||''))+'</td><td class="r">'+money(d.upah)+'</td><td>'+chipFor(x.status)+'</td><td style="white-space:nowrap">'+act(x)+'</td></tr>'}),'No Bukti Potong yet.');
+ /* findings A4-22..A4-26 (17-12-2026): the employee list offers only employees who left (Inactive, with a resign date); no salary
+  * item; the Tax Object Code, KPP, PTKP and NPWP come from the server; Edit, Delete, Approve, Unapprove, Post and Unpost as the other
+  * transaction menus; a Tax Period From / To filter and Download Excel (the report of Mantan Pegawai, with the PPh 21 of each entry). */
+ const mpLeft=()=>EMP().filter(e=>e&&e.status!=='Active'&&e.tanggal_resign);
+ const mpP=()=>{const P=xp(XMP);if(!P.from){const m=month0();P.from=m.slice(0,4)+'-01';P.to=m}return P};
+ const mpUrl=P=>'payroll/former/list?from='+P.from+'&to='+P.to+(P.q?'&search='+encodeURIComponent(P.q):'');
+ SRVX[XMP]=r=>{const P=mpP();
+  if(!xLoad(r,async p=>{p.d=await sapi('GET',mpUrl(p))}))return xWait(r,'Mantan Pegawai',MP_SUB);
+  const rows=(P.d&&P.d.rows)||[],can=b=>typeof xBtn!=='function'||xBtn(r,b),id=(x,a)=>x.id+'|'+a+'|'+x.version;
+  const act=x=>[B('Tax','xmptax',{sm:1,id:x.id}),B('PDF','xmppdf',{sm:1,id:x.id,i:'download'}),
+   x.status==='Open'&&can('Edit')?B('Edit','xmpedit',{sm:1,id:x.id,i:'edit'}):'',x.status==='Open'&&can('Delete')?B('Delete','xmpdo',{sm:1,d:1,id:id(x,'delete'),i:'trash'}):'',
+   x.status==='Open'&&can('Approve')?B('Approve','xmpdo',{sm:1,p:1,id:id(x,'approve'),i:'check'}):'',
+   x.status==='Approved'&&can('Approve')?B('Unapprove','xmpdo',{sm:1,id:id(x,'unapprove'),i:'undo'}):'',x.status==='Approved'&&can('Post')?B('Post','xmpdo',{sm:1,p:1,id:id(x,'post'),i:'check'}):'',
+   x.status==='Posted'&&can('Unpost')?B('Unpost','xmpdo',{sm:1,id:id(x,'unpost'),i:'undo'}):''].join(' ');
+  const head='<div class="card tbar" style="margin-bottom:12px;gap:10px;flex-wrap:wrap"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+
+   '<label class="row small" style="gap:6px">Tax Period<input type="month" data-chg="xmpper" data-k="from" value="'+esc(P.from)+'" aria-label="Tax period from" style="width:160px"></label>'+
+   '<label class="row small" style="gap:6px">to<input type="month" data-chg="xmpper" data-k="to" value="'+esc(P.to)+'" aria-label="Tax period to" style="width:160px"></label>'+
+   '<input data-chg="xmpq" value="'+esc(P.q||'')+'" placeholder="Number, employee ID or name, then Enter" aria-label="Search" style="max-width:260px"><span class="chip">'+rows.length+' entr'+(rows.length===1?'y':'ies')+'</span></div>'+
+   '<div class="row" style="gap:6px">'+B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+(can('Export')?B('Download Excel','xmpxl',{sm:1,i:'download',dis:!rows.length}):'')+(can('Add')?B('New Bukti Potong','xmpnew',{sm:1,p:1,i:'plus'}):'')+'</div></div>';
+  const h=xTable([['No. Bukti Potong'],['Tax Period'],['Date'],['Employee ID'],['Employee Name'],['KPP'],['PTKP'],['NPWP'],['Bruto',1],['PPh 21',1],['Status'],['']],
+   rows.map(x=>'<tr><td>'+esc(x.number||'-')+'</td><td>'+esc(x.period||'')+'</td><td>'+esc(d10(x.date))+'</td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name||'')+'</td>'+
+    '<td>'+esc(x.kpp||'')+'</td><td>'+esc(x.ptkp||'')+'</td><td class="nowrap">'+esc(x.npwp||'')+'</td><td class="r">'+money(x.bruto)+'</td><td class="r">'+money(x.pph)+'</td><td>'+chipFor(x.status)+'</td><td style="white-space:nowrap">'+act(x)+'</td></tr>'),
+   'No Bukti Potong in this tax period.');
   return ph('Mantan Pegawai',MP_SUB)+head+'<section class="card" style="overflow:hidden">'+h+'</section>'};
  V.xmp=r=>SRVX[XMP](r);
  CHG.xmpq=el=>{const P=xp(XMP);P.q=el.value.trim();P.st='';render()};
- const mpForm=(vals,err)=>openModal({k:'pmf',t:'New Bukti Potong – Mantan Pegawai',w:720,sub:'Only an employee who left before the tax period. Process shows the PPh 21 before it is saved.',
-  fs:'Employee*#nik:emp=all|Tax Period (YYYY-MM)*#periode|Date*#tanggal:date|Salary Item*#kode:sel='+mItems().map(k=>(k.kode+' – '+String(k.nama||'')).replace(/[,|#*>:]/g,' ').trim()).join(',')+'|Income (Rp)*#upah:num|Tax Object Code (as in Coretax)*#kode_objek|Description#deskripsi:area',
-  vals,err,act:'xmpsave',ok:'Process',i:'play'});
- ACT.xmpnew=()=>{const last=(xp(XMP).d&&xp(XMP).d.rows||[]).map(x=>(x.data||{}).kode_objek).find(Boolean)||'';mpForm({periode:month0(),tanggal:TODAY,kode_objek:last})};
+ CHG.xmpper=el=>{const P=mpP(),v=el.value;if(!/^\d{4}-\d\d$/.test(v))return;P[el.dataset.k]=v;if(P.from>P.to){if(el.dataset.k==='from')P.to=v;else P.from=v}P.st='';render()};
+ ACT.xmpxl=()=>{const P=mpP(),R=(P.d&&P.d.rows)||[],hd=v=>({v,s:XS.hd});
+  const H=['No. Bukti Potong','Tax Period','Date','Employee ID','Employee Name','Resign Date','KPP','KPP Name','PTKP','NPWP','Tax Object Code','Bruto','PPh 21','Rate (%)','THP','Status','Description'];
+  saveXlsx('Mantan Pegawai '+P.from+' to '+P.to,xlsxBook([{name:'Mantan Pegawai',rows:[H.map(hd)].concat(R.map(x=>[xT(x.number||''),xT(x.period),xD(String(x.date||'').slice(0,10)),xT(x.employee_no),xT(x.full_name||''),
+   xD(String(x.resign_date||'').slice(0,10)),xT(x.kpp),xT(x.kpp_name),xT(x.ptkp),xT(x.npwp),xT(x.object_code),xN(x.bruto),xN(x.pph),{v:+x.rate||0},xN(x.thp),xT(x.status),xT(x.description)])),
+   opt:{widths:H.map(h=>Math.max(12,h.length+4)),freezeRow:1}}]));toast(R.length+' entr'+(R.length===1?'y':'ies')+' in the Excel file.')};
+ /* the form: the employee (only those who left), the tax period, date, income and description; the tax data is shown, not typed */
+ const mpForm=(vals,err,edit)=>{openModal({k:'pmf',t:(edit?'Edit':'New')+' Bukti Potong – Mantan Pegawai',w:720,sub:'Only an employee who left (Inactive) before the tax period. The Tax Object Code, KPP, PTKP and NPWP come from the server. Process shows the PPh 21 before it is saved.',
+   fs:'Employee*#nik:emp=all|Tax Period (YYYY-MM)*#periode|Date*#tanggal:date|Income (Rp)*#upah:num|Description#deskripsi:area',vals,err,act:'xmpsave',ok:'Process',i:'play'});
+  const M=S.modal;M.epLeft=1;M.edit=edit||null;M.prof=null;render();if(vals&&vals.nik)mpProf(vals.nik)};
+ const mpInfo=M=>{const p=M&&M.prof;if(!p)return '<div id="xmpinfo" class="mut small" style="margin-top:10px">Choose the employee to see the KPP, PTKP, NPWP and the Tax Object Code.</div>';
+  if(p.err)return '<div id="xmpinfo" class="banner" role="alert" style="margin-top:10px">'+esc(p.err)+'</div>';
+  const c=(l,v)=>'<div><span class="mut small">'+l+'</span><div><b>'+esc(v||'—')+'</b></div></div>';
+  return '<div id="xmpinfo" class="card" style="margin-top:12px;padding:12px 14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">'+c('Resign Date',p.resign_date?d10(p.resign_date):'')+c('KPP',(p.kpp||'')+(p.kpp_name?' – '+p.kpp_name:''))+c('PTKP',p.ptkp)+c('NPWP',p.npwp)+
+   '<div style="grid-column:1/-1">'+c('Tax Object Code (Coretax)',p.object_code+' – '+p.object_name)+'</div></div>'};
+ const mpProf=nik=>{const M=S.modal;if(!M||!M.epLeft||!nik||(M.prof&&M.prof.employee_no===nik))return;M.prof={employee_no:nik,object_code:'',object_name:''};
+  sapi('GET','payroll/former/profile?employee_no='+encodeURIComponent(nik)).then(p=>{if(S.modal===M)M.prof=p},e=>{if(S.modal===M)M.prof={employee_no:nik,err:e.message}}).then(()=>{const el=document.getElementById('xmpinfo');if(S.modal===M&&el)el.outerHTML=mpInfo(M)})};
+ {const _mh=modalHtml;modalHtml=function(){let h=_mh.apply(this,arguments);const M=S.modal;if(!M||M.k!=='pmf'||!M.epLeft)return h;
+   if(M.edit)h=h.replace('class="ep-q"','class="ep-q" disabled').replace(/<button type="button" class="ep-x"[^>]*>[\s\S]*?<\/button>/,'');
+   return h.replace('<button type="submit" hidden></button></form>','<button type="submit" hidden></button></form>'+(M.prof&&!M.prof.kpp&&!M.prof.err&&!M.prof.object_code?'<div id="xmpinfo" class="mut small" style="margin-top:10px">Reading the tax data…</div>':mpInfo(M)))}}
+ {const _ep=epRender;epRender=function(box){const M=S.modal;if(!M||!M.epLeft)return _ep.apply(this,arguments);const s=epList;epList=mpLeft;try{return _ep.apply(this,arguments)}finally{epList=s}}}
+ {const _ec=epClose;epClose=function(box){const out=_ec.apply(this,arguments);const M=S.modal,h=box&&box.querySelector('input[type=hidden]');if(M&&M.epLeft&&h&&h.value)mpProf(h.value);return out}}
+ ACT.xmpnew=()=>mpForm({periode:month0(),tanggal:TODAY});
+ ACT.xmpedit=id=>{const x=((xp(XMP).d||{}).rows||[]).find(z=>String(z.id)===String(id));if(!x)return;const d=x.data||{};
+  mpForm({nik:x.employee_no,periode:d.periode||x.period,tanggal:String(d.tanggal||x.date||'').slice(0,10),upah:d.upah,deskripsi:d.deskripsi},null,{id:x.id,version:x.version,nik:x.employee_no,item:d.kode_komponen_gaji||''})};
  PMOK.xmpsave_v=o=>{const E={};if(!/^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(String(o.periode||'').trim()))E.periode='A month as YYYY-MM, e.g. 2026-12.';
-  if(!(+o.upah>0)||!Number.isInteger(+o.upah))E.upah='A whole amount above 0.';if(!String(o.nik||'').trim())E.nik='Fill the employee ID.';return E};
- PMOK.xmpsave=o=>{const v={nik:String(o.nik).trim(),periode:String(o.periode).trim(),tanggal:o.tanggal,kode:mCode(o.kode),kode_label:o.kode,upah:String(Math.round(+o.upah)),kode_objek:String(o.kode_objek||'').trim(),deskripsi:o.deskripsi||''};
+  if(!(+o.upah>0)||!Number.isInteger(+o.upah))E.upah='A whole amount above 0.';if(!String(o.nik||'').trim())E.nik='Fill the employee ID.';
+  else{const e=empBy(String(o.nik).trim());if(e&&!(e.status!=='Active'&&e.tanggal_resign))E.nik='Mantan Pegawai is only for an employee who left (Inactive).';
+   else if(e&&String(e.tanggal_resign).slice(0,7)>=String(o.periode||'').trim()&&!E.periode)E.periode='The tax period must be after the resign month ('+String(e.tanggal_resign).slice(0,7)+').'}return E};
+ const mpErr=(o,edit,e)=>{const er=e.errors||{},k=Object.keys(er)[0];mpForm(o,k?{[{employee_no:'nik'}[k]||k]:[].concat(er[k])[0]}:{nik:e.message},edit)};
+ PMOK.xmpsave=(o,M)=>{const edit=M&&M.edit,v={nik:edit?edit.nik:String(o.nik).trim(),periode:String(o.periode).trim(),tanggal:o.tanggal,upah:String(Math.round(+o.upah)),deskripsi:o.deskripsi||'',edit};
+  const back={nik:v.nik,periode:v.periode,tanggal:v.tanggal,upah:v.upah,deskripsi:v.deskripsi};
   srvWork('Processing…',()=>sapi('POST','payroll/former/preview',{employee_no:v.nik,periode:v.periode,upah:v.upah})).then(t=>{
    openModal({k:'confirm',t:'PPh 21 Mantan Pegawai',w:560,b:'<table style="width:100%"><tbody>'+
     [['Employee ID',esc(v.nik)],['Tax Period',esc(v.periode)],['Income earlier in this tax period','Rp '+money(t.earlier)],['Penghasilan Bruto','Rp '+money(t.bruto)],['PKP (bruto of the tax period)','Rp '+money(t.pkp)],
      ['PPh 21 Terutang','Rp '+money(t.pph)+' ('+esc(t.rate)+'%)'],['THP','<b>Rp '+money(t.thp)+'</b>']].map(x=>'<tr><td class="mut">'+x[0]+'</td><td class="r">'+x[1]+'</td></tr>').join('')+'</tbody></table>',
-    ok:'Save',act:'xmpok',i:'check'});S.modal.v=v;render()},e=>mpForm(o,e.errors?Object.fromEntries(Object.entries(e.errors).map(([k,m])=>[k==='employee_no'?'nik':k,[].concat(m)[0]])):{nik:e.message}))};
- ACT.xmpok=()=>{const v=S.modal&&S.modal.v;if(!v)return;
-  srvWork('Saving…',()=>sapi('POST','transactions',{type:XMP,employee_no:v.nik,request_id:srvId(),data:{periode:v.periode,tanggal:v.tanggal,kode_komponen_gaji:v.kode,upah:v.upah,kode_objek:v.kode_objek,deskripsi:v.deskripsi}})).then(x=>{S.modal=null;xAgain(XMP);
-   toast('Saved'+(x&&x.status==='Posted'?' and posted.':': approve and post it, then print the BP 21.'))},e=>{const er=e.errors||{},k=Object.keys(er)[0];
-   mpForm({nik:v.nik,periode:v.periode,tanggal:v.tanggal,kode:v.kode_label,upah:v.upah,kode_objek:v.kode_objek,deskripsi:v.deskripsi},k?{[{employee_no:'nik',kode_komponen_gaji:'kode'}[k]||k]:[].concat(er[k])[0]}:{nik:e.message})})};
+    ok:'Save',act:'xmpok',i:'check'});S.modal.v=v;S.modal.back=back;render()},e=>mpErr(back,edit,e))};
+ ACT.xmpok=()=>{const M=S.modal,v=M&&M.v;if(!v)return;const data={periode:v.periode,tanggal:v.tanggal,upah:v.upah,deskripsi:v.deskripsi},edit=v.edit,back=M.back;
+  if(edit&&edit.item)data.kode_komponen_gaji=edit.item;
+  srvWork('Saving…',()=>edit?sapi('PUT','transactions/'+edit.id,{version:edit.version,data}):sapi('POST','transactions',{type:XMP,employee_no:v.nik,request_id:srvId(),data})).then(x=>{S.modal=null;xAgain(XMP);
+   toast(edit?'Saved.':'Saved'+(x&&x.status==='Posted'?' and posted.':': approve and post it, then print the BP 21.'))},e=>mpErr(back,edit,e))};
  ACT.xmptax=id=>srvWork('Loading…',()=>sapi('GET','payroll/former/'+id)).then(t=>srvInfo('PPh 21 '+(t.number||'#'+id),['Tax period '+t.periode,'Income earlier in this tax period: Rp '+money(t.earlier),'Penghasilan Bruto: Rp '+money(t.bruto),
   'PKP: Rp '+money(t.pkp),'PPh 21: Rp '+money(t.pph)+' ('+t.rate+'%)','THP: Rp '+money(t.thp)]),e=>srvInfo('Not loaded',[e.message]));
  ACT.xmppdf=id=>srvWork('Making the BP 21…',async()=>{const res=await fetch('/hris-api/payroll/former/'+id+'/pdf',{credentials:'same-origin',cache:'no-store',redirect:'error'});
    if(!res.ok){let m='The PDF could not be made.';try{m=(await res.json()).message||m}catch(e){}throw new Error(m)}return res.blob()}).then(b=>{if(!b)return;const u=URL.createObjectURL(b);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)},e=>srvInfo('PDF',[e.message]));
- ACT.xmpdo=id=>{const [x,a,v]=String(id).split('|'),go_=reason=>srvWork('Saving…',()=>sapi('POST','transactions/'+x+'/'+a,Object.assign({version:+v},reason?{reason}:{}))).then(()=>{S.modal=null;xAgain(XMP);toast('Done.')},e=>srvInfo('Not done',[e.message]));
-  if(a==='cancel'||a==='unpost'){openModal({k:'confirm',t:a==='cancel'?'Cancel this Bukti Potong?':'Unpost this Bukti Potong?',b:'Give the reason.',input:'Reason',ok:a==='cancel'?'Cancel it':'Unpost',act:'xmpdoit',d:1,i:'undo'});S.modal.go=go_;render();return}go_()};
+ ACT.xmpdo=id=>{const [x,a,v]=String(id).split('|'),go_=reason=>srvWork('Saving…',()=>sapi('POST','transactions/'+x+'/'+a,Object.assign({version:+v},reason?{reason}:{}))).then(()=>{S.modal=null;xAgain(XMP);toast(a==='delete'?'Deleted.':'Done.')},e=>srvInfo('Not done',[e.message]));
+  const T={unapprove:['Unapprove this Bukti Potong?','Unapprove'],unpost:['Unpost this Bukti Potong?','Unpost'],cancel:['Cancel this Bukti Potong?','Cancel it']}[a];
+  if(T){openModal({k:'confirm',t:T[0],b:'Give the reason.',input:'Reason',ok:T[1],act:'xmpdoit',d:1,i:'undo'});S.modal.go=go_;render();return}
+  if(a==='delete'){openModal({k:'confirm',t:'Delete this Bukti Potong?',b:'It was never approved. It is removed from the list; its number is free again.',ok:'Delete',act:'xmpdoit2',d:1,i:'trash'});S.modal.go=go_;render();return}go_()};
  ACT.xmpdoit=()=>{const M=S.modal,el=document.getElementById('cfin'),why=el?el.value.trim():'';if(!why){el&&el.focus();return}M.go(why)};
+ ACT.xmpdoit2=()=>{const M=S.modal;if(M&&M.go)M.go()};
 }
 
 /* ===== Reports of payments after the resign month (the user, 12-12-2026) =====

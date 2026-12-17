@@ -135,7 +135,7 @@ const B=(label,act,o)=>{o=o||{};return '<button class="btn'+(o.p?' p':'')+(o.d?'
 function ph(t,d,act){return '<div class="ph"><div><h1>'+esc(t)+'</h1>'+(d?'<p>'+esc(d)+'</p>':'')+'</div>'+(act?'<div class="row">'+act+'</div>':'')+'</div>'}
 const PGSZ=[10,25,50,100,250];function pgSize(route){const v=+((S.P[route]||{}).ps||0);return PGSZ.includes(v)?v:25}
 function pgSel(route){const n=pgSize(route);return '<label class="pgsz">Show<select data-chg="pgsz" data-r="'+esc(route)+'" aria-label="Rows per page">'+PGSZ.map(x=>'<option'+(x===n?' selected':'')+'>'+x+'</option>').join('')+'</select>rows</label>'}
-function pager(route,total){const P=pst(route),n=pgSize(route),pages=Math.max(1,Math.ceil(total/n));if(P.pg>pages)P.pg=pages;const s=(P.pg-1)*n;
+function pager(route,total){const P=pst(route),n=pgSize(route),pages=Math.max(1,Math.ceil(total/n));/* a page number that is missing or not a number (e.g. kept as null) showed an empty list and "Page undefined" (findings A4-01, A4-27, A4-28) */P.pg=Math.min(Math.max(1,Math.floor(+P.pg)||1),pages);const s=(P.pg-1)*n;
  let b='<button data-act="pg" data-r="'+route+'" data-id="'+(P.pg-1)+'" aria-label="Halaman sebelumnya"'+(P.pg<=1?' disabled':'')+'>‹</button>';
  for(let i=1;i<=pages;i++){if(pages>7&&i>1&&i<pages&&Math.abs(i-P.pg)>1){if(i===2||i===pages-1)b+='<span style="padding:0 4px">…</span>';continue}b+='<button class="'+(i===P.pg?'on':'')+'" data-act="pg" data-r="'+route+'" data-id="'+i+'"'+(i===P.pg?' aria-current="page"':'')+'>'+i+'</button>'}
  b+='<button data-act="pg" data-r="'+route+'" data-id="'+(P.pg+1)+'" aria-label="Halaman berikutnya"'+(P.pg>=pages?' disabled':'')+'>›</button>';
