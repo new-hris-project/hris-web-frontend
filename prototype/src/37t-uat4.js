@@ -10,13 +10,15 @@
  * change, current employment type allowed, employment type set automatically, contract extension (start fixed,
  * length → end). New Hire is a system type (New Employee module only) and is not offered in PCN. The "Job Title"
  * required by the migrated types is cleared, and a job title can be chosen even when none is mapped to the organization. */
-const PT='/pcn_type',PCN_LV=['Free','Higher level','Higher golongan','Lower level','Lower golongan','No change'],PCN_CO=['Free','Must change','No change'];
+const PT='/pcn_type',PCN_LV=['Free','Higher level','Higher golongan','Lower level','Lower golongan','No change'],PCN_CO=['Must change','May change','Must not change'];
+/* the Company Rule of a type (the user, 17-12-2026), as the server (MovementModule::companyRule): only a type for Transfer Company may change the company; no rule = Must change when the name or code says Transfer Company, else Must not change; the old No change / Free = Must not change / May change */
+const pcnCoRule37=t=>{const r=String((t&&t.r_company)||'').trim();if(r==='Must change')return r;if(r==='May change'||r==='Free')return 'May change';if(r==='Must not change'||r==='No change')return 'Must not change';return /transfer\s*company/i.test(((t&&t.nama)||'')+' '+((t&&t.kode)||''))?'Must change':'Must not change'};
 (function(){const c=CFG[PT];if(!c||c.F.some(f=>f.k==='r_level'))return;
  c.F=c.F.concat(pform('Job Level Rule#r_level:sel='+PCN_LV.join(',')+'|Change to Acting also counts#r_acting:sel=No,Yes|Company Rule#r_company:sel='+PCN_CO.join(',')+'|Must not change#r_nochange|Only for current employment type#r_from|Employment type after posting#r_to:ref=/tipe_karyawan|Contract extension#r_contract:sel=No,Yes|System type (not offered in PCN)#r_system:sel=No,Yes'));
  c.F.forEach(f=>{if(/^r_/.test(f.k))f.req=false});c._D=null;
  const ci=c.C.findIndex(x=>/created/i.test(x.l));c.C.splice(ci<0?c.C.length:ci,0,{l:'Rules',k:'rules_txt'});
  const calc0=c.calc;c.calc=r=>{if(calc0)calc0(r);r.rules_txt=pcnRuleTxt37(r)}})();
-function pcnRuleTxt37(r){const o=[];if(r.r_system==='Yes')o.push('System type');if(r.r_level&&r.r_level!=='Free')o.push('Level: '+r.r_level+(r.r_acting==='Yes'?' or Acting':''));if(r.r_company&&r.r_company!=='Free')o.push('Company: '+r.r_company);
+function pcnRuleTxt37(r){const o=[];if(r.r_system==='Yes')o.push('System type');if(r.r_level&&r.r_level!=='Free')o.push('Level: '+r.r_level+(r.r_acting==='Yes'?' or Acting':''));o.push('Company: '+pcnCoRule37(r));
  const nc37=String(r.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level');if(nc37.length)o.push('No change: '+nc37.map(k=>(PCNCH.find(x=>x[0]===k)||[,k])[1]).join(', '));if(r.r_from)o.push('Only for '+String(r.r_from).split(',').map(k=>nmOf('/tipe_karyawan',k)||k).join(' / '));
  if(r.r_to)o.push('Becomes '+(nmOf('/tipe_karyawan',r.r_to)||r.r_to));if(r.r_contract==='Yes')o.push('Contract extension');return o.join(' · ')||'Free'}
 const pcnT37=n=>{const A=DB[PT]||[];return A.find(t=>t.kode===n)||A.find(t=>t.nama===n)||{}};
@@ -27,7 +29,7 @@ const _inp37pt=inp;inp=function(f,v,err){if(S.drawer&&S.drawer.r===PT&&!S.modal)
 /* defaults for the migrated types (once); the user can change or clear every rule */
 function pcnSeed37(){if(DB.__pcnrule37)return 0;const D={'New Hire':{r_system:'Yes'},'Demotion':{r_level:'Lower level'},'Demotion with Transfer Company':{r_level:'Lower level',r_company:'Must change'},
   'Lulus Probation':{r_from:'PRB',r_to:'PMN'},'Perpanjangan Kontrak':{r_from:'CON',r_to:'CON',r_contract:'Yes'},'Promotion':{r_level:'Higher golongan',r_acting:'Yes'},
-  'Promotion with Transfer Company':{r_level:'Higher golongan',r_acting:'Yes',r_company:'Must change'},'Mutasi':{r_level:'No change',r_company:'No change'},'Mutasi with Transfer Company':{r_level:'No change',r_company:'Must change'}};
+  'Promotion with Transfer Company':{r_level:'Higher golongan',r_acting:'Yes',r_company:'Must change'},'Mutasi':{r_level:'No change',r_company:'Must not change'},'Mutasi with Transfer Company':{r_level:'No change',r_company:'Must change'}};
  (DB[PT]||[]).forEach(t=>{if(t.req_changes==='after')t.req_changes='';if(t.nama==='Lulus Probation'||t.nama==='Perpanjangan Kontrak')t.emp_types='';const d=D[t.nama];if(d)Object.keys(d).forEach(k=>{if(!t[k])t[k]=d[k]});if(CFG[PT].calc)CFG[PT].calc(t)});DB.__pcnrule37=1;return 1}
 (function(){const L0=load;load=function(){const ok=L0.apply(this,arguments);if(ok)try{if(pcnSeed37())save()}catch(x){console.error(x)}return ok}})();
 /* PCN form: no system types in the list */
@@ -63,7 +65,7 @@ const _validate37pc=validate;validate=function(route,vals,id){const E=_validate3
  const lv=t.r_level||'Free';let okL=true,why='';
  if(lv==='Higher level'){okL=r1>r0;why='a higher job level'}else if(lv==='Higher golongan'){okL=g1>g0;why='a higher golongan (now '+g0+')'}else if(lv==='Lower level'){okL=r1<r0&&r1>=0;why='a lower job level'}else if(lv==='Lower golongan'){okL=g1<g0;why='a lower golongan (now '+g0+')'}else if(lv==='No change'){okL=!vals.after_level||vals.after_level===L0;why='no job level change'}
  if(!okL&&!(t.r_acting==='Yes'&&act))E.after_level=nm+' needs '+why+(t.r_acting==='Yes'?', or a change to Acting':'')+'.';
- const co=t.r_company||'Free';if(co==='Must change'&&(!vals.after_company||vals.after_company===e.kode_perusahaan))E.after_company=nm+' needs another company.';if(co==='No change'&&vals.after_company&&vals.after_company!==e.kode_perusahaan)E.after_company=nm+' may not change the company.';
+ const co=pcnCoRule37(t);if(co==='Must change'&&(!vals.after_company||vals.after_company===e.kode_perusahaan))E.after_company=nm+' needs another company.';if(co==='Must not change'&&vals.after_company&&vals.after_company!==e.kode_perusahaan)E.after_company=nm+' may not change the company (Company Rule: Must not change): use a PCN type for Transfer Company.';
  String(t.r_nochange||'').split(',').filter(k=>k&&k!=='after_company'&&k!=='after_level').forEach(k=>{if(vals[k])E[k]=(PCNCH.find(x=>x[0]===k)||[,k])[1]+' may not be changed by '+nm+'.'});
  if(t.r_contract==='Yes'){if(!(+vals.kontrak_bulan>0))E.kontrak_bulan='Fill the extension in months.';else{vals.kontrak_mulai=ctrStart37(e,vals.tanggal_efektif);vals.kontrak_selesai=dAdd(mAdd(vals.kontrak_mulai,+vals.kontrak_bulan),-1)}}
  if(E.after==='Fill at least one proposed change'&&(t.r_contract==='Yes'||t.r_to))delete E.after;

@@ -37,7 +37,7 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer
 
 /* ---------- 6. what the PCN type may not change ---------- */
 function pcnLock103(t,k){if(!t||!t.nama)return '';const L=String(t.r_nochange||'').split(',').filter(Boolean).filter(x=>!(x==='after_type'&&t.r_to)&&x!=='after_company'&&x!=='after_level');/* Company Rule and Job Level Rule decide those two (a stale tick is ignored, as the server) */
- if(L.includes(k)||(k==='after_company'&&t.r_company==='No change')||(k==='after_level'&&t.r_level==='No change'&&t.r_acting!=='Yes'))return 'Not changed by '+t.nama+'.';return ''}
+ if(L.includes(k)||(k==='after_company'&&pcnCoRule37(t)==='Must not change')||(k==='after_level'&&t.r_level==='No change'&&t.r_acting!=='Yes'))return k==='after_company'&&!L.includes(k)?t.nama+' may not change the company (Company Rule: Must not change): use a PCN type for Transfer Company.':'Not changed by '+t.nama+'.';return ''}
 const _pcnRule103=pcnRule;pcnRule=function(n){const r=_pcnRule103.apply(this,arguments),t=pcnT37(n),types=(r.types||[]).slice();
  /* the employment type after posting is offered also for a type without other rules (Lulus Probation) */
  if(t.r_to&&!types.includes(t.r_to))types.push(t.r_to);
@@ -126,3 +126,19 @@ const _kgsave103=ACT.kgsave;ACT.kgsave=function(id){const v=k=>(document.getElem
  const before=new Set((DB[KG]||[]).map(x=>x.id)),out=_kgsave103.apply(this,arguments);if(S.modal)return out;
  const r=id?kgRow(id):(DB[KG]||[]).find(x=>!before.has(x.id)&&x.kode===code&&x.start_date===sd);
  if(r&&ds!=null){r.dari_sk=ds;r.pcn=pc||'';r.jadwal_interval=ji;save()}return out};
+
+/* ---------- the job level is one of the job title (the user, 17-12-2026), as the server (JobLevelRange::titleLevels) ----------
+ * Job Title › Job Level Start..End in the order of the Job Level codes; only one of them = that level; neither = the single Job
+ * Level of the title; none = no limit. The Job Level choices of the PCN are those of the proposed (or current) job title. */
+function pcnTitleLv103(pos){const p=pos?refFind('/posisi',pos):null;if(!p)return null;let a=String(p.level_start||'').trim(),z=String(p.level_end||'').trim();
+ if(!a&&!z){const o=String(p.kode_tingkat_jabatan||'').trim();return o?[o]:null}a=a||z;z=z||a;const L_=lvlCodes37(),i=L_.indexOf(a),j=L_.indexOf(z);
+ return i<0||j<0?[...new Set([a,z])]:L_.slice(Math.min(i,j),Math.max(i,j)+1)}
+function pcnTitleLvWhy103(pos,lv){const R=pcnTitleLv103(pos);if(!R||!lv||R.includes(String(lv)))return '';return 'Job level '+lv+' is not a level of job title '+pos+': choose '+(R.length===1?R[0]:R[0]+' to '+R[R.length-1])+' (Job Title › Job Level Start to End).'}
+const _optsLv103=optsFor;optsFor=function(f,v){const O=_optsLv103.apply(this,arguments);if(!f||f.k!=='after_level'||!isPCN()||!Array.isArray(O))return O;
+ const cur=drawerCur(),e=cur.nik?empBy(cur.nik):null,R=pcnTitleLv103(cur.after||(e&&e.kode_posisi)||'');return R?O.filter(o=>!o[0]||R.includes(String(o[0]))):O};
+/* a level that is not one of the new job title is cleared */
+document.addEventListener('change',ev=>{const t=ev.target;if(!isPCN()||!S.drawer||!S.drawer.vals||t.name!=='after')return;const V_=S.drawer.vals,R=pcnTitleLv103(t.value);
+ if(V_.after_level&&R&&!R.includes(String(V_.after_level)))V_.after_level=''},true);
+const _validateLv103=validate;validate=function(route,vals){const E=_validateLv103.apply(this,arguments)||{};if(route!==XPCN||!vals||E.after_level)return E;
+ const e=vals.nik?empBy(vals.nik):null,ti=String(vals.after||''),lv=String(vals.after_level||'');if(!ti&&!lv)return E;
+ const why=pcnTitleLvWhy103(ti||(e&&e.kode_posisi)||'',lv||(e&&e.kode_tingkat_jabatan)||'');if(why)E.after_level=why;return E};
