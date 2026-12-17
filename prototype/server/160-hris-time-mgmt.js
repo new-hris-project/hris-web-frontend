@@ -110,34 +110,42 @@
   if(!xLoad(r,async p=>{p.res=await sapi('GET','time/daily-setup')}))return xWait(r,title,sub);
   const x=P.res,ed=xBtn(r,'Edit'),cn={};(x.codes||[]).forEach(c=>cn[c.code]=c.name);const it={};(x.items||[]).forEach(i=>it[i.code]=i);
   const items='<section class="card" style="overflow:hidden;margin-bottom:16px"><div class="tbar"><b style="flex:1">Daily items</b>'+(ed?B('Add Daily Item','tmapadd',{p:1,i:'plus'}):'')+'</div>'+
-   xTable([['Salary Item'],['Value Type'],['Paid attendance codes'],['Status'],['',1]],(x.daily||[]).map((d,i)=>'<tr><td>'+esc(d.code+' - '+((it[d.code]||{}).name||''))+'</td><td>Daily</td><td class="small">'+(d.statuses.map(s=>esc(cn[s]||s)+' <span class="mut">'+esc(s)+'</span>').join('<br>')||'<span class="mut">—</span>')+'</td><td>'+chipFor(d.active?'Active':'Inactive')+'</td><td class="r">'+(ed?B('Edit','tmaped',{sm:1,id:i}):'')+'</td></tr>'),
+   xTable([['Salary Item'],['Rate per Day'],['Paid attendance codes'],['Status'],['',1]],(x.daily||[]).map((d,i)=>'<tr><td>'+esc(d.code+' - '+((it[d.code]||{}).name||''))+'</td><td class="small">'+esc(apForm(d))+'</td><td class="small">'+(d.statuses.map(s=>esc(cn[s]||s)+' <span class="mut">'+esc(s)+'</span>').join('<br>')||'<span class="mut">—</span>')+'</td><td>'+chipFor(d.active?'Active':'Inactive')+'</td><td class="r">'+(ed?B('Edit','tmaped',{sm:1,id:i}):'')+'</td></tr>'),
     'No daily item yet. An item added here is paid per day by Daily Wages Calculation, no longer as a monthly amount.')+
-   '<p class="mut small" style="margin:8px 14px 12px">Rate per day = the amount of the item for the employee (salary decision or by criteria). The payroll pays days × rate from Daily Wages Calculation.</p></section>';
+   '<p class="mut small" style="margin:8px 14px 12px">Only salary items with Calculated by another module = Attendance Payment. Payment = the number of paid attendance codes in the daily cut-off period × the rate per day of the item (a code of an approved ESS request counts by the date of its last approval). The payroll pays it only after Daily Wages Calculation.</p></section>';
   const per=c=>{if(!c)return '';const p=month(),a=c<=1?p+'-01':addM(p,-1)+'-'+pad(c),b=c<=1?'end of month':p+'-'+pad(c-1);return mon(p)+': '+dfmt(a)+' – '+(c<=1?b:dfmt(b))};
-  const cut='<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">Cut-off day per company</b><span class="mut small">Without its own day a company uses '+x.default_cutoff+' (payroll policy)</span></div>'+
+  const cut='<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">Cut-off day per company</b><span class="mut small">Without its own day a company uses '+x.default_cutoff+' (Payroll Policy › Daily cut-off day)</span></div>'+
    xTable([['Company'],['Cut-off day'],['Example'],['',1]],(x.companies||[]).map(c=>{const v=P.cut&&P.cut[c.code]!=null?P.cut[c.code]:(c.cutoff||'');
     return '<tr><td>'+esc(c.code+' - '+c.name)+'</td><td><input type="number" min="1" max="28" value="'+esc(v)+'" placeholder="'+x.default_cutoff+'" style="width:80px" data-chg="tmapcut" data-k="'+esc(c.code)+'"'+(ed?'':' disabled')+'></td><td class="small mut">'+esc(per(+(v||x.default_cutoff)))+'</td><td class="r">'+(ed&&P.cut&&P.cut[c.code]!=null&&String(P.cut[c.code])!==String(c.cutoff||'')?B('Save','tmapcutok',{sm:1,p:1,id:c.code}):'')+'</td></tr>'}),'No company.')+'</section>';
   return ph(title,sub)+essNote(x)+items+cut};
  CHG.tmapcut=el=>{const P=xp(AP);P.cut=P.cut||{};P.cut[el.dataset.k]=el.value;render()};
  ACT.tmapcutok=code=>{const P=xp(AP);srvWork('Saving…',async()=>{try{await sapi('POST','time/daily-setup/cutoff',{company_code:code,cutoff_day:+P.cut[code]});delete P.cut[code];toast('Cut-off saved');reload(AP)}catch(e){toast(err(e),'err')}})};
- const apOpen=d=>openModal({k:'tmap',code:d?d.code:'',edit:!!d,active:d?d.active:true,st:new Set(d?d.statuses:[]),err:''});
+ const apOpen=d=>openModal({k:'tmap',code:d?d.code:'',edit:!!d,active:d?d.active:true,st:new Set(d?d.statuses:[]),basis:d&&d.basis||APB[0],base:d&&d.base_item_code||'',div:d&&d.divisor!=null?String(+d.divisor):'',amt:d&&d.amount!=null?String(+d.amount):'',err:''});
+ /* the formula of the rate per day (findings A2-24, 16-12-2026): the item amount, a base item / a divisor of the user, or a fixed amount */
+ const APB=['Amount of the item per day','Base item / divisor','Fixed amount per day'];
+ const apForm=d=>d.basis===APB[1]?(d.base_item_code||'')+' / '+(+d.divisor||''):d.basis===APB[2]?'Fixed '+rpN(d.amount):'Amount of the item';
  ACT.tmapadd=()=>apOpen(null);
  ACT.tmaped=i=>{const d=(xp(AP).res.daily||[])[+i];if(d)apOpen(d)};
  const apModal=M=>{const x=xp(AP).res,have=new Set((x.daily||[]).map(d=>d.code)),src={'ESS attendance code':[]};(x.codes||[]).forEach(c=>(src[c.source]=src[c.source]||[]).push(c));
   return dlg(640,M.edit?'Edit Daily Item':'Add Daily Item','The item is paid per day for the days with a chosen attendance code (e.g. WFH paid, Izin tugas kuliah not paid).',
    '<label class="lbl"><span>Salary Item<span class="req">*</span></span><select data-chg="tmapv" data-k="code"'+(M.edit?' disabled':'')+'><option value="">Select…</option>'+(x.items||[]).filter(i=>M.edit||!have.has(i.code)).map(i=>'<option value="'+esc(i.code)+'"'+(i.code===M.code?' selected':'')+'>'+esc(i.code+' - '+i.name+' ('+i.iod+', '+i.method+')')+'</option>').join('')+'</select></label>'+
+   '<label class="lbl"><span>Rate per Day<span class="req">*</span></span><select data-chg="tmapv" data-k="basis">'+(x.bases||APB).map(b=>'<option'+(b===M.basis?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label>'+
+   (M.basis===APB[1]?'<div class="row" style="gap:10px"><label class="lbl" style="flex:2"><span>Base Item<span class="req">*</span></span><select data-chg="tmapv" data-k="base"><option value="">Select…</option>'+(x.base_items||[]).map(i=>'<option value="'+esc(i.code)+'"'+(i.code===M.base?' selected':'')+'>'+esc(i.code+' - '+i.name)+'</option>').join('')+'</select></label>'+
+    '<label class="lbl" style="flex:1"><span>Divided by<span class="req">*</span></span><input type="number" min="0.01" max="999.99" step="0.01" value="'+esc(M.div)+'" placeholder="e.g. 25" data-chg="tmapv" data-k="div"></label></div>'
+    :M.basis===APB[2]?'<label class="lbl"><span>Amount per Day<span class="req">*</span></span><input type="number" min="1" step="1" value="'+esc(M.amt)+'" data-chg="tmapv" data-k="amt"></label>':'')+
    '<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-chg="tmapv" data-k="active"'+(M.active?' checked':'')+'> Active (paid per day)</label>'+
    '<div class="lbl"><span>Paid attendance codes<span class="req">*</span></span><div style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px">'+
    Object.keys(src).map(s=>'<div class="mut small" style="margin:6px 0 2px;font-weight:600">'+esc(s==='ESS attendance code'?'ESS attendance codes':s==='System'?'Days without an attendance code':s)+'</div>'+(src[s].length?'':'<div class="mut small">'+esc(x.ess_error||'No attendance code in ESS yet.')+' Add the codes (e.g. WFH) in the ESS attendance code master.</div>')+src[s].map(c=>'<label class="row" style="gap:8px;padding:2px 0"><input type="checkbox" data-chg="tmapst" value="'+esc(c.code)+'"'+(M.st.has(c.code)?' checked':'')+'> '+esc(c.name)+' <span class="mut small">'+esc(c.code)+'</span></label>').join('')).join('')+'</div></div>'+
    (M.err?'<div class="err" role="alert">'+esc(M.err)+'</div>':''),B('Cancel','mclose',{})+B('Save','tmapok',{p:1}))};
- CHG.tmapv=el=>{const M=S.modal;M[el.dataset.k]=el.type==='checkbox'?el.checked:el.value};
+ CHG.tmapv=el=>{const M=S.modal;M[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.k==='basis')render()};
  CHG.tmapst=el=>{const M=S.modal;el.checked?M.st.add(el.value):M.st.delete(el.value)};
  ACT.tmapok=()=>{const M=S.modal;if(!M.code){M.err='Choose the salary item.';render();return}
-  srvWork('Saving…',async()=>{try{await sapi('POST','time/daily-setup/item',{item_code:M.code,active:!!M.active,statuses:[...M.st]});S.modal=null;toast('Daily item saved');reload(AP)}catch(e){M.err=err(e);render()}})};
+  if(M.basis===APB[1]&&(!M.base||!(+M.div>0))||M.basis===APB[2]&&!(+M.amt>0)){M.err='Fill in the rate per day.';render();return}
+  srvWork('Saving…',async()=>{try{await sapi('POST','time/daily-setup/item',{item_code:M.code,active:!!M.active,statuses:[...M.st],basis:M.basis,base_item_code:M.basis===APB[1]?M.base:null,divisor:M.basis===APB[1]?+M.div:null,amount:M.basis===APB[2]?+M.amt:null});S.modal=null;toast('Daily item saved');reload(AP)}catch(e){M.err=err(e);render()}})};
 
  /* ---------- Daily Wages Calculation ---------- */
  SRVX[DC]=r=>{const P=xp(r);if(!P.p){P.p=month();P.pg=1;P.q='';P.method='All';P.sel=new Set()}
-  const title='Daily Wages Calculation',sub='Days with a paid attendance code in the cut-off period × the rate of the employee, for each daily item. The payroll of the month pays the result.';
+  const title='Daily Wages Calculation',sub='Attendance Payment and Attendance Penalty: the attendance codes in the daily cut-off period (a code of an approved ESS request by the date of its last approval) × the rate per day of each item. The payroll of the month pays or deducts only this result.';
   if(!xLoad(r,async p=>{p.res=await sapi('GET','time/daily-wages/employees?period='+p.p+'&page='+p.pg+(p.q?'&search='+enc(p.q):''))}))return xWait(r,title,sub);
   const x=P.res,sel=P.method==='Select',ed=xBtn(r,'Edit');
   const top='<section class="card" style="padding:12px 14px;margin-bottom:12px"><div class="row" style="gap:14px;flex-wrap:wrap;align-items:flex-end">'+
