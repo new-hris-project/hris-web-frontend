@@ -92,7 +92,7 @@ const _upView47=window.__upView;window.__upView=v=>{const m=String(v||'').match(
 /* ===== PPh 21 and Membership of the employee page read the records of that employee from the server (PTKP, KPP,
  * PPh Template, BPJS TK, BPJS Kesehatan), the record in force today, in the fields the cards of port 3100 use */
 const XRECF={'/employee_ptkp':['PTKP',x=>({mapped_ptkp_type:x.code,effective_date:x.effective_from})],'/employee_kpp':['KPP',x=>({mapped_kpp:x.code})],
- '/employee_template_pph':['PPH_TEMPLATE',x=>({mapped_pph_template:x.code,start_date:x.effective_from})],
+ '/employee_template_pph':['PPH_TEMPLATE',x=>({mapped_pph_template:x.code,start_date:x.effective_from,end_date:x.effective_to||''})],'/employee_link_payroll':['LINK_PAYROLL',x=>({link:x.code||'',effective_date:x.effective_from})],
  '/employee_bpjs_tk':['BPJS_EMPLOYMENT',x=>({membership:x.is_member==='No'?'Inactive':'Active',member_no:x.member_no||'',membership_date:x.effective_from,end_of_membership:x.effective_to||'',mapped_bpjs_tk:x.code||'',mapped_npp:x.registration_code||''})],
  '/employee_bpjs_kesehatan':['BPJS_HEALTH',x=>({membership:x.is_member==='No'?'Inactive':'Active',member_no:x.member_no||'',membership_date:x.effective_from,end_of_membership:x.effective_to||'',mapped_bpjs_kesehatan_template:x.code||'',bu:x.registration_code||''})]},XRECS={};
 function xRecFill(e){if(!SRV.ready||!e||!e.id||XRECS[e.nik])return;XRECS[e.nik]=1;
@@ -131,11 +131,22 @@ function xJobPcn(X,e,L){const P=(L||[]).filter(r=>String(r.nik)===String(e.nik))
   // PCN Date: a migrated PCN has the approval date of the old HRIS, not the day of the migration (the user, 12-12-2026)
   H.push({pcn:no,tx,tgl:String((r.__hist?r.approved_at||r.posted_at:'')||r.created_at||r.tanggal_efektif||'').slice(0,10),efektif:r.tanggal_efektif,tipe:nmOf('/pcn_type',r.tipe_pcn)||r.tipe_pcn||'',jab:r.after?nmOf('/posisi',r.after)||r.after:prev.jab,
    lvl:r.after_level?nmOf('/tingkat_jabatan',r.after_level)||r.after_level:prev.lvl,org:r.after_department?nmOf('/department',r.after_department)||r.after_department:prev.org,
-   lok:r.after_location?nmOf('/lokasi',r.after_location)||r.after_location:prev.lok,
+   lok:r.after_location?nmOf('/lokasi',r.after_location)||r.after_location:prev.lok,lokd:r.after_location?(r.tanggal_awal_lokasi_fisik||r.tanggal_efektif):undefined,
    // the company of a posted PCN (USER DECISION F, 13-12-2026), and the period of a contract (Contract Start / End) or of an acting (months)
    pt:r.after_company?nmOf('/perusahaan',r.after_company)||r.after_company:prev.pt||(H.length?'':e.nama_perusahaan||''),et_from:r.kontrak_mulai||'',
    et_to:r.kontrak_selesai||(+r.acting_bulan>0&&r.tanggal_efektif?(()=>{const d=new Date(String(r.tanggal_efektif).slice(0,10)+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+(+r.acting_bulan));d.setUTCDate(d.getUTCDate()-1);return isNaN(d)?'':d.toISOString().slice(0,10)})():''),etype:r.after_type?nmOf('/tipe_karyawan',r.after_type)||r.after_type:prev.etype,lokp:r.after_payroll_location?nmOf('/lokasi',r.after_payroll_location)||r.after_payroll_location:prev.lokp,ket:r.deskripsi||''})});xLokp(X,e)}
 const xPcnPosted=async q=>(await srvAll('transactions?with_data=1&status=Posted&type=%2Femployee_movement'+(q||''))).map(x=>srvTrx('/employee_movement',x));
+/* UAT 16-12-2026, Job History detail: "Effective Date" is the Effective Date of the PCN (company, job title, level, organization,
+ * type); the work location has its own Work Location Start Date in the PCN, shown as Work Location Effective Date. Job Level
+ * shows the code of the job level (several codes can share one name). */
+(function(){const s=secById('jobh');if(!s||/#lokd/.test(s.f))return;s.f=s.f.replace('Effective Date#efektif:date','PCN Effective Date#efektif:date|Work Location Effective Date#lokd:date').replace('Job Level#lvl','Job Level Code#lvl');
+ s.F=pform(s.f);s.G=s.cols.split(',').map(k=>s.F.find(f=>f.k===k))})();
+{const _jh=pdcJobh37;pdcJobh37=function(route,e){const R=secRows(secById('jobh'),e.nik),P=pst(route),key=P.jhk&&P.jhk.split('|'),cur=key&&key[0]===e.nik?R[+key[1]]:null,h=_jh.apply(this,arguments);if(!cur)return h;
+  /* the rows are copies: the dates and the code are worked out here and written into the detail */
+  let prev=null;R.slice().sort((a,b)=>String(a.efektif).localeCompare(String(b.efektif))).forEach(r=>{r.lokd=r.lokd||(!prev||r.lok!==prev.lok?r.efektif:prev.lokd);prev=r});
+  const code=typeof jhLvl37==='function'?jhLvl37(e,R,cur):'';
+  return h.replace(/(<dt>Work Location Effective Date<\/dt><dd>)[\s\S]*?(<\/dd>)/,(m,a,b)=>a+(cur.lokd?esc(dfmt(cur.lokd)):'<span class="mut">—</span>')+b)
+   .replace(/(<dt>Job Level Code<\/dt><dd>)[\s\S]*?(<\/dd>)/,(m,a,b)=>code?a+esc(code)+b:m)}}
 const _xHist47p=xHist;xHist=function(X,e,P){_xHist47p.apply(this,arguments);if(XPCNP.list)xJobPcn(X,e,XPCNP.list)};
 const XPCNP={list:null};
 /* one employee: his posted PCNs; Search Employee: every posted PCN once */
@@ -148,7 +159,7 @@ const _go47p=go;go=function(r){if(r===SRVPDC||r==='/search_employee'){XPCNP.list
 function xMore(e,x){const N=(r,k)=>nmOf(r,x[k])||x[k]||'';Object.assign(e,{jenis_kelamin:x.gender||'',tanggal_lahir:x.birth_date||'',tempat_lahir:x.birth_place||'',kode_status_pernikahan:x.marital_status_code||'',status_pernikahan:N('/status_pernikahan','marital_status_code'),
  kode_agama:x.religion_code||'',agama:N('/agama','religion_code'),kode_etnis:x.ethnicity_code||'',kewarganegaraan:N('/negara','nationality_code'),golongan_darah:x.blood_type||'',email_kantor:x.work_email||'',email_pribadi:x.personal_email||'',
  no_telp_1:x.phone_1||'',no_telp_2:x.phone_2||'',telp_rumah:x.home_phone||'',alamat_ktp:x.id_card_address||'',alamat_domisili:x.domicile_address||'',kode_pos:x.postal_code||'',cost_center:x.cost_center_code||'',homebase:x.homebase_code||'',
- poh:x.point_of_hire_code||e.poh||'',kode_terminasi:x.termination_code||'',nik_lama:x.previous_employee_no||'',kode_gol:x.grade_code||e.kode_gol,tanggal_awal:x.start_date||'',kontrak_mulai:x.contract_start||'',kontrak_selesai:x.contract_end||'',tenaga_asing:x.is_foreign_worker})}
+ poh:x.point_of_hire_code||e.poh||'',kode_terminasi:x.termination_code||'',nik_lama:x.previous_employee_no||'',kode_gol:x.grade_code||e.kode_gol,tanggal_awal:x.start_date||'',kontrak_mulai:x.contract_start||'',kontrak_selesai:x.contract_end||'',tenaga_asing:x.is_foreign_worker,alamat_npwp:x.tax_address||e.alamat_npwp||''})}
 /* Search Employee reads everything when it opens, so the criteria and their choices work on every field */
 const _vsemp47=V.semp;V.semp=route=>{if(SRV.ready&&XSED.st==='')xSedLoad();return _vsemp47(route)+(SRV.ready&&XSED.st==='wait'?'<div class="banner" role="status" style="margin-top:12px">Loading every employee attribute from the server…</div>':'')};
 
