@@ -2,7 +2,7 @@
 
 Lanjutan dari `QA-FULL-TEST-17-12-2026.md`: test lama yang gagal, PTK Rule yang tidak berpengaruh, dan tiga keputusan pengguna.
 
-Skema database: **tidak berubah**. Ada satu file SQL **data** (bagian 4). `.env` tidak berubah.
+Skema database: **tidak berubah**. Tidak ada file SQL. `.env` tidak berubah.
 
 ## 1. Ringkasan
 
@@ -10,7 +10,7 @@ Skema database: **tidak berubah**. Ada satu file SQL **data** (bagian 4). `.env`
 |---|---|---|---|
 | L-1 | PTK Rule | Setting di HRIS tidak berpengaruh. Portal dan api-ess membaca tabel `mst_talent_request_rule` yang kosong, jadi semua perusahaan memakai bawaan 2 penyetuju / 2 tingkat / level E | Dibaca dari HRIS (API v1 `ptk-rules`) saat PTK dibuat |
 | L-2 | Medical Process | Karyawan tidak diberi tahu saat OM menyetujui, menolak, atau mengoreksi klaim | Notifikasi ESS (kotak masuk, push, email) berisi nominal atau alasan |
-| L-3 | Form C&B | Makan masuk komponen Bantuan Transport, Transportasi masuk Bantuan Uang Makan, THR ke kode yang tidak ada (I57) | I27, I25, T01 |
+| L-3 | Form C&B (hanya data lokal tim Evan, jangan diterapkan di database lain) | Makan masuk komponen Bantuan Transport, Transportasi masuk Bantuan Uang Makan, THR ke kode yang tidak ada (I57) | I27, I25, T01 |
 | L-4 | Test Business Trip lama (hris-backend) | Gagal karena test masih memakai tabel dan aturan lama; fiturnya tidak rusak | Test disesuaikan, semua lolos |
 | L-5 | 8 test contoh portal (`ExampleApiTest`) | Menguji `/api/example` yang tidak ada | Diganti `TokenApiTest` (token login, kunci HRIS, enkripsi) |
 | L-6 | Data kandidat setelah dikirim ke HRIS | - | Dicek: mobile ESS tidak bisa mengubahnya. HRIS mengikuti alur yang ada |
@@ -43,7 +43,7 @@ Isi notifikasi dibaca lewat API kotak masuk ESS. Push ke HP dan email tidak dili
 
 - **api-ess `POST hris/medical_decided`** (baru, `X-Service-Key`): `{id, event: approved|rejected|revised, by}`. Ditolak bila status klaim tidak sesuai `event`. Dipanggil hris-backend `App\Services\MedicalDecisionNotice` sesudah `approved_medical`, `rejected_medical`, `revise_medical`; gagal kirim hanya dicatat di log. Pasang api-ess sebelum atau bersamaan dengan hris-backend.
 - **PTK Rule**: `App\Support\TalentRequestRule::forCompany()` di portal dan api-ess menggantikan `TalentRequestRuleModel` (dihapus). Sumber: v1 `masters-bundle?names=ptk-rules&codes=<perusahaan>`, field `approvers_needed`, `levels_above_requester`, `lowest_requester_group`. Tanpa aturan aktif = 2/2/E. Grup yang tidak dikenal (misalnya `MGR` lama) = E. HRIS tidak terjangkau = pembuatan PTK gagal, tidak memakai angka bawaan. PTK lama memakai `jumlah_approver` miliknya.
-- **SQL data** `api-portal-recruitment/database/sql/2026_12_17_komponen_gaji_form_cnb.sql` di `talent_recruitment_api` (aman diulang). C&B Proposal yang sudah dibuat tidak berubah.
+- **Komponen gaji Form C&B:** data rekan yang benar (keputusan pengguna 17-12-2026). Jangan menjalankan SQL komponen gaji apa pun dari tim Evan; file yang sempat ada di commit `48f071b` sudah dihapus.
 
 ## 5. Observasi (belum diubah)
 
