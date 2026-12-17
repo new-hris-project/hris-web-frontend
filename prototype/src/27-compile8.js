@@ -9,7 +9,7 @@ const zStep=(z,d)=>{if(+d===0)return 1;let i=ZSTEPS.findIndex(s=>s>=z-0.001);if(
 const ovOpen=()=>!!(S.drawer||S.modal);
 ACT.zoom=(id,b)=>{const inOv=b&&b.closest?!!b.closest('#ov'):ovOpen()&&!b;if(inOv){OZOOM=zStep(OZOOM,id);try{localStorage.setItem(zKey('ozoom'),OZOOM)}catch(e){}}else{ZOOM=zStep(ZOOM,id);try{localStorage.setItem(zKey('zoom'),ZOOM)}catch(e){}}render()};
 const _render27z=render;render=function(){_render27z();const ov=document.getElementById('ov');if(!ov||!ov.querySelectorAll)return;
- ov.querySelectorAll('.drw,.md').forEach(p=>{if(p.style)p.style.zoom=OZOOM===1?'':String(OZOOM)});
+ ov.querySelectorAll('.drw,.md').forEach(p=>{if(p.style){p.style.zoom=OZOOM===1?'':String(OZOOM);if(p.style.setProperty)p.style.setProperty('--oz',String(OZOOM))}});
  ov.querySelectorAll('.zm button[data-id="0"]').forEach(x=>{x.textContent=Math.round(OZOOM*100)+'%';x.title='Form zoom — click to reset (Ctrl 0)'});
  document.querySelectorAll('#top .zm button[data-id="0"],.tb .zm button[data-id="0"]').forEach(x=>{if(!x.closest('#ov')){x.textContent=Math.round(ZOOM*100)+'%';x.title='Page zoom — click to reset'}})};
 let zAcc=0,zT=0;
