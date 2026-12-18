@@ -55,7 +55,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
  '.bt-pill{display:inline-flex;align-items:center;gap:4px;border:1px solid;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.45}'+
  '.bt-split{display:flex;gap:12px;align-items:flex-start}.bt-left{width:340px;flex:none}.bt-right{flex:1;min-width:0}@media(max-width:1199px){.bt-left{width:320px}}'+
  /* the list stays in view while the detail scrolls: it sticks under the top bar and scrolls on its own */
- '@media(min-width:1000px){.bt-left{position:sticky;top:62px}.bt-left .bt-lp{max-height:calc(100vh - 74px);overflow-y:auto;overscroll-behavior:contain;padding-top:0}'+
+ '@media(min-width:1000px){.bt-left{position:sticky;top:calc(62px / var(--mz,1))}.bt-left .bt-lp{max-height:calc((100vh - 74px) / var(--mz,1));overflow-y:auto;overscroll-behavior:contain;padding-top:0}'+
  '.bt-left .bt-tb{position:sticky;top:0;z-index:2;background:#fff;padding-top:12px;padding-bottom:8px;margin-bottom:2px}}'+
  '@media(max-width:999px){.bt-split{display:block}.bt-left{width:auto}.bt-split.sel .bt-left{display:none}.bt-split:not(.sel) .bt-right{display:none}}'+
  '.bt-lp{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:12px}.bt-tb{display:flex;gap:6px;align-items:center;margin-bottom:10px}.bt-tb input{flex:1;min-width:0}'+
@@ -411,3 +411,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
 /* a reason dialog (showOmRejectReasonDialog): o={t,sub,ok,go(reason) → promise} */
 function btReason(o){window.recForm({t:o.t,sub:o.sub,w:460,ok:o.ok,back:o.back,F:[{k:'reason',l:o.label||'Reason',t:'area',rows:4,req:1,msg:(o.label||'Reason')+' is required',ph:'Contoh: Dokumen tidak lengkap',w:1}],
  go:async b=>{const r=await o.go(String(b.reason||'').trim());if(o.back){setTimeout(()=>{S.modal=o.back;render()},0)}return Object.assign({silent:1},r||{})},after:o.after})}
+/* (1) the content zoom (Zoom out / in) scales #main with CSS zoom, so 100vh inside it shrinks with it: --mz lets the A&T list keep the full screen height (the user, 18-12-2026) */
+{const _r100z=render;render=function(){const lp0=document.querySelector('#main .bt-lp'),top0=lp0?lp0.scrollTop:0,v0=S.v;const out=_r100z.apply(this,arguments);
+ /* the list keeps its scroll position when the page is drawn again (a click on a trip lower in the list jumped back to the top, the user 18-12-2026) */
+ const lp1=document.querySelector('#main .bt-lp');if(lp1&&top0&&S.v===v0)lp1.scrollTop=top0;const m=document.getElementById('main');if(m&&m.style&&m.style.setProperty)m.style.setProperty('--mz',String(typeof ZOOM==='number'&&ZOOM>0?ZOOM:1));return out}}
