@@ -12,7 +12,7 @@
  const D=r=>DT[r]||(DT[r]={id:null,data:null,om:true,busy:0,err:'',rq:0,coll:{},open:{},tab:'trip',menu:null,raw:''});
  const load=(r,silent)=>{const s=D(r),id=s.id,q=s.rq=s.rq+1;if(!silent)s.busy=1;
   return btApi('GET','trn_dinas_detail?id='+enc(id)).then(j=>{if(q!==s.rq||s.id!==id)return;const raw=JSON.stringify(j);if(silent&&raw===s.raw)return 'same';
-    s.raw=raw;s.data=j.data||null;/* Mobil Pool of the trip (233, 18-12-2026): OM only */if(s.data&&window.mpTripRows&&canMenu('/ess_mobil_pool_request'))mpTripRows(id).then(x=>{if(s.id===id){s.pool=x;if(S.v===r&&!S.modal)render()}});(s.data&&s.data.destinations||[]).forEach(l=>(l.transports||[]).forEach(x=>LEGCITY.set(x,{o:l.nama_origin_city,d:l.nama_destination_city})));s.om=!(j.is_office_management===false||j.is_office_management===0);s.err=s.data?'':'Business trip not found'},
+    s.raw=raw;s.data=j.data||null;(s.data&&s.data.destinations||[]).forEach(l=>(l.transports||[]).forEach(x=>LEGCITY.set(x,{o:l.nama_origin_city,d:l.nama_destination_city})));s.om=!(j.is_office_management===false||j.is_office_management===0);s.err=s.data?'':'Business trip not found'},
    e=>{if(q!==s.rq)return;if(!silent||!s.data)s.err=e.message||'Business trip not found'}).then(x=>{if(q===s.rq){s.busy=0;if(x!=='same'&&S.v===r)render()}})};
  /* the other screen (or the other party) may have changed the trip meanwhile: a screen opened again reloads its trip quietly */
  onRoute(()=>Object.entries(DT).forEach(([r,s])=>{if(r!==S.v)s.stale=1}));
@@ -232,7 +232,6 @@
   if(om){h+=pause(t,A,s)+todo(r,t,A)+allBar(t,s)+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('')||'<div class="btd-c mut">No routes</div>')}
   else{h+=progress(t)+recTabs(s.tab,[['trip','Trip'],['pax','Passengers'],['rows','Transport & Hotel'+(()=>{const n=allRows(t,0).concat(allRows(t,1)).filter(x=>!rowOff(x)&&sumLabel(x)!=='Issued').length;return n?' ('+n+')':''})()]],'btdtab');
    h+=s.tab==='pax'?paxCard(r,t,A):s.tab==='rows'?allBar(t,s)+'<div class="btd-c">'+((t.destinations||[]).map(l=>leg(r,t,l,A)).join('<hr style="border:0;border-top:1px solid #EEF2F7;margin:14px 0">')||'<div class="mut">No routes</div>')+'</div>':tripCards(r,t,A)}
-  if(om||s.tab==='trip')h+=window.mpTripCard?mpTripCard(s.pool):'';
   return h+'</div>'};
  /* above the bookings: their number, and all open / all closed */
  const allBar=(t,s)=>{const n=allRows(t,0).length+allRows(t,1).length;if(n<2)return '';return '<div style="display:flex;gap:6px;align-items:center;margin:2px 2px -4px"><b style="flex:1;font-size:13px;color:#0F172A">Bookings · '+n+'</b>'+B('Open all','btdall',{sm:1,id:1})+B('Close all','btdall',{sm:1,id:0})+'</div>'};

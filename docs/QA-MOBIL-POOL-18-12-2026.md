@@ -166,3 +166,14 @@ Data uji tambahan: trip NADIA DNS/2026/12/00045 (dibatalkan), pengajuan #9–#15
 ### Masih terbuka (pertanyaan untuk pengguna)
 
 - Deskripsi mobil (driver, nomor HP) saat Approve masih opsional. Bila wajib, mohon dikabari.
+
+## Export per status + Mobil Pool keluar dari detail trip (18-12-2026 sore, permintaan pengguna)
+
+| # | Sebelum | Sesudah | File |
+|---|---|---|---|
+| X1 | Data Mobil Pool Request tidak bisa ditarik | Tombol **Export Excel** (hak tombol Export menu `/ess_mobil_pool_request`): menarik semua pengajuan tab status yang dipilih (Waiting/Approved/Rejected/Canceled/All) dengan filter lokasi, tanggal dan cari yang sama; satu sheet bernama status; tab kosong = peringatan, tanpa file | FE `233` (`ACT.mpx`) |
+| X2 | Detail trip di Accommodation & Transport (dan Business Trip Request) menampilkan kartu Mobil Pool | Kartu dihapus: PIC berbeda dan Mobil Pool tanpa biaya. Pengajuan dari trip tetap di Mobil Pool Request (kolom Source = nomor trip, bisa dicari dengan nomor trip) | FE `101`, `233` (`mpTripRows`, `mpTripCard`, `mpgo` dihapus) |
+
+Kolom Excel: No, Request, Requested on, NIK, Requester, Source, Trip, Location, Date, Start, End, Destination, Passengers, Cars requested, Status, Reason rejected, Cars given, Car description (satu baris per mobil), Processed by, Processed on. Nama file `Mobil Pool Request <status>_<tanggal>.xlsx`.
+
+Uji (om.uji, di layar): Waiting 0 = peringatan; Approved 6, Rejected 5, Canceled 6, All 17 = sama dengan isi tabel; Approved + lokasi PO2 Medan Office = 2 baris (#7 dua mobil dan dua deskripsi); klik tombol Export di layar mengunduh file. Trip EKO DNS/2026/12/00025 di Accommodation & Transport tidak lagi menampilkan Mobil Pool. Lokal: UJI-OM diberi Export di `/ess_mobil_pool_request` (`tools/hris-user.py`); production: beri hak Export ke User Group OM yang perlu menarik data. Skema DB dan API tidak berubah.

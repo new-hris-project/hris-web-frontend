@@ -3,7 +3,7 @@
    Office Management processes it here: picks the cars (one description each, e.g. the driver) or rejects it.
    API (hris-backend MobilPoolController, through business-trip): GET mobil_pool_request, GET mobil_pool_request_cars?id=,
    PATCH mobil_pool_request_approve {id, units:[{kode_mobil, deskripsi}]}, PATCH mobil_pool_request_reject {id, alasan}.
-   Rights: menu /ess_mobil_pool_request (view) + its Approve button (approve and reject). The cars: master /ess_mobil_pool (98).
+   Rights: menu /ess_mobil_pool_request (view) + its Approve button (approve and reject) + its Export button (Excel of the chosen status tab). The cars: master /ess_mobil_pool (98).
    A request of a trip shows here once the superior approved the trip; a canceled or rejected trip shows its requests as Canceled. */
 {const MP='/ess_mobil_pool_request',enc=encodeURIComponent;
  L(MP,{ti:'Mobil Pool Request',c:'',f:''});LIVE.add(MP);LIVE.add('/ess_mobil_pool');
@@ -26,7 +26,7 @@
    '<input type="search" placeholder="Search requester, destination, trip..." value="'+esc(P.q)+'" data-recinp="mpq" aria-label="Search" style="min-width:260px">'+
    '<select data-chg="mplok" aria-label="Location"><option value="">All locations</option>'+locs.map(l=>'<option value="'+esc(l.kode_lokasi)+'"'+(P.lok===l.kode_lokasi?' selected':'')+'>'+esc(l.nama_lokasi)+' ('+l.jumlah_mobil+' car'+(l.jumlah_mobil===1?'':'s')+')</option>').join('')+'</select>'+
    '<label class="small mut">Date <input type="date" value="'+esc(P.from)+'" data-chg="mpdt" data-k="from" aria-label="Date from"></label><label class="small mut">to <input type="date" value="'+esc(P.to)+'" data-chg="mpdt" data-k="to" aria-label="Date to"></label>'+
-   '<span style="flex:1"></span>'+B('Refresh','mpref',{i:'refresh'})+'</div>';
+   '<span style="flex:1"></span>'+(xBtn(MP,'Export')?B(P.xing?'Exporting…':'Export Excel','mpx',{i:'dl',dis:P.xing})+' ':'')+B('Refresh','mpref',{i:'refresh'})+'</div>';
   const H=[['Request'],['Requester'],['Source'],['Location'],['Date & time'],['Destination'],['Passengers',1],['Cars',1],['Status'],['Cars given'],['']];
   const tr=(x,i)=>'<tr><td>#'+x.id+'<div class="mut small">'+esc(dmy(x.created_at))+'</div></td><td>'+esc(x.nama||'')+'<div class="mut small">'+esc(x.nik)+'</div></td><td>'+source(x)+'</td>'+
    '<td>'+esc(x.nama_lokasi||x.kode_lokasi)+'</td><td style="white-space:nowrap">'+esc(dmy(x.tanggal))+'<div class="mut small">'+esc(x.jam_mulai+' - '+x.jam_selesai)+'</div></td>'+
@@ -43,6 +43,21 @@
  ACT.mptab=k=>{const P=P0();P.tab=k;P.pg=1;load()};
  ACT.mppg=pg=>{P0().pg=+pg;load()};
  ACT.mpref=()=>load();
+ /* Export (button Export of the menu, the user 18-12-2026): every request of the chosen status tab with the same location, dates and search, one sheet */
+ ACT.mpx=async()=>{const P=P0();if(P.xing)return;P.xing=1;render();
+  try{const f=Object.assign({},P),rows=[];let pg=1,pages=1;
+   do{const q=['page='+pg,'limit=200'];if(f.tab)q.push('status='+f.tab);if(f.lok)q.push('kode_lokasi='+enc(f.lok));if(f.from)q.push('date_from='+f.from);if(f.to)q.push('date_to='+f.to);if(f.q)q.push('text='+enc(f.q));
+    const j=await btApi('GET','mobil_pool_request?'+q.join('&'));rows.push(...(j.data||[]));pages=+j.total_page||1;pg++}while(pg<=pages);
+   const lab=(TABS.find(t=>t[0]===f.tab)||['','All'])[1];
+   if(!rows.length){toast('Nothing to export. No '+(f.tab?lab.toLowerCase()+' ':'')+'request with these filters.','warn');return}
+   const hd=v=>({v,s:XS.hd}),dt=v=>/^\d{4}-\d\d-\d\d/.test(String(v||''))?{d:String(v).slice(0,10)}:null,
+    C=['No','Request','Requested on','NIK','Requester','Source','Trip','Location','Date','Start','End','Destination','Passengers','Cars requested','Status','Reason rejected','Cars given','Car description','Processed by','Processed on'];
+   const out=[[],[null].concat(C.map(hd))].concat(rows.map((x,i)=>{const m=x.mobil||[];return [null,i+1,'#'+x.id,dt(x.created_at),String(x.nik||''),x.nama||'',x.id_dinas?'Business Trip':'Mobil Pool menu',x.id_dinas||null,
+    x.nama_lokasi||x.kode_lokasi||'',dt(x.tanggal),x.jam_mulai||'',x.jam_selesai||'',x.tujuan||'',+x.jumlah_penumpang||0,+x.jumlah_mobil||0,(ST[x.status]||[x.status])[0],x.alasan_tolak||null,
+    m.map(c=>(c.plat_nomor||c.kode)+(c.tipe_kendaraan?' ('+c.tipe_kendaraan+')':'')).join('\n')||null,m.map(c=>c.deskripsi||'-').join('\n')||null,x.nama_diproses_by||x.diproses_by||null,x.diproses_at?String(x.diproses_at).slice(0,16):null]}));
+   saveXlsx('Mobil Pool Request '+lab,xlsxBook([{name:lab,opt:{freezeRow:2,widths:[3,6,10,13,13,26,16,20,22,12,8,8,32,11,11,11,26,24,28,24,17]},rows:out}]))}
+  catch(e){toast('Oops! Something went wrong. '+esc(e.message),'err')}
+  finally{P.xing=0;render()}};
  const _go233=go;go=function(r){if(r===MP)xp(MP).st='';return _go233.apply(this,arguments)};
 
  /* the request: details, and for a waiting one the cars of its location (Approve) or Reject. A side panel even with Approve / Reject (the user, 18-12-2026); the Reject reason stays a centre pop-up */
@@ -84,14 +99,7 @@
   if(!M.v.trim()){M.err='Please fill in the reason';render();return}
   srvWork('Saving…',async()=>{try{const j=await btApi('PATCH','mobil_pool_request_reject',{id:M.x.id,alasan:M.v.trim()});S.modal=null;toast(j.message||'Rejected');load()}catch(e){M.err=e.message;render()}})};
 
- /* Business Trip detail (101): the Mobil Pool requests of the trip, read only, so OM sees them next to transport and hotel */
- window.mpTripRows=async id=>{try{return ((await btApi('GET','mobil_pool_request?limit=50&id_dinas='+enc(id))).data)||[]}catch(e){return null}};
- window.mpTripCard=rows=>!rows||!rows.length?'':'<section class="card" style="padding:14px 16px;margin-top:12px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="font-size:15px;margin:0">Mobil Pool</h3>'+
-  (canMenu(MP)?'<button type="button" class="btn sm" data-act="mpgo">Open Mobil Pool Request</button>':'')+'</div>'+
-  rows.map(x=>'<div style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid #F1F5F9"><div style="flex:1;min-width:0"><b>'+esc(dmy(x.tanggal))+' '+esc(x.jam_mulai+' - '+x.jam_selesai)+'</b> · '+esc(x.nama_lokasi||x.kode_lokasi)+
-   '<div class="mut small">'+esc(x.tujuan)+' · '+x.jumlah_penumpang+' passenger(s) · '+x.jumlah_mobil+' car(s)</div>'+((x.mobil||[]).length?'<div class="small" style="margin-top:4px">'+cars(x)+'</div>':'')+
-   (x.status==='rejected'&&x.alasan_tolak?'<div class="mut small">Reason: '+esc(x.alasan_tolak)+'</div>':'')+'</div>'+chip(x.status)+'</div>').join('')+'</section>';
- ACT.mpgo=()=>{S.modal=null;go(MP)};
+ /* not in the trip detail of Accommodation & Transport (the user, 18-12-2026): another PIC and no cost; a trip request shows here with its trip number (Source) */
  /* the cars master (98): a location of the HRIS location master */
  BTREF.lokasi={api:'lokasi',t:'Location',lab:x=>x.nama+(x.nama_kota?' · '+x.nama_kota:'')};
 }
