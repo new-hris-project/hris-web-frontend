@@ -574,7 +574,7 @@ EN['Cari NIK...']='Search employee ID...';
    portal stays. So the recruitment setup shows again; the recruitment activities stay hidden until each is connected to the portal data. */
 {const RSET=r=>/^\/(recruitment_config\/|recruitment_form(_template)?$)/.test(r);
  // Business Trip is made again on the ESS data, as in the old HRIS app (the user, 09-12-2026): each screen shows once it is done (98-…)
- const BTON=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|dinas_target_access|dinas_golden_ticket)$/.test(r);
+ const BTON=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|ess_mobil_pool|ess_mobil_pool_request|dinas_target_access|dinas_golden_ticket)$/.test(r);
  /* Medical as in the old HRIS app (102-104, the user 10-12-2026) */
  const TIMEON=r=>/^\/ess_(shift|activity|attendance_correction_setting|mass_leave)$/.test(r);
  const MEDON=r=>/^\/(ess_medical_(dashboard|request|claim|recap|template|template_assignment|type|plafon)|ess_kelas_kamar|generate_medical|log_generate_medical)$/.test(r);

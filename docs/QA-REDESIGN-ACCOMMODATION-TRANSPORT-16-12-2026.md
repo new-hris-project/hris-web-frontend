@@ -45,3 +45,19 @@ Tidak diuji ulang: Send GL (mengirim email ke hotel) dan Close Trip (baru bisa m
 - Tombol refresh di kepala trip (`btdref`) dibuang (permintaan pengguna 16-12); refresh di daftar memuat ulang daftar dan trip yang terbuka.
 - Aksi tampilan baru: `btqall`, `btrcol`, `btdgo`, `btdopen`, `btdall`, `btdreal`; fungsi `window.btRealFor(type, id)`.
 - Jumlah baris bawaan daftar Accommodation & Transport 10 → 50 (`limit`), supaya pengelompokan mencakup lebih banyak trip. Lebih dari itu, pengelompokan berlaku per halaman.
+
+## Lanjutan 18-12-2026: daftar kiri terpotong saat Zoom out (laporan pengguna)
+
+| Sebelum | Sesudah |
+|---|---|
+| Zoom out (mis. 70%) membuat daftar trip kiri berhenti di sekitar 70% tinggi layar, sisa layar kosong: tombol zoom memakai CSS `zoom` di `#main`, sedangkan tinggi daftar `calc(100vh - 74px)` ikut diperkecil | Tinggi daftar dan posisi sticky dibagi nilai zoom (`--mz` di `#main`, diisi tiap render), daftar sampai bawah layar di semua tingkat zoom |
+
+File: FE `100-hris-bt-trip.js`. Diuji di layar zoom 70% dan 100%. Tampilan saja; skema DB dan API tidak berubah.
+
+## Lanjutan 18-12-2026: daftar kiri melompat ke atas saat trip di bawah diklik (laporan pengguna)
+
+| Sebelum | Sesudah |
+|---|---|
+| Di Business Trip Request dan Accommodation & Transport, klik trip di bagian bawah daftar menggambar ulang halaman, daftar kembali ke paling atas | Posisi gulir daftar (`.bt-lp`) disimpan sebelum render dan dipasang lagi sesudahnya (hanya bila masih di menu yang sama); trip yang dipilih tetap terlihat |
+
+File: FE `100-hris-bt-trip.js` (wrapper `render` yang sama dengan perbaikan zoom). Diuji di layar: daftar Business Trip Request digulir ke bawah, klik "Trip uji Medan 2" (00038), daftar tetap di bawah dan detail terbuka; Accommodation & Transport: daftar digulir ke bawah, klik trip NADIA 00030 (paling bawah), daftar tetap di bawah. Tampilan saja; skema DB dan API tidak berubah.

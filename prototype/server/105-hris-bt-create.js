@@ -537,7 +537,7 @@
 /* ---------- Business Trip: every dialog opens as a side panel, not a centre pop-up (the user, 12-12-2026) ----------
    While a Business Trip menu is open, any centred dialog (".ov.c > .md": book / issue / rooms / confirmations / masters /
    pickers) is laid out as a panel from the right, like the trip drawer (bt-sd): full height, body scrolls, actions stay at the bottom. */
-{const BTSIDE=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|dinas_target_access|dinas_golden_ticket)$/.test(r)||
+{const BTSIDE=r=>/^\/(ess_dinas_(trip_type|route_type|request_type|media|metode_pembayaran|kelas_maskapai|room_type)|ess_expense|ess_hotel(_stars)?|ess_transport_(type|location_type|location|operator)|ess_dinas_dashboard|ess_dinas_purchase_report|ess_dinas_reservation|ess_transport_accommodation|ess_mobil_pool|ess_mobil_pool_request|dinas_target_access|dinas_golden_ticket)$/.test(r)||
   /* Medical (user 12-12-2026): no centre dialogs either */ /^\/(ess_medical_[a-z_]+|ess_kelas_kamar|generate_medical|log_generate_medical|medical_[a-z_]+|module\/med)$/.test(r);
  const st=document.createElement('style');st.textContent=
   '#ov.bt-side .ov.c{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(15,23,42,.35)}'+
@@ -553,8 +553,9 @@
     stays a centre pop-up. Medical keeps every dialog as a side panel. */
  const BTMENU=r=>BTSIDE(r)&&!/^\/(ess_medical_[a-z_]+|ess_kelas_kamar|generate_medical|log_generate_medical|medical_[a-z_]+|module\/med)$/.test(r);
  const DECIDE=/\b(approve|approval|reject|accept|decline|setujui|tolak)\b/i;
- const decision=o=>{const md=o.querySelector('.ov.c>.md');if(!md)return false;const t=(md.querySelector('#mdt')||{}).textContent||'';
+ const decision=o=>{const md=o.querySelector('.ov.c>.md');if(!md||md.dataset.side)return false;const t=(md.querySelector('#mdt')||{}).textContent||'';
   return DECIDE.test(t)||[...md.querySelectorAll('.mf button')].some(b=>DECIDE.test(b.textContent||''))};
+ /* data-side="1" on .md: a panel even with Approve / Reject buttons (Mobil Pool Process, the user 18-12-2026) */
  /* a panel that is already open is only drawn again: without this it slid in again at every choice in a form (16-12-2026) */
  const _rbt=render;render=function(){const o=document.getElementById('ov');if(o){o.classList.toggle('bt-side',!!(S&&BTSIDE(S.v)));o.classList.toggle('bt-still',!!(S&&S.modal&&o.querySelector('.ov.c>.md')))}const r=_rbt.apply(this,arguments);
   const o2=document.getElementById('ov');if(o2&&S&&BTMENU(S.v)&&decision(o2))o2.classList.remove('bt-side');return r};}

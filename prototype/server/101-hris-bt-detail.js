@@ -16,7 +16,7 @@
    e=>{if(q!==s.rq)return;if(!silent||!s.data)s.err=e.message||'Business trip not found'}).then(x=>{if(q===s.rq){s.busy=0;if(x!=='same'&&S.v===r)render()}})};
  /* the other screen (or the other party) may have changed the trip meanwhile: a screen opened again reloads its trip quietly */
  onRoute(()=>Object.entries(DT).forEach(([r,s])=>{if(r!==S.v)s.stale=1}));
- window.btDetail=(r,id)=>{const s=D(r);if(String(s.id)!==String(id)){Object.assign(s,{id,data:null,err:'',coll:{},open:{},tab:'trip',menu:null,raw:'',stale:0});load(r)}
+ window.btDetail=(r,id)=>{const s=D(r);if(String(s.id)!==String(id)){Object.assign(s,{id,data:null,err:'',coll:{},open:{},tab:'trip',menu:null,raw:'',stale:0,pool:null});load(r)}
   else if(s.stale&&s.data){s.stale=0;load(r,1)}return view(r)};
  window.btDetailReload=()=>{const r=S.v;if(DT[r]&&DT[r].id)load(r,1)};
  /* every action reloads the detail and, silently, the list (also when it fails: the trip may have changed) */
