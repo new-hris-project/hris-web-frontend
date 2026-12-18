@@ -135,7 +135,7 @@ S.sgOpen=S.sgOpen||{};
 sbLeaves=function(n,hit){let h='';const q=(S.rq||'').trim(),loose=n.k.filter(x=>!x.k&&hit(x));if(loose.length)h+=loose.map(x=>railLeaf(x)).join('');
  n.k.filter(x=>x.k).forEach(g=>{const L=[];(function f(z,pre){z.forEach(x=>{if(x.k)f(x.k,x.l);else if(hit(x))L.push([x,pre])})})(g.k,'');if(!L.length)return;
   const cur=L.some(x=>x[0].r===S.v),st=S.sgOpen[g.g],open=q?true:st===undefined?cur:st;
-  h+='<button class="sbg sbgt'+(open?' open':'')+(cur?' cur':'')+'" data-act="sgtog" data-id="'+esc(g.g)+'" aria-expanded="'+open+'"><span>'+esc(g.l)+'</span><span class="sbgn">'+L.length+'</span>'+ic('chev',12)+'</button>'+(open?L.map(x=>railLeaf(x[0],x[1])).join(''):'')});return h};
+  h+='<button class="sbg sbgt'+(open?' open':'')+(cur?' cur':'')+'" data-act="sgtog" data-id="'+esc(g.g)+'" aria-expanded="'+open+'"><span>'+esc(g.l)+'</span>'+ic('chev',12)+'</button>'+(open?L.map(x=>railLeaf(x[0],x[1])).join(''):'')});return h};
 ACT.sgtog=id=>{const g=IDX['g:'+id],n=g&&g[g.length-1];let cur=false;if(n)(function f(z){z.forEach(x=>{if(x.k)f(x.k);else if(x.r===S.v)cur=true})})(n.k);const st=S.sgOpen[id];S.sgOpen[id]=!(st===undefined?cur:st);render()};
 
 /* UAT4-42: Expand all / Collapse all in the group bar */

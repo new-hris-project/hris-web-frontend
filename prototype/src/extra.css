@@ -650,3 +650,6 @@ tr.tpa-r td{border-top:1px solid var(--line)}
 @media(max-width:760px){.oj{grid-template-columns:1fr}}
 /* UAT5 */
 .idc37{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0}.idcf37{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.pickadd37{flex:1;min-width:220px}.pickadd37 .lbl>span:first-child{display:none}
+
+/* group rows show no count (the user, 18-12-2026): the chevron keeps to the right */
+.sbgt svg{margin-left:auto}
