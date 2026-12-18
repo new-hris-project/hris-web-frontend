@@ -54,7 +54,7 @@ function settle(w, port) {
   q.on('timeout', () => q.destroy()); q.on('error', free);
 }
 function proxy(req, res) {
-  if (+req.headers['content-length'] > (UAT && req.url === '/hris-api/uat/save' ? 32 : /^\/hris-api\/business-trip\//.test(req.url) ? 16 : 2) * MB) { answer(res, 413, 'This is too large.'); req.resume(); return; }
+  if (+req.headers['content-length'] > (UAT && req.url === '/hris-api/uat/save' ? 32 : /^\/hris-api\/business-trip\//.test(req.url) ? 16 : req.url === '/hris-api/attendance/taps/machine' ? 17 : 2) * MB) { answer(res, 413, 'This is too large.'); req.resume(); return; }
   if (req.headers['transfer-encoding']) { answer(res, 411, 'Send the length of the data.'); req.resume(); return; }
   // the least busy PHP process; the first one when all are equal
   const w = busy.indexOf(Math.min(...busy)), port = API + w;

@@ -49,7 +49,7 @@
    '<td>'+btChip(x.predikat,PC[x.predikat]||'')+'<div class="mut small" style="margin-top:4px">'+esc(x.saran)+'</div><div class="pd-act">'+(xBtn(PDR,'Edit')?B('Edit','pdedit',{sm:1,id:i}):'')+(xBtn(PDR,'Delete')?B('Delete','pddel',{sm:1,d:1,id:i}):'')+'</div></td></tr>');
   const pages=Math.max(1,+P.res.total_pages||1),pg=+P.res.page||1;
   return CSSL+'<div class="pdv">'+head+(P.err?'<div class="err" role="alert" style="margin-bottom:10px">'+esc(P.err)+'</div>':'')+tb+kpi+
-   '<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="padding:12px 14px;justify-content:space-between"><b>Data PDR</b><span class="mut small">'+(+P.res.total_data||0)+' data · click a year for its detail</span></div>'+
+   '<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="padding:12px 14px;justify-content:space-between"><b>PDR list</b><span class="mut small">'+(+P.res.total_data||0)+' data · click a year for its detail</span></div>'+
    xTable([['Year'],['Staff'],['Leader'],['Average score'],['Predicate · recommendation']],rows,P.q||P.yr||P.pr?'No PDR matches the filter.':'No PDR yet.')+'</section>'+
    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px;align-items:center">'+B('Previous','pdpg',{sm:1,id:pg-1,dis:pg<=1})+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+B('Next','pdpg',{sm:1,id:pg+1,dis:pg>=pages})+'</div></div>'};
 
@@ -86,7 +86,7 @@
   const body={year:+v.year,nik_staff:v.nik_staff,nik_leader:v.nik_leader,kelebihan:v.kelebihan.trim(),kelemahan:v.kelemahan.trim(),deskripsi:v.deskripsi.trim(),saran:v.saran,predikat:v.predikat,
    details:v.scores.map(s=>({kode_kompetensi:s.kode,nilai:s.nilai,catatan:s.catatan.trim()}))};
   srvWork('Saving…',async()=>{try{v.id?await api('PUT','pdr/'+v.id,body):await api('POST','pdr',body);toast('PDR saved');xp(PDR).form=null;load()}catch(e){M.err=e.message;render()}})};
- const formView=()=>{const M=FM(),v=M.v,fe=M.fe||{},a=avg(v),sg=suggest(a);
+ const formView=()=>{const M=FM(),v=M.v;if(M.fe&&Object.keys(M.fe).length){M.fe=check(v);if(!Object.keys(M.fe).length)M.err=''}const fe=M.fe||{},a=avg(v),sg=suggest(a);
   const fld=(k,l,inner,cls)=>'<label class="ip-f'+(fe[k]?' ip-bad':'')+(cls?' ip-'+cls:'')+'"><span>'+l+'</span>'+inner+(fe[k]?'<span class="ip-e">'+esc(fe[k])+'</span>':'')+'</label>';
   const person=k=>{const nik=v['nik_'+k],nama=v['nama_'+k];return '<button type="button" class="ip-pp'+(nik?'':' ip-empty')+'" data-act="pdpick" data-id="'+k+'">'+(nik?'<span class="ip-av">'+esc(ini(nama))+'</span><span style="min-width:0"><b>'+esc(nama||nik)+'</b><small>'+esc(nik)+'</small></span>':'<span class="ip-av" style="background:#f1f2f6;color:#99a">+</span>Choose the '+k)+'</button>'};
   const css='<style>.pdf-sc{display:flex;gap:6px;flex-wrap:wrap}.pdf-sc button{min-width:40px;height:34px;border-radius:9px;border:1px solid var(--line,#d9dce6);background:var(--card,#fff);font:inherit;font-weight:700;cursor:pointer}.pdf-sc button.on{background:var(--acc,#5b4cf0);border-color:var(--acc,#5b4cf0);color:#fff}'+

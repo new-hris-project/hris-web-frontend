@@ -1,9 +1,20 @@
 /* ===== Recruitment: small parts shared by the screens made like the old recruitment app (the user, 08-12-2026) ===== */
+/* Moving between screens writes the address with history.replaceState, which tells nobody ('hashchange' is only for an address typed or
+   the browser's Back). onRoute(fn) runs fn after either of them, so a screen can drop what it kept of its last visit (17-12-2026) */
+{const _rs=history.replaceState;
+ history.replaceState=function(){const a=location.hash,x=_rs.apply(this,arguments);if(location.hash!==a)window.dispatchEvent(new Event('hrisroute'));return x};
+ window.onRoute=fn=>['hashchange','hrisroute'].forEach(e=>window.addEventListener(e,fn))}
+/* icon names buttons already used that had no drawing: the button showed an empty gap (17-12-2026) */
+for(const [k,v] of [['download','dl'],['search','q'],['link',0],['upload',0],['back',0]])if(!IC[k])IC[k]=(v&&IC[v])||
+ {search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',back:'<path d="M19 12H5M12 19l-7-7 7-7"/>'}[k]||'';
 /* typing in a field marked data-recinp="k" calls RECINP[k](el) without drawing the page again (the cursor stays) */
 const RECINP={};
 /* A file opened in a tab is shown from this origin, so only a document or a picture keeps its type; anything else (html, svg, script) becomes a plain download (pentest 13-12-2026) */
 window.safeBlob=(parts,type)=>{const t=String(type||'').toLowerCase().split(';')[0].trim();return new Blob(parts,{type:/^(application\/pdf|image\/(png|jpe?g|gif|webp))$/.test(t)?t:'application/octet-stream'})};
 document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.recinp;if(k&&RECINP[k])RECINP[k](t)});
+/* Text cut with "…" because the column is narrow shows in full when the mouse is on it (cells that already have a title keep it) */
+document.addEventListener('mouseover',e=>{const t=e.target;if(t&&t.nodeType===1&&!t.title&&t.scrollWidth>t.clientWidth+1&&!t.closest('[title]')&&getComputedStyle(t).textOverflow==='ellipsis')t.title=(t.innerText||'').trim()});
 /* the look of the recruitment parts (HRIS colours) */
 {const st=document.createElement('style');st.textContent='.rec-pl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}.rec-pl button{all:unset;cursor:pointer;padding:10px 14px;font-size:13.5px;border-top:1px solid var(--line)}.rec-pl button:first-child{border-top:0}.rec-pl button:hover,.rec-pl button:focus-visible{background:var(--ps);color:var(--pri)}.rec-chip{display:inline-flex;align-items:center;gap:6px;background:var(--ps);color:var(--pri);border-radius:999px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:500}.rec-chip button{all:unset;cursor:pointer;width:20px;height:20px;border-radius:50%;text-align:center;line-height:20px}.rec-chip button:hover{background:rgba(0,0,0,.08)}.rec-sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.rec-chip .rec-chl{width:auto;height:auto;border-radius:0;line-height:inherit}.rec-chip .rec-chl:hover{background:none;text-decoration:underline}.pf-pick{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:5px 6px;cursor:pointer;width:100%;box-sizing:border-box}.pf-pick input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.pf-pick:focus-within{outline:2px solid var(--pri);outline-offset:1px}.pf-pick.off{opacity:.6;cursor:not-allowed}.pf-pbtn{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12.5px;font-weight:500;background:var(--ps);color:var(--pri);white-space:nowrap}.pf-pst{font-size:12.5px;color:var(--mut,#6b7280);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-pst.on{color:inherit;font-weight:500}';document.head.appendChild(st)}
 /* tabs: [[key,label,count?]] */
@@ -21,8 +32,13 @@ const recToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMo
 const recSigner=async(role,title,go)=>{let L;try{L=await sapi('GET','recruitment-signers/'+role)||[]}catch(e){return toast(e.message,'err')}
  if(L.length<2)return go(null);
  recPick({t:title,search:async q=>{q=q.toLowerCase();return L.filter(x=>!q||(x.nama+' '+x.nik).toLowerCase().includes(q)).map(x=>[String(x.nik),x.nama+' ('+x.nik+')'])},done:nik=>go(nik)})};
+/* employees for a picker, from the list of the data scope the browser already has (17-12-2026): `employees?search=` is the list of
+   Personal Data Center and refuses a user without that menu ("You have no access to this", e.g. a leave admin) */
+const recEmps=(q,all)=>{const w=String(q||'').toLowerCase().split(/\s+/).filter(Boolean),L=all?EMP():activeEmps();
+ return L.filter(e=>{const t=((e.nama||'')+' '+e.nik).toLowerCase();return w.every(x=>t.includes(x))}).sort((a,b)=>String(a.nama).localeCompare(String(b.nama))).slice(0,50)
+  .map(e=>[String(e.nik),(e.nama||'')+' ('+e.nik+')'+(e.status!=='Active'?' · '+e.status:'')])};
 const recPick=o=>{RPK=Object.assign({rows:[],busy:true,back:S.modal&&S.modal.k!=='recpick'?S.modal:null},o);openModal({k:'recpick'});recPickRun('')};
-const recPickRun=async q=>{const me=RPK;if(!me)return;me.busy=true;me.q=q;recPickDraw();
+const recPickRun=async q=>{const me=RPK;if(!me)return;me.busy=true;me.err='';me.q=q;recPickDraw();
  try{const rows=await me.search(q);if(RPK!==me||me.q!==q)return;me.rows=rows}catch(e){if(RPK===me){me.rows=[];me.err=e.message}}
  me.busy=false;recPickDraw()};
 const recPickDraw=()=>{const L=document.getElementById('rpk_l');if(!L||!RPK)return;

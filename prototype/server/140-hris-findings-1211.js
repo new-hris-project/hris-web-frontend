@@ -28,7 +28,7 @@ function x140Left(T){if(T.dataset.x140||T.closest('.md,.drw,.ctxm,#rptprint')||T
  rows.forEach(r=>{const c=r.cells[at];c.style.whiteSpace='nowrap';c.classList.add('x140a');const bs=[...c.querySelectorAll('button.btn')];if(bs.length<2)return;
   bs.forEach(b=>{const t=String(b.textContent||'').trim();if(!t)return;let s=b.querySelector('svg');const k=X140ICON[t.toLowerCase()];
    if(!s&&k&&IC[k]){b.insertAdjacentHTML('afterbegin',ic(k,15));s=b.querySelector('svg')}if(!s)return;
-   [...b.childNodes].forEach(x=>{if(x.nodeType===3)x.remove()});b.title=t;b.setAttribute('aria-label',t);b.classList.add('x140i')})})}
+   [...b.childNodes].forEach(x=>{if(x.nodeType===3)x.remove()});b.title=b.dataset.why?t+' · '+b.dataset.why:t;b.setAttribute('aria-label',t);b.classList.add('x140i')})})}
 /* the actions at the left stay on one line with room around them (the user, 13-12-2026: not squeezed) */
 if(!document.getElementById('x140css')){const st=document.createElement('style');st.id='x140css';st.textContent='td.x140a,th.x140a{padding-left:14px!important;padding-right:18px!important;vertical-align:middle}td.x140a .row,td.x140a>div{flex-wrap:nowrap!important;gap:6px!important;display:flex;align-items:center}td.x140a .btn{margin:0!important}';document.head.appendChild(st)}
 {const _ge=gridEnhance;gridEnhance=function(){try{const host=document.querySelector('main');if(host)host.querySelectorAll('.tw > table').forEach(x140Left)}catch(e){console.error(e)}return _ge.apply(this,arguments)}}

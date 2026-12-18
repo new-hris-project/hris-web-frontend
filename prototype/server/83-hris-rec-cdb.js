@@ -19,7 +19,7 @@
   '.cd-sl{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:0 0 8px}'+
   '.cd-vi{all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;padding:7px 8px;border-radius:8px;cursor:pointer}.cd-vi:hover{background:var(--bg)}.cd-vi.on{background:#eff6ff}.cd-vi.on b{color:#1d4ed8}'+
   '.cd-vi b{display:block;font-size:12.5px;font-weight:500}.cd-vi.on b{font-weight:600}.cd-vi span.s{font-size:11px;color:var(--mut)}.cd-pill{margin-left:auto;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:99px;background:#fffbeb;color:'+AMBER+'}.cd-vi.on .cd-pill{background:#1d4ed8;color:#fff}'+
-  '.cd-ck{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:4px 0;cursor:pointer}'+
+  '.cd-ck{display:flex;gap:8px;align-items:center;font-size:12.5px;padding:4px 0;cursor:pointer}.cd-ck input{height:16px;min-height:0;width:16px;flex:none;margin:0;padding:0}'+
   '.cd-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff);cursor:pointer;margin-bottom:8px}.cd-card:hover{border-color:#bfdbfe}'+
   '.cd-card.on{border-color:#93c5fd;box-shadow:0 0 0 3px #dbeafe}.cd-av{flex:none;border-radius:50%;background:#eef2ff;color:#4338ca;font-weight:700;display:grid;place-items:center}'+
   '.cd-b{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10.5px;font-weight:600;margin-left:5px;vertical-align:1px}'+
@@ -75,12 +75,13 @@
  const cntUrl=(t,P)=>{const p=P.ptk?'&kode_talent_request='+enc(P.ptk):'';
   return isApp(t)?'applied-candidates?page=1&per_page=1&status='+AST[t]+p:t==='in_process'?'candidates?page=1&per_page=1&status_rekrutmen=in_process'+p:'talent-pools?page=1&per_page=1&blacklisted='+(t==='blacklist'?1:0)};
  let REASONS=null;
- const load=async P=>{await loadProv();
-  const j=await rpApi('GET',listUrl(P));P.rows=j.data||[];P.meta=j.meta||{};P.cnt=P.cnt||{};P.cnt[P.tab]=(P.meta.total!=null?P.meta.total:P.rows.length);
+ /* the list, the tab counts and the vacancies (with their number not reviewed) are asked together: one waiting time instead of three (17-12-2026) */
+ const load=async P=>{const cnts=P.cntDirty?TABS.filter(([t])=>t!==P.tab):[];P.cntDirty=0;
+  const vac=P.vac&&!cnts.length?null:rpApi('GET','vacancy?page=1&per_page=50&aktif=1').then(v=>{P.vac=(v.data||[]).filter(x=>x.kode_talent_request)},()=>{P.vac=P.vac||[]});
+  P.cnt=P.cnt||{};const side=[loadProv(),vac,...cnts.map(([t])=>rpApi('GET',cntUrl(t,P)).then(c=>{P.cnt[t]=(c.meta||{}).total||0},()=>{}))];
+  let j;try{j=await rpApi('GET',listUrl(P))}catch(e){P.cntDirty=1;throw e}await Promise.all(side);P.rows=j.data||[];P.meta=j.meta||{};P.cnt=P.cnt||{};P.cnt[P.tab]=(P.meta.total!=null?P.meta.total:P.rows.length);
   if(isPool(P.tab)&&P.rows.some(x=>x.kode_alasan&&!(x.alasan&&x.alasan.nama))){if(!REASONS){try{REASONS={};((await rpApi('GET','alasan/dropdown')).data||[]).forEach(a=>{REASONS[a.kode]=a.nama})}catch(e){}}
    P.rows.forEach(x=>{if(x.kode_alasan&&!(x.alasan&&x.alasan.nama)&&REASONS[x.kode_alasan])x.alasan={nama:REASONS[x.kode_alasan]}})}
-  if(P.cntDirty){P.cntDirty=0;await Promise.all(TABS.filter(([t])=>t!==P.tab).map(([t])=>rpApi('GET',cntUrl(t,P)).then(c=>{P.cnt[t]=(c.meta||{}).total||0},()=>{})))}
-  if(!P.vac){try{P.vac=((await rpApi('GET','vacancy?page=1&per_page=50&aktif=1')).data||[]).filter(v=>v.kode_talent_request)}catch(e){P.vac=[]}}
   const key=x=>isPool(P.tab)?String(x.id):x.kode;
   if(!P.rows.some(x=>key(x)===P.sel)){P.sel=P.rows[0]?key(P.rows[0]):null;P.open=0}
   P.chk=new Set([...(P.chk||[])].filter(k=>P.rows.some(x=>x.kode===k)))};

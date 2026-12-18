@@ -28,14 +28,14 @@
  CHG.dvtype=el=>{const P=xp(IDP);P.type=el.value;P.pg=1;LOADERS[IDP]()};
  const idpView=()=>{const P=xp(IDP);if(!P.res&&!P.busy)LOADERS[IDP]();
   const head=ph('Individual Development Plan','Manage employee IDP. Progress, photos and reviews are filled in by the mentee, mentor or PIC in mobile ESS (My Task)');
-  const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">'+search(IDP,'Search mentee, mentor or tipe IDP...')+
-   '<select data-chg="dvtype" aria-label="Filter tipe IDP"><option value="">All Types</option>'+TYPES.map(t=>'<option'+(P.type===t?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+
+  const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">'+search(IDP,'Search mentee, mentor or IDP type...')+
+   '<select data-chg="dvtype" aria-label="Filter IDP type"><option value="">All Types</option>'+TYPES.map(t=>'<option'+(P.type===t?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>'+
    '<span style="flex:1"></span>'+B('Refresh','dvref',{i:'refresh',id:IDP})+(xBtn(IDP,'Add')?' '+B('Add','dvadd',{p:1,i:'plus'}):'')+'</div>';
   if(!P.res)return head+errBox(P)+bar+'<div class="card" style="padding:18px">Loading…</div>';
-  const rows=(P.res.data||[]).map((x,i)=>'<tr><td><b>'+esc(x.id)+'</b></td><td>'+esc(x.nama_staff||x.nik_staff)+'<div class="mut small">'+esc(x.nik_staff||'')+'</div></td><td>'+esc(x.jabatan_staff||'-')+'</td><td>'+esc(x.nama_leader||x.nik_leader)+'</td><td>'+esc(x.tipe_idp||'-')+'</td><td>'+dmy(x.tgl_mulai)+'</td><td>'+dmy(x.tgl_selesai)+'</td><td class="r">'+(x.idp_targets||[]).length+'</td><td>'+(x.file_idp?btChip('Uploaded','c-ok'):'-')+'</td>'+
+  const rows=(P.res.data||[]).map((x,i)=>'<tr><td><b>'+esc(x.id)+'</b></td><td>'+esc(x.nama_staff||x.nik_staff)+'<div class="mut small">'+esc(x.nik_staff||'')+'</div></td><td>'+esc(x.jabatan_staff||'-')+'</td><td>'+esc(x.nama_leader||x.nik_leader)+'</td><td>'+esc(x.tipe_idp||'-')+'</td><td>'+dmy(x.tgl_mulai)+'</td><td>'+dmy(x.tgl_selesai)+'</td><td class="r">'+(x.idp_targets||[]).length+'</td><td>'+(x.file_idp?B('Open','dvfile',{sm:1,i:'clip',id:x.id}):'-')+'</td>'+
    '<td style="white-space:nowrap">'+B('Detail','dvdet',{sm:1,id:i})+(xBtn(IDP,'Edit')?' '+B('Edit','dvedit',{sm:1,id:i}):'')+(xBtn(IDP,'Upload')?' '+B('Upload File','dvup',{sm:1,id:x.id}):'')+(xBtn(IDP,'Delete')?' '+B('Cancel IDP','dvcan',{sm:1,d:1,id:x.id}):'')+'</td></tr>');
-  return head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="justify-content:space-between;padding:10px 12px"><b>Data IDP</b><span class="mut small">'+(+P.res.total_data||0)+' data</span></div>'+
-   tbl(['IDP No','Mentee','Jabatan Mentee','Mentor','Tipe IDP','Start','End',['Targets',1],'File',''],rows,P.q||P.type?'No IDP matches the search.':'No IDP yet.')+'</section>'+pager(IDP,+P.pg||1,P.res.total_pages)};
+  return head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="justify-content:space-between;padding:10px 12px"><b>IDP list</b><span class="mut small">'+(+P.res.total_data||0)+' data</span></div>'+
+   tbl(['IDP No','Mentee','Mentee Position','Mentor','IDP Type','Start','End',['Targets',1],'File',''],rows,P.q||P.type?'No IDP matches the search.':'No IDP yet.')+'</section>'+pager(IDP,+P.pg||1,P.res.total_pages)};
  const rowOf=i=>((xp(IDP).res||{}).data||[])[+i];
  /* Detail (dialog_detail_idp.dart): the targets with progress, actuals from mobile ESS and their reviews */
  ACT.dvdet=async i=>{const x=rowOf(i);if(!x)return;try{const j=await devApi('GET','idp/'+enc(x.id));openModal({k:'dvd',x:j.data||x})}catch(e){toast(e.message,'err')}};
@@ -43,6 +43,14 @@
  ACT.dvup=id=>{const inp=document.createElement('input');inp.type='file';inp.accept='.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.xls,.xlsx';
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;if(f.size>2*1024*1024){toast('File size exceeds the 2MB limit!','err');return}
    srvWork('Uploading…',async()=>{try{const b=await recFile64(f);const j=await devApi('PUT','upload_file_idp/'+enc(id),{file_idp_base64:b.content});toast(j.message||'File uploaded successfully');LOADERS[IDP]()}catch(e){toast(e.message,'err')}})};inp.click()};
+ /* Open a file: the IDP's own, or one of a progress entry made in mobile ESS (id|actual|n) */
+ const openFile=async(path,id)=>{const [k,a,n]=String(id).split('|'),w=window.open('','_blank');
+  try{const r=await fetch('/hris-api/development/'+path+'/'+enc(k)+(a?'?actual='+enc(a)+'&n='+enc(n):''),{credentials:'same-origin',cache:'no-store'}),ct=r.headers.get('Content-Type')||'';
+   if(!r.ok||/json/.test(ct)){let m='File not found';try{m=(await r.json()).message||m}catch(e){}throw new Error(m)}
+   const b=await r.blob(),u=URL.createObjectURL(safeBlob([b],b.type));if(w)w.location=u;else window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
+  catch(e){if(w)w.close();toast(e.message,'err')}};
+ ACT.dvfile=id=>openFile('idp_file',id);ACT.tdfile=id=>openFile('talent_development_file',id);
+ const fileBtns=(n,act,id,a)=>n?'<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">'+Array.from({length:n},(_,i)=>B('File '+(i+1),act,{sm:1,i:'clip',id:id+'|'+a+'|'+i})).join('')+'</div>':'';
  ACT.dvcan=id=>openModal({k:'dvc',id,reason:'',err:''});
  RECINP.dvcr=el=>{S.modal.reason=el.value};
  ACT.dvcok=()=>{const M=S.modal;if(!String(M.reason||'').trim()){M.err='Cancel reason is required';render();return}
@@ -69,7 +77,7 @@
  const syncForm=()=>{document.querySelectorAll('[data-recinp="dvfv"]').forEach(RECINP.dvfv);document.querySelectorAll('[data-recinp="dvtv"]').forEach(RECINP.dvtv)};
  ACT.dvpick=k=>{syncForm();const M=FM(),lab={staff:'Mentee',leader:'Mentor'}[k];empPick(lab,(nik,nama)=>{M.v['nik_'+k]=nik;M.v['nama_'+k]=nama;render()})};
  ACT.dvpic=i=>{syncForm();const t=FM().v.targets[+i];empPick('PIC',(nik,nama)=>{t.nik_pic=nik;t.nama_pic=nama;render()})};
- ACT.dvkomp=i=>{syncForm();const M=FM(),t=M.v.targets[+i];recPick({t:'Kompetensi',search:async q=>M.K.filter(k=>!q||(k.kode_kompetensi+' '+k.nama_kompetensi+' '+(k.group_kompetensi||'')).toLowerCase().includes(q.toLowerCase())).map(k=>[k.kode_kompetensi,k.nama_kompetensi+' · '+(k.group_kompetensi||'-')]),
+ ACT.dvkomp=i=>{syncForm();const M=FM(),t=M.v.targets[+i];recPick({t:'Competency',search:async q=>M.K.filter(k=>!q||(k.kode_kompetensi+' '+k.nama_kompetensi+' '+(k.group_kompetensi||'')).toLowerCase().includes(q.toLowerCase())).map(k=>[k.kode_kompetensi,k.nama_kompetensi+' · '+(k.group_kompetensi||'-')]),
   done:(v,l)=>{t.kode_kompetensi=v;t.nama_kompetensi=String(l).replace(/\s·.*$/,'');render()}})};
  ACT.dvtadd=()=>{syncForm();FM().v.targets.push(newTarget());render()};
  ACT.dvtdel=i=>{syncForm();const M=FM();if(M.v.targets[+i]&&!M.v.targets[+i].lock){M.v.targets.splice(+i,1);render()}};
@@ -78,8 +86,9 @@
   req('nik_staff',v.nik_staff,'Mentee');req('nik_leader',v.nik_leader,'Mentor');if(v.nik_staff&&v.nik_staff===v.nik_leader)E.nik_leader='The mentor must be another employee than the mentee';req('tgl_mulai',v.tgl_mulai,'Start date');
   if(!v.tgl_selesai)E.tgl_selesai='End date is required';else if(v.tgl_mulai&&v.tgl_selesai<v.tgl_mulai)E.tgl_selesai='End date must be on or after start date';
   if(!v.targets.length)E.targets='Add at least one development target';
-  v.targets.forEach((t,i)=>{const p='t'+i+'.';req(p+'kode_kompetensi',t.kode_kompetensi,'Kompetensi');req(p+'kode_development',t.kode_development,'Development type');req(p+'target',t.target,'Target');req(p+'uom',t.uom,'UOM');req(p+'nik_pic',t.nik_pic,'PIC');req(p+'periode',t.periode,'Periode');
+  v.targets.forEach((t,i)=>{const p='t'+i+'.';req(p+'kode_kompetensi',t.kode_kompetensi,'Competency');req(p+'kode_development',t.kode_development,'Development type');req(p+'target',t.target,'Target');req(p+'uom',t.uom,'UOM');req(p+'nik_pic',t.nik_pic,'PIC');req(p+'periode',t.periode,'Period');
    const q=parseFloat(t.quantity);if(String(t.quantity).trim()===''||isNaN(q))E[p+'quantity']='Quantity is required';else if(q<=0)E[p+'quantity']='Quantity must be greater than 0';
+   if(!t.allow_mentor&&!t.allow_mentee&&!t.allow_pic)E[p+'allow']='Choose who fills in the progress';
    if(!t.due_date)E[p+'due_date']='Due date is required';else if(v.tgl_mulai&&t.due_date<v.tgl_mulai)E[p+'due_date']='Due date must be on or after '+v.tgl_mulai;else if(v.tgl_selesai&&t.due_date>v.tgl_selesai)E[p+'due_date']='Due date must be on or before '+v.tgl_selesai});
   return E};
  ACT.dvfok=()=>{syncForm();const M=FM(),v=M.v;M.fe=check(v);M.err=M.fe.targets||(Object.keys(M.fe).length?'Check the fields marked in red.':'');if(M.err){render();return}
@@ -106,7 +115,7 @@
    '<td><div class="td-desc">'+esc(x.deskripsi||'-')+'</div></td><td style="white-space:nowrap"><b>'+(+x.targets_count||0)+'</b> target'+(+x.targets_count===1?'':'s')+'<div class="td-chips">'+(x.periods||[]).map(z=>btChip(cap(z),'')).join('')+'</div>'+
    '<div class="mut small" style="margin-top:4px">'+(+x.actuals_count?x.actuals_count+' entr'+(+x.actuals_count===1?'y':'ies')+' · last '+dmy(x.last_actual_date):'No progress yet')+'</div></td>'+
    '<td>'+(x.cancel?btChip('Canceled','c-ba')+'<div class="mut small" title="'+esc(x.canceled_reason||'')+'" style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.canceled_reason||'')+'</div>':btChip('Active','c-ok'))+'<div class="td-act" style="margin-top:8px">'+(!x.cancel&&xBtn(TD,'Edit')?B('Edit','tdedit',{sm:1,id:i}):'')+(!x.cancel&&xBtn(TD,'Delete')?B('Cancel','tdcan',{sm:1,d:1,id:x.id}):'')+'</div></td></tr>');
-  return css+'<div class="tdv">'+head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="padding:12px 14px;justify-content:space-between"><b>Data Talent Development</b><span class="mut small">'+(+P.res.total_data||0)+' data · click a number for its detail</span></div>'+
+  return css+'<div class="tdv">'+head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'"><div class="row" style="padding:12px 14px;justify-content:space-between"><b>Talent Development list</b><span class="mut small">'+(+P.res.total_data||0)+' data · click a number for its detail</span></div>'+
    tbl(['No','Staff · Leader','Description','Targets · progress','Status'],rows,P.q?'No talent development matches the search.':'No talent development yet.')+'</section>'+pager(TD,+P.res.page||1,P.res.total_pages)+'</div>'};
  ACT.tddet=async i=>{const x=tdRow(i);if(!x)return;try{const j=await devApi('GET','talent_development/'+enc(x.id));openModal({k:'tdd',x:j.data||x})}catch(e){toast(e.message,'err')}};
  ACT.tdcan=id=>openModal({k:'tdc',id,reason:'',err:''});
@@ -129,23 +138,25 @@
  ACT.tdpick=k=>{tdSync();const M=TFM();if(k==='staff'&&M.v.targets.some(t=>t.lock))return;empPick(k==='staff'?'Staff':'Leader',(nik,nama)=>{M.v['nik_'+k]=nik;M.v['nama_'+k]=nama;if(M.fe)delete M.fe['nik_'+k];render()})};
  ACT.tdtadd=()=>{tdSync();TFM().v.targets.push(tdNew());render()};
  ACT.tdtdel=i=>{tdSync();const M=TFM();if(M.v.targets[+i]&&!M.v.targets[+i].lock){M.v.targets.splice(+i,1);render()}};
- /* Paste from Excel (the old form had "Paste"): one row per target, columns Target | Periode | Due Date | Description */
+ /* Paste from Excel (the old form had "Paste"): one row per target, columns Target | Period | Due Date | Description */
  ACT.tdpaste=()=>{tdSync();openModal({k:'tdp',text:'',err:''})};
  RECINP.tdpt=el=>{S.modal.text=el.value};
  const pDate=v=>{v=String(v||'').trim();let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
  ACT.tdpok=()=>{const M=S.modal,L=String(M.text||'').split(/\r?\n/).map(l=>l.trim()?l.split('\t'):null).filter(Boolean),out=[],bad=[];
   L.forEach((c,i)=>{const per=String(c[1]||'').trim().toLowerCase(),due=pDate(c[2]);if(i===0&&/target/i.test(c[0]||'')&&!due)return;
    if(!String(c[0]||'').trim()||!TDP.includes(per)||!due)bad.push(i+1);else out.push(Object.assign(tdNew(),{target:String(c[0]).trim().slice(0,100),periode:per,due_date:due,deskripsi:String(c[3]||'').trim()}))});
-  if(!out.length||bad.length){M.err=(bad.length?'Row '+bad.join(', ')+': ':'')+'each row needs Target, Periode (daily, weekly, monthly or yearly) and Due Date (yyyy-mm-dd or dd/mm/yyyy), separated by tabs.';render();return}
+  if(!out.length||bad.length){M.err=(bad.length?'Row '+bad.join(', ')+': ':'')+'each row needs Target, Period (daily, weekly, monthly or yearly) and Due Date (yyyy-mm-dd or dd/mm/yyyy), separated by tabs.';render();return}
   const F=TFM();F.v.targets=F.v.targets.filter(t=>t.lock||t.id||t.target.trim()).concat(out);S.modal=null;toast(out.length+' target'+(out.length>1?'s':'')+' added');render()};
  const tdCheck=v=>{const E={};if(!v.nik_staff)E.nik_staff='Staff is required';if(!v.nik_leader)E.nik_leader='Leader is required';else if(v.nik_leader===v.nik_staff)E.nik_leader='Leader and staff must be different employees';
   if(!String(v.deskripsi||'').trim())E.deskripsi='Description is required';
-  v.targets.forEach((t,i)=>{const p='t'+i+'.';if(!t.target.trim())E[p+'target']='Target is required';else if(t.target.trim().length>100)E[p+'target']='At most 100 characters';if(!TDP.includes(t.periode))E[p+'periode']='Periode is required';if(!t.due_date)E[p+'due_date']='Due date is required'});
+  v.targets.forEach((t,i)=>{const p='t'+i+'.';if(!t.target.trim())E[p+'target']='Target is required';else if(t.target.trim().length>100)E[p+'target']='At most 100 characters';if(!TDP.includes(t.periode))E[p+'periode']='Period is required';if(!t.due_date)E[p+'due_date']='Due date is required'});
   return E};
  ACT.tdfok=()=>{tdSync();const M=TFM(),v=M.v;M.fe=tdCheck(v);M.err=Object.keys(M.fe).length?'Check the fields marked in red.':!v.targets.length?'Add at least one target.':'';if(M.err){render();return}
   const body={nik_leader:v.nik_leader,nik_staff:v.nik_staff,deskripsi:v.deskripsi.trim(),talent_development_targets:v.targets.map(t=>({id:t.id||'',target:t.target.trim(),deskripsi:t.deskripsi.trim(),periode:t.periode,due_date:t.due_date}))};
   srvWork('Saving…',async()=>{try{const j=v.id?await devApi('PUT','talent_development/'+enc(v.id),body):await devApi('POST','talent_development',body);toast(j.message||'Talent development saved');xp(TD).form=null;LOADERS[TD]()}catch(e){M.err=e.message;render()}})};
- const tdFormView=()=>{const M=TFM(),v=M.v,fe=M.fe||{},staffLock=v.targets.some(t=>t.lock);
+ /* after a refused save the red fields follow what is filled in since (a pasted target is not "required" any more) */
+ const reCheck=(M,f)=>{if(M.fe&&Object.keys(M.fe).length){M.fe=f(M.v);if(!Object.keys(M.fe).length)M.err=''}return M.fe||{}};
+ const tdFormView=()=>{const M=TFM(),v=M.v,fe=reCheck(M,tdCheck),staffLock=v.targets.some(t=>t.lock);
   const fld=(k,l,inner,cls)=>'<label class="ip-f'+(fe[k]?' ip-bad':'')+(cls?' ip-'+cls:'')+'"><span>'+l+'</span>'+inner+(fe[k]?'<span class="ip-e">'+esc(fe[k])+'</span>':'')+'</label>';
   const ini=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const person=(k,ph0,dis)=>{const nik=v['nik_'+k],nama=v['nama_'+k];return '<button type="button" class="ip-pp'+(nik?'':' ip-empty')+'" data-act="tdpick" data-id="'+k+'"'+(dis?' disabled title="The staff already logged progress in mobile ESS"':'')+'>'+(nik?'<span class="ip-av">'+esc(ini(nama))+'</span><span style="min-width:0"><b>'+esc(nama||nik)+'</b><small>'+esc(nik)+'</small></span>':'<span class="ip-av" style="background:#f1f2f6;color:#99a">+</span>'+esc(ph0))+'</button>'};
@@ -156,7 +167,7 @@
    return '<div class="ip-tc'+(t.lock?' ip-lock':'')+'"><div class="ip-th"><span class="ip-num">'+(i+1)+'</span><div class="ip-tt"><b>'+esc(t.target||'New target')+'</b><div class="ip-chips">'+btChip(cap(t.periode),'')+(t.due_date?btChip('Due '+dmy(t.due_date),''):'')+'</div></div>'+
     (t.lock?'<span class="ip-warn" title="The staff already logged progress for this target in mobile ESS">'+t.n+' entr'+(t.n===1?'y':'ies')+' in mobile ESS · locked</span>':'')+B('Remove','tdtdel',{sm:1,d:1,id:i,dis:t.lock})+'</div><div class="ip-g ip-g4">'+
     fld(p+'target','Target *','<input type="text" maxlength="100" data-recinp="tdtv" data-i="'+i+'" data-k="target" value="'+esc(t.target)+'" placeholder="What must be achieved"'+dis+'>','s2')+
-    fld(p+'periode','Periode *','<select data-chg="tdts" data-i="'+i+'" data-k="periode"'+dis+'>'+TDP.map(o=>'<option value="'+o+'"'+(t.periode===o?' selected':'')+'>'+cap(o)+'</option>').join('')+'</select>')+
+    fld(p+'periode','Period *','<select data-chg="tdts" data-i="'+i+'" data-k="periode"'+dis+'>'+TDP.map(o=>'<option value="'+o+'"'+(t.periode===o?' selected':'')+'>'+cap(o)+'</option>').join('')+'</select>')+
     fld(p+'due_date','Due Date *','<input type="date" data-recinp="tdtv" data-i="'+i+'" data-k="due_date" value="'+esc(t.due_date)+'"'+dis+'>')+
     fld(p+'deskripsi','Description','<input type="text" maxlength="5000" data-recinp="tdtv" data-i="'+i+'" data-k="deskripsi" value="'+esc(t.deskripsi)+'" placeholder="How the staff logs it, what counts as done"'+dis+'>','sa')+'</div></div>'}).join('');
   const targets='<div class="ip-sec"><div class="ip-sh"><span class="ip-num">2</span><div style="flex:1"><h3>Targets <span class="mut" style="font-weight:500">('+v.targets.length+')</span></h3><p class="mut small">The staff logs each target in mobile ESS My Task, daily, weekly, monthly or yearly</p></div>'+B('Paste from Excel','tdpaste',{sm:1})+B('Add Target','tdtadd',{p:1,sm:1,i:'plus'})+'</div>'+
@@ -171,22 +182,22 @@
   if(M.k==='dvd'){const x=M.x,T=x.idp_targets||[];
    const tgt=T.map((t,i)=>{const A=t.idp_actuals||[],got=A.reduce((s,a)=>s+(+a.actual_value||0),0),who=[yes(t.allow_mentor)&&'Mentor',yes(t.allow_mentee)&&'Mentee',yes(t.allow_pic)&&'PIC'].filter(Boolean).join(', ')||'-';
     return '<div class="card" style="padding:12px;margin-top:10px"><b>'+(i+1)+'. '+esc(t.target||'-')+'</b><div class="mut small" style="margin:2px 0 8px">'+esc((t.nama_kompetensi||'-')+' · '+(t.group_kompetensi||'-')+'  |  '+(t.nama_development||'-')+'  |  '+(t.periode||'-'))+'</div>'+
-     kv([['Progress',esc(got+' / '+(t.quantity??'-')+' '+(t.uom||''))],['Due Date',dmy(t.due_date)],['PIC',esc((t.nama_pic||'-')+(t.jabatan_pic?' · '+t.jabatan_pic:''))],['Actual Input By',esc(who)]].concat(t.keterangan_target?[['Keterangan',esc(t.keterangan_target)]]:[]))+
+     kv([['Progress',esc(got+' / '+(t.quantity??'-')+' '+(t.uom||''))],['Due Date',dmy(t.due_date)],['PIC',esc((t.nama_pic||'-')+(t.jabatan_pic?' · '+t.jabatan_pic:''))],['Actual Input By',esc(who)]].concat(t.keterangan_target?[['Notes',esc(t.keterangan_target)]]:[]))+
      '<div style="margin-top:8px"><b class="small">Actuals ('+A.length+')</b>'+(A.length?A.map(a=>'<div style="border-left:3px solid var(--line,#ddd);padding:4px 10px;margin-top:6px"><div><b>'+dmy(a.actual_date)+'</b> · Value '+esc(String(a.actual_value??'-'))+' <span class="mut small">by '+esc(a.created_by_name||'-')+'</span></div>'+
-       (a.keterangan_actual?'<div class="small">'+esc(a.keterangan_actual)+'</div>':'')+((a.file_actual||[]).length?'<div class="mut small">'+(a.file_actual||[]).length+' file(s) attached</div>':'')+
+       (a.keterangan_actual?'<div class="small">'+esc(a.keterangan_actual)+'</div>':'')+fileBtns((a.file_actual||[]).length,'dvfile',x.id,a.id)+
        (a.idp_actual_reviews||[]).map(r=>'<div class="mut small">↳ '+esc((r.review||'-')+' — '+(r.people_comment||'-')+'  ('+(r.creator_name||'-')+', '+(r.created_at||'-')+')')+'</div>').join('')+'</div>').join(''):'<div class="mut small">No actual yet. Actuals are filled in from mobile ESS.</div>')+'</div></div>'}).join('');
-   return box('IDP '+(x.id||''),'',kv([['Mentee',esc((x.nama_staff||'-')+(x.jabatan_staff?' · '+x.jabatan_staff:''))],['Mentor',esc((x.nama_leader||'-')+(x.jabatan_leader?' · '+x.jabatan_leader:''))],['Tipe IDP',esc(x.tipe_idp||'-')],['Period',dmy(x.tgl_mulai)+' – '+dmy(x.tgl_selesai)],['Created By',esc(x.created_by_name||'-')],['File',x.file_idp?'Uploaded':'-'],['Keterangan',esc(x.keterangan_idp||'-')]])+
+   return box('IDP '+(x.id||''),'',kv([['Mentee',esc((x.nama_staff||'-')+(x.jabatan_staff?' · '+x.jabatan_staff:''))],['Mentor',esc((x.nama_leader||'-')+(x.jabatan_leader?' · '+x.jabatan_leader:''))],['IDP Type',esc(x.tipe_idp||'-')],['Period',dmy(x.tgl_mulai)+' – '+dmy(x.tgl_selesai)],['Created By',esc(x.created_by_name||'-')],['File',x.file_idp?B('Open','dvfile',{sm:1,i:'clip',id:x.id}):'-'],['Notes',esc(x.keterangan_idp||'-')]])+
     '<h3 style="font-size:14px;margin:14px 0 0">Development Targets ('+T.length+')</h3>'+(T.length?tgt:'<div class="mut small" style="margin-top:6px">No target</div>'),B('Close','mclose'),820)}
   if(M.k==='tdd'){const x=M.x,T=x.talent_development_targets||[];
    const tgt=T.map((t,i)=>{const A=t.talent_development_actuals||[];
     return '<div class="card" style="padding:12px;margin-top:10px"><b>'+(i+1)+'. '+esc(t.target||'-')+'</b><div class="mut small" style="margin:2px 0 8px">'+esc(cap(t.periode)+'  |  due '+dmy(t.due_date))+'</div>'+(t.deskripsi?'<div class="small" style="margin-bottom:6px">'+esc(t.deskripsi)+'</div>':'')+
      '<div><b class="small">Progress ('+A.length+')</b>'+(A.length?A.map(a=>'<div style="border-left:3px solid var(--line,#ddd);padding:4px 10px;margin-top:6px"><div><b>'+dmy(a.actual_date)+'</b> <span class="mut small">by '+esc(a.created_by_name||'-')+'</span></div>'+
-       (a.deskripsi?'<div class="small">'+esc(a.deskripsi)+'</div>':'')+(+a.files_count?'<div class="mut small">'+a.files_count+' photo(s)</div>':'')+
+       (a.deskripsi?'<div class="small">'+esc(a.deskripsi)+'</div>':'')+fileBtns(+a.files_count||0,'tdfile',x.id,a.id)+
        (a.talent_development_actual_reviews||[]).map(r=>'<div class="mut small">↳ '+esc((r.review&&r.review!=='Empty'?r.review+' — ':'')+(r.people_comment||'-')+'  ('+(r.creator_name||'-')+', '+dmy(r.created_at)+')')+'</div>').join('')+'</div>').join(''):'<div class="mut small">No progress yet. The staff logs it in mobile ESS.</div>')+'</div></div>'}).join('');
    return box('Talent Development '+(x.id||''),'',kv([['Staff',esc((x.nama_staff||x.nik_staff||'-')+(x.jabatan_staff?' · '+x.jabatan_staff:''))],['Leader',esc((x.nama_leader||x.nik_leader||'-')+(x.jabatan_leader?' · '+x.jabatan_leader:''))],['Description',esc(x.deskripsi||'-')],['Created',esc(dmy(x.created_at)+(x.created_by_name?' · '+x.created_by_name:''))]].concat(x.cancel?[['Canceled',esc(dmy(x.canceled_at)+(x.canceled_by_name?' · '+x.canceled_by_name:'')+' · '+(x.canceled_reason||''))]]:[]))+
     '<h3 style="font-size:14px;margin:14px 0 0">Targets ('+T.length+')</h3>'+(T.length?tgt:'<div class="mut small" style="margin-top:6px">No target</div>'),B('Close','mclose'),820)}
   if(M.k==='tdc')return box('Cancel Talent Development '+M.id,'A canceled talent development disappears from mobile ESS and cannot be edited or restored','<label class="lbl"><span>Cancel Reason *</span><textarea rows="3" data-recinp="dvcr" maxlength="1000">'+esc(M.reason||'')+'</textarea></label>',B('Close','mclose')+B('Cancel Talent Development','tdcok',{d:1}),520);
-  if(M.k==='tdp')return box('Paste targets from Excel','Copy the rows in Excel (columns Target, Periode, Due Date, Description) and paste them here. Periode: daily, weekly, monthly or yearly. Due Date: yyyy-mm-dd or dd/mm/yyyy.','<textarea rows="8" data-recinp="tdpt" style="width:100%;font-family:ui-monospace,monospace;font-size:12.5px" placeholder="Laporan harian&#9;daily&#9;31/12/2026&#9;Isi logbook">'+esc(M.text||'')+'</textarea>',B('Close','mclose')+B('Add targets','tdpok',{p:1}),640);
+  if(M.k==='tdp')return box('Paste targets from Excel','Copy the rows in Excel (columns Target, Period, Due Date, Description) and paste them here. Period: daily, weekly, monthly or yearly. Due Date: yyyy-mm-dd or dd/mm/yyyy.','<textarea rows="8" data-recinp="tdpt" style="width:100%;font-family:ui-monospace,monospace;font-size:12.5px" placeholder="Laporan harian&#9;daily&#9;31/12/2026&#9;Isi logbook">'+esc(M.text||'')+'</textarea>',B('Close','mclose')+B('Add targets','tdpok',{p:1}),640);
   if(M.k==='dvc')return box('Cancel IDP '+M.id,'Canceled IDP cannot be edited or restored','<label class="lbl"><span>Cancel Reason *</span><textarea rows="3" data-recinp="dvcr" maxlength="500">'+esc(M.reason||'')+'</textarea></label>',B('Close','mclose')+B('Cancel IDP','dvcok',{d:1}),520);
   return _m110()};
 
@@ -207,30 +218,30 @@
  window.devFormCss=CSS;   /* the page form of IDP and Talent Development, also used by PDR (112) */
  const ini=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
  const days=(a,b)=>{if(!a||!b||b<a)return '';const d=Math.round((new Date(b)-new Date(a))/864e5)+1;return d+' days'+(d>=60?' (± '+Math.round(d/30.4)+' months)':'')};
- const formView=()=>{const M=FM(),v=M.v,fe=M.fe||{};
+ const formView=()=>{const M=FM(),v=M.v,fe=reCheck(M,check);
   const fld=(k,l,inner,cls)=>'<label class="ip-f'+(fe[k]?' ip-bad':'')+(cls?' ip-'+cls:'')+'"><span>'+l+'</span>'+inner+(fe[k]?'<span class="ip-e">'+esc(fe[k])+'</span>':'')+'</label>';
   const person=(act,id,nik,nama,ph0,dis)=>'<button type="button" class="ip-pp'+(nik?'':' ip-empty')+'" data-act="'+act+'" data-id="'+id+'"'+(dis?' disabled':'')+'>'+(nik?'<span class="ip-av">'+esc(ini(nama))+'</span><span style="min-width:0"><b>'+esc(nama||nik)+'</b><small>'+esc(nik)+'</small></span>':'<span class="ip-av" style="background:#f1f2f6;color:#99a">+</span>'+esc(ph0))+'</button>';
   const info='<div class="ip-sec"><div class="ip-sh"><span class="ip-num">1</span><div><h3>IDP Information</h3><p class="mut small">Who is developed, by whom, and for how long</p></div></div><div class="ip-g ip-g3">'+
    fld('nik_staff','Mentee (Staff) *',person('dvpick','staff',v.nik_staff,v.nama_staff,'Choose the mentee'))+
    fld('nik_leader','Mentor (Leader) *',person('dvpick','leader',v.nik_leader,v.nama_leader,'Choose the mentor'))+
-   fld('tipe_idp','Tipe IDP *','<select data-chg="dvfs" data-k="tipe_idp">'+TYPES.map(t=>'<option'+(v.tipe_idp===t?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>')+
+   fld('tipe_idp','IDP Type *','<select data-chg="dvfs" data-k="tipe_idp">'+TYPES.map(t=>'<option'+(v.tipe_idp===t?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>')+
    fld('tgl_mulai','Start Date *','<input type="date" data-chg="dvfs" data-k="tgl_mulai" value="'+esc(v.tgl_mulai||'')+'">')+
    fld('tgl_selesai','End Date *','<input type="date" data-chg="dvfs" data-k="tgl_selesai" value="'+esc(v.tgl_selesai||'')+'"'+(v.tgl_mulai?' min="'+esc(v.tgl_mulai)+'"':'')+'>')+
    '<div class="ip-f"><span>Duration</span><div class="ip-pp ip-empty" style="cursor:default">'+(days(v.tgl_mulai,v.tgl_selesai)||'Pick the start and end date')+'</div></div>'+
-   fld('keterangan_idp','Keterangan','<textarea rows="2" data-recinp="dvfv" data-k="keterangan_idp" placeholder="Background or goal of this IDP">'+esc(v.keterangan_idp||'')+'</textarea>','sa')+'</div></div>';
+   fld('keterangan_idp','Notes','<textarea rows="2" data-recinp="dvfv" data-k="keterangan_idp" placeholder="Background or goal of this IDP">'+esc(v.keterangan_idp||'')+'</textarea>','sa')+'</div></div>';
   const tgt=v.targets.map((t,i)=>{const p='t'+i+'.',dis=t.lock?' disabled':'',
     ti=(k,l,type,attr,cls)=>fld(p+k,l,'<input type="'+(type||'text')+'" data-recinp="dvtv" data-i="'+i+'" data-k="'+k+'" value="'+esc(t[k]??'')+'"'+dis+(attr||'')+'>',cls),
     tog=(k,l)=>'<label class="ip-tg'+(t[k]?' ip-on':'')+'"><input type="checkbox" data-chg="dvtb" data-i="'+i+'" data-k="'+k+'"'+(t[k]?' checked':'')+dis+'>'+esc(l)+'</label>',
     dev=(M.D.find(d=>d.kode_development===t.kode_development)||{}).nama_development;
    return '<div class="ip-tc'+(t.lock?' ip-lock':'')+'"><div class="ip-th"><span class="ip-num">'+(i+1)+'</span><div class="ip-tt"><b>'+esc(t.target||'New target')+'</b><div class="ip-chips">'+(t.nama_kompetensi?btChip(t.nama_kompetensi,'c-ok'):'')+(dev?btChip(dev,''):'')+(t.periode?btChip(t.periode,''):'')+'</div></div>'+
     (t.lock?'<span class="ip-warn" title="This target already has actual data from mobile ESS">Has actual data · only PIC can be changed</span>':'')+B('Remove','dvtdel',{sm:1,d:1,id:i,dis:t.lock})+'</div><div class="ip-g ip-g4">'+
-    fld(p+'kode_kompetensi','Kompetensi *',person('dvkomp',i,t.kode_kompetensi,t.nama_kompetensi,'Choose kompetensi',t.lock).replace(/<span class="ip-av">[^<]*<\/span>/,'<span class="ip-av">'+esc(String(t.kode_kompetensi||'').slice(0,3))+'</span>'))+
+    fld(p+'kode_kompetensi','Competency *',person('dvkomp',i,t.kode_kompetensi,t.nama_kompetensi,'Choose a competency',t.lock).replace(/<span class="ip-av">[^<]*<\/span>/,'<span class="ip-av">'+esc(String(t.kode_kompetensi||'').slice(0,3))+'</span>'))+
     fld(p+'kode_development','Development Type *','<select data-chg="dvts" data-i="'+i+'" data-k="kode_development"'+dis+'><option value="">Select...</option>'+M.D.map(d=>'<option value="'+esc(d.kode_development)+'"'+(t.kode_development===d.kode_development?' selected':'')+'>'+esc(d.nama_development)+'</option>').join('')+'</select>')+
-    fld(p+'periode','Periode *','<select data-chg="dvts" data-i="'+i+'" data-k="periode"'+dis+'>'+PERIODS.map(o=>'<option value="'+o+'"'+(t.periode===o?' selected':'')+'>'+o[0].toUpperCase()+o.slice(1)+'</option>').join('')+'</select>')+
+    fld(p+'periode','Period *','<select data-chg="dvts" data-i="'+i+'" data-k="periode"'+dis+'>'+PERIODS.map(o=>'<option value="'+o+'"'+(t.periode===o?' selected':'')+'>'+o[0].toUpperCase()+o.slice(1)+'</option>').join('')+'</select>')+
     ti('due_date','Due Date *','date',(v.tgl_mulai?' min="'+esc(v.tgl_mulai)+'"':'')+(v.tgl_selesai?' max="'+esc(v.tgl_selesai)+'"':''))+
-    ti('target','Target *','text',' placeholder="What must be achieved"','s2')+ti('quantity','Quantity *','number',' min="0" step="any"')+ti('uom','UOM *','text',' placeholder="e.g. kali"')+
-    fld(p+'nik_pic','PIC *',person('dvpic',i,t.nik_pic,t.nama_pic,'Choose the PIC'),'s2')+ti('keterangan_target','Keterangan Target','text','','s2')+
-    '<div class="ip-f ip-sa"><span>Actual input by (who fills in the progress in mobile ESS)</span><div class="ip-chips">'+tog('allow_mentor','Mentor')+tog('allow_mentee','Mentee')+tog('allow_pic','PIC')+'</div></div></div></div>'}).join('');
+    ti('target','Target *','text',' placeholder="What must be achieved"','s2')+ti('quantity','Quantity *','number',' min="0" step="any"')+ti('uom','UOM *','text',' placeholder="e.g. times"')+
+    fld(p+'nik_pic','PIC *',person('dvpic',i,t.nik_pic,t.nama_pic,'Choose the PIC'),'s2')+ti('keterangan_target','Target Notes','text','','s2')+
+    '<div class="ip-f ip-sa"><span>Actual input by (who fills in the progress in mobile ESS)</span><div class="ip-chips">'+tog('allow_mentor','Mentor')+tog('allow_mentee','Mentee')+tog('allow_pic','PIC')+'</div>'+(fe[p+'allow']?'<span class="ip-e">'+esc(fe[p+'allow'])+'</span>':'')+'</div></div></div>'}).join('');
   const targets='<div class="ip-sec"><div class="ip-sh"><span class="ip-num">2</span><div style="flex:1"><h3>Development Targets <span class="mut" style="font-weight:500">('+v.targets.length+')</span></h3><p class="mut small">Each target is followed up in mobile ESS My Task</p></div>'+B('Add Target','dvtadd',{p:1,sm:1,i:'plus'})+'</div>'+
    (v.targets.length?tgt:'<div class="ip-emp"><div style="font-weight:600;margin-bottom:6px">No target yet</div><div class="small" style="margin-bottom:12px">Add the first development target for this IDP.</div>'+B('Add Target','dvtadd',{i:'plus'})+'</div>')+'</div>';
   return CSS+ph(v.id?'Edit IDP '+v.id:'Add IDP',v.id?'Update individual development plan':'Create new individual development plan',B('Back to IDP','dvback',{i:'back'}))+

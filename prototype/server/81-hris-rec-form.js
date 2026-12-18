@@ -132,7 +132,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
  const B_=()=>P_().ed;
  const frozenOf=e=>!!(e.F&&e.F.digunakan)||!xBtn(RFT,'Edit');
  const used=(F,ex)=>{const s=new Set();F.sections.forEach(z=>z.fields.forEach(f=>{if(f!==ex&&f.binding)s.add(f.binding)}));return s};
- const usedKeys=(F,ex)=>{const s=new Set();F.sections.forEach(z=>z.fields.forEach(f=>{if(f!==ex)s.add(f.kode_field)}));return s};
+ /* a key is unique per group: the rows of Family and References have their own "nama" */const usedKeys=(F,ex,sec)=>{const s=new Set(),g=(sec&&sec.binding)||'';F.sections.filter(z=>(z.binding||'')===g).forEach(z=>z.fields.forEach(f=>{if(f!==ex)s.add(f.kode_field)}));return s};
  const avail=(e,s,ex)=>{const u=used(e.F,ex);return bindingsOf(e.cat,e.F.jenis_form).filter(b=>!u.has(b.binding)&&(s.berulang?(b.group&&b.group===s.binding):!b.group))};
  const missing=e=>{const u=used(e.F);return bindingsOf(e.cat,e.F.jenis_form).filter(b=>recYes(b.sistem)&&!u.has(b.binding))};
  RECINP.bfd=()=>{const e=B_();if(e&&e.F&&!e.dirty){e.dirty=true;const s=document.getElementById('bf_sub');if(s)s.innerHTML=subTxt(e)}};
@@ -186,7 +186,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
  /* System column: a field from a system column not used yet, ready at once */
  ACT.rbsys=i=>{bHarvest();const e=B_(),s=e.F.sections[+i],opts=avail(e,s);
   recPick({t:'Add System Column to '+s.judul,search:async q=>opts.filter(b=>!q||b.label.toLowerCase().includes(q.toLowerCase())||b.binding.includes(q)).map(b=>[b.binding,b.label+(recYes(b.sistem)?'  (system)':'')+'  ·  '+b.binding]),
-   done:v=>{const b=opts.find(z=>z.binding===v);if(!b)return;const f=fromBinding(b),u=usedKeys(e.F);for(let n=2;u.has(f.kode_field);n++)f.kode_field=defKey(b)+'_'+n;s.fields.push(f);touch();render()}})};
+   done:v=>{const b=opts.find(z=>z.binding===v);if(!b)return;const f=fromBinding(b),u=usedKeys(e.F,null,s);for(let n=2;u.has(f.kode_field);n++)f.kode_field=defKey(b)+'_'+n;s.fields.push(f);touch();render()}})};
  ACT.rbprev=()=>{bHarvest();const e=B_();recPreviewOpen(e.F,e.cat)};
  ACT.rbsave=()=>{bHarvest();const e=B_(),F=e.F;e.chk=1;e.err='';
   if(!String(F.nama||'').trim()){render();return}
@@ -199,7 +199,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
   if(!F.kode&&F.jenis_form)b.jenis_form=F.jenis_form;
   if(!fz)Object.assign(b,{tahapan_diizinkan:F.tahapan_diizinkan,urutan:F.urutan||1,sections:F.sections.map(secOut)});
   srvWork('Saving…',async()=>{try{const j=F.kode?await rpApi('PUT','recruitment-forms/'+encodeURIComponent(F.kode),b):await rpApi('POST',API+'/'+encodeURIComponent(e.tk)+'/forms',b);
-    toast(j.message||'Data saved successfully');openBuilder(e.tk,F.kode||String((j.data||{}).kode||''),null)}catch(x){e.err=x.message;render()}})};
+    toast(j.message||'Data saved successfully');openBuilder(e.tk,F.kode||String((j.data||{}).kode||''),null)}catch(x){e.err=x.message;toast('Not saved: '+x.message,'err');render()}})};
 
  /* ---------- Section dialog (DialogFormSection) ---------- */
  let RFS=null;
@@ -239,7 +239,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
  ACT.rfscadd=()=>{sHarvest();RFS.s.kolom.push({kode:'',label:''});render()};
  ACT.rfscrm=i=>{sHarvest();RFS.s.kolom.splice(+i,1);render()};
  ACT.rfsno=()=>{RFS=null;S.modal=null;render()};
- const keyOk=v=>/^[a-z][a-z0-9_]*$/.test(v);
+ /* a document of the Administration Form keeps its master code as the key (KTP, AKTA_LAHIR …) */const keyOk=(v,f)=>/^[a-z][a-z0-9_]*$/.test(v)||!!(f&&f.binding==='document.'+v);
  const numOk=v=>String(v??'').trim()===''||!isNaN(+String(v).trim());
  ACT.rfsok=()=>{sHarvest();const r=RFS,s=r.s;r.chk=1;r.err='';
   if(!String(s.judul||'').trim()){render();return}
@@ -277,7 +277,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
   const others=[];F.sections.forEach(z=>z.fields.forEach(x=>{if(x!==r.orig)others.push(x)}));
   const inp=(id,l,val,o)=>{o=o||{};return '<label class="lbl" for="'+id+'"'+(o.full?' style="grid-column:1/-1"':'')+'><span>'+esc(l)+(o.req?req:'')+'</span><input id="'+id+'" value="'+esc(val??'')+'"'+(o.max?' maxlength="'+o.max+'"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.num?' inputmode="decimal"':'')+(o.ri?' data-recinp="'+o.ri+'"':'')+'>'+(o.err?'<span class="err">'+esc(o.err)+'</span>':'')+'</label>'};
   const chk=(id,l,on,dis)=>'<label class="lbl" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+(dis?' disabled':'')+'> '+esc(l)+'</label>';
-  const keyErr=r.chk?(()=>{const k=String(f.kode_field||'').trim();if(!k)return 'Key is required';if(!keyOk(k))return 'Use lowercase letters, digits and _, starting with a letter';if(usedKeys(F,r.orig).has(k))return 'This key is already used in the form';return ''})():'';
+  const keyErr=r.chk?(()=>{const k=String(f.kode_field||'').trim();if(!k)return 'Key is required';if(!keyOk(k,f))return 'Use lowercase letters, digits and _, starting with a letter';if(usedKeys(F,r.orig,s).has(k))return 'This key is already used in the form';return ''})():'';
   let h='<h2 style="font-size:18px;font-weight:700" id="mdt">'+esc(r.orig?'Edit Field · '+r.orig.label:'Add Field')+'</h2><p class="mut small" style="margin:2px 0 12px">'+esc('Section "'+s.judul+'"')+'</p>'+
    (f.sistem?'<div class="card" style="padding:10px 14px;margin-bottom:8px;border-color:#f59e0b;background:#fffbeb">'+ic('lock',14)+' System field: a later step reads it, so it stays active and required, and its system column cannot change.</div>':'')+
    tit('Basic')+'<div class="fg">'+
@@ -328,7 +328,7 @@ const recFormCat=async()=>RFCAT||(RFCAT=(await rpApi('GET','recruitment-form-tem
  ACT.rffno=()=>{RFF=null;S.modal=null;render()};
  ACT.rffok=()=>{fHarvest();const r=RFF,f=r.f,e=B_(),cat=e.cat;r.chk=1;r.err='';
   const k=String(f.kode_field||'').trim();
-  if(!String(f.label||'').trim()||!k||!keyOk(k)||usedKeys(e.F,r.orig).has(k)){render();return}
+  if(!String(f.label||'').trim()||!k||!keyOk(k,f)||usedKeys(e.F,r.orig,e.F.sections[r.si]).has(k)){render();return}
   const choice=isChoice(cat,f.tipe),isText=['text','textarea','email','phone'].includes(f.tipe),isNum=['number','currency','currency_basis'].includes(f.tipe);
   if(choice&&!f.sumber_opsi&&!f.options.some(o=>String(o.nilai).trim())){render();return}
   for(const [x,l] of [[isText&&f._max_panjang,'Max length'],[isNum&&f._min_nilai,'Minimum'],[isNum&&f._max_nilai,'Maximum'],[f.tipe==='file'&&f._file_max_kb,'Max size (KB)']])

@@ -58,15 +58,15 @@
  /* ---------- the note dialog of the new flow (§0.5): optional date, reason and note, then a second confirmation ---------- */
  let ND=null;
  /* o={t,msg,body (html),color,action,date (label),dateMin,reason (kategori),noteLabel,noteReq,hint,confirm:{t,msg},go(note,reason,date),en (dialog words in English: C&B Approval)} */
- const ND_ID={reason:'Alasan',pick:'Pilih',note:'Catatan',opt:'(opsional)',cancel:'Batal',busy:'Menyimpan…',save:'Simpan',date:'Tanggal',req:' wajib diisi.',min:' tidak boleh sebelum '},
-  ND_EN={reason:'Reason',pick:'Choose',note:'Note',opt:'(optional)',cancel:'Cancel',busy:'Saving…',save:'Save',date:'Date',req:' is required.',min:' cannot be before '},ndw=d=>d.en?ND_EN:ND_ID;
+ const ND_ID={reason:'Alasan',pick:'Pilih',note:'Catatan',opt:'(opsional)',cancel:'Batal',busy:'Menyimpan…',save:'Simpan',date:'Tanggal',pickReq:'Pilih alasannya.',req:' wajib diisi.',min:' tidak boleh sebelum '},
+  ND_EN={reason:'Reason',pick:'Choose',note:'Note',opt:'(optional)',cancel:'Cancel',busy:'Saving…',save:'Save',date:'Date',pickReq:'Select a reason.',req:' is required.',min:' cannot be before '},ndw=d=>d.en?ND_EN:ND_ID;
  K.note=o=>{ND=Object.assign({v:{},e:{}},o);S.modal={k:'rcnote'};render();const me=ND;
   if(o.reason)rpApi('GET','alasan/dropdown?kategori='+enc(o.reason)).then(j=>{if(ND===me){me.rs=j.data||[];render()}},()=>{if(ND===me){me.rs=[];render()}})};
  {const _m=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rcnote'||!ND)return _m();const d=ND,W=ndw(d),v=d.v,c=d.color||'#2563EB',r=(d.rs||[]).find(a=>a.kode===v.alasan),req=d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1));
    const lab=(t,e,html)=>'<label style="display:block;margin-top:10px"><span style="display:block;font-size:12.5px;margin-bottom:3px">'+t+'</span>'+html+(e?'<span class="err" style="display:block;font-size:11.5px">'+esc(e)+'</span>':'')+'</label>';
    return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(440px,100%)"><div class="mh">'+
     '<div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:'+c+'1a;color:'+c+'">'+ic(d.icon||'check',18)+'</span>'+
-    '<div style="min-width:0"><h2 id="mdt" style="font-size:17px;font-weight:700;margin:0">'+esc(d.t)+'</h2><p class="mut small" style="margin:3px 0 0;line-height:1.45">'+esc(d.msg||'')+'</p></div></div>'+(d.body||'')+
+    '<div style="min-width:0"><h2 id="mdt" style="font-size:17px;font-weight:700;margin:0">'+esc(d.t)+'</h2><p class="mut small" style="margin:3px 0 0;line-height:1.45">'+esc(d.msg||'')+'</p></div></div></div><div class="mb" style="padding-top:4px;overflow:auto">'+(d.body||'')+
     (d.date?lab(esc(d.date)+' <span style="color:#DC2626">*</span>',d.e.date,'<input type="date" data-recinp="rcnv" data-k="date" min="'+esc(d.dateMin||'')+'" value="'+esc(v.date||'')+'" style="width:100%"'+(d.busy?' disabled':'')+'>'):'')+
     (d.reason?lab(W.reason+' <span style="color:#DC2626">*</span>',d.e.alasan,!d.rs?'<span class="mut small">Loading…</span>':'<select data-chg="rcnv" data-k="alasan" style="width:100%"'+(d.busy?' disabled':'')+'><option value="">'+W.pick+'</option>'+
       d.rs.map(a=>'<option value="'+esc(a.kode)+'"'+(v.alasan===a.kode?' selected':'')+'>'+esc(a.nama)+'</option>').join('')+'</select>'):'')+
@@ -79,8 +79,8 @@
  ACT.rcnx=()=>{if(ND&&!ND.busy)ndClose()};
  ACT.rcngo=()=>{const d=ND;if(!d||d.busy)return;const W=ndw(d),v=d.v,note=String(v.note||'').trim(),E={},r=(d.rs||[]).find(a=>a.kode===v.alasan);
   if(d.date&&!v.date)E.date=(d.date||W.date)+W.req;else if(d.date&&d.dateMin&&v.date<d.dateMin)E.date=(d.date||W.date)+W.min+rpDate(d.dateMin)+'.';
-  if(d.reason&&!v.alasan)E.alasan='Select a reason.';
-  if((d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1)))&&!note)E.note=(d.noteLabel||W.note)+W.req;
+  if(d.reason&&!v.alasan)E.alasan=W.pickReq;
+  if((d.noteReq||(r&&(r.wajib_catatan===true||r.wajib_catatan==='1'||r.wajib_catatan===1)))&&!note)E.note=d.noteMsg||(d.noteLabel||W.note)+W.req;
   d.e=E;if(Object.keys(E).length){render();return}
   const run=async()=>{d.busy=true;d.err='';S.modal={k:'rcnote'};render();try{const j=await d.go(note||null,v.alasan||null,v.date||null);if(ND!==d)return;ND=null;S.modal=null;if(j!==false)toast(esc(j&&j.message||'Data saved successfully'));if(d.after)d.after(j);else render()}
    catch(e){if(ND!==d)return;d.busy=false;d.err=e.message;render()}};
@@ -176,7 +176,7 @@
   out.push({k:'pot',t:'Potongan bulanan',rows:typed.concat(other,last)});
   const tb=[];if(cm.nett&&cm.nett.total)tb.push(R('Total Non-Deducted Allowances [Nett]',cm.nett.total,{tot:1,code:''}));if(tm.nett_income_after_nett_allowances)tb.push(R('Total Nett Income Monthly (after Tax)',tm.nett_income_after_nett_allowances,{tot:1,code:''}));
   out.push({k:'totb',t:'Total bulanan',rows:tb});
-  const an=[],blk=(b,def,tt)=>{if(!b||!b.amount)return;const nm=b.nama||def;an.push(Object.assign(R(nm,b.amount,{code:b.kode||''})));if(b.tax)an.push(R('Tax',b.tax,{code:''}));if(b.total_nett)an.push(R(tt.replace('#',nm),b.total_nett,{tot:1,code:''}))};
+  const an=[],blk=(b,def,tt)=>{if(!b||!b.amount||(!N(b.amount.current)&&!N(b.amount.proposal)))return;const nm=b.nama||def;an.push(Object.assign(R(nm,b.amount,{code:b.kode||''})));if(b.tax)an.push(R('Tax',b.tax,{code:''}));if(b.total_nett)an.push(R(tt.replace('#',nm),b.total_nett,{tot:1,code:''}))};
   blk(ac.thr,'THR','Total THR Nett (pa)');blk(ac.bpc,'BPC','Total BPC Nett (pa)');
   ent(ac.other).forEach(([k,r])=>{an.push(R(lab(k,r),r));if(r.tax)an.push(R('Tax',r.tax,{code:''}));if(r.total_nett)an.push(R('Total '+lab(k,r)+' Nett (pa)',r.total_nett,{tot:1,code:''}))});
   if(ac.other_tax&&!ent(ac.other).some(([,r])=>r.tax))an.push(R('Tax komponen tahunan lain',ac.other_tax,{code:''}));

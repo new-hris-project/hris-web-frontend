@@ -14,7 +14,7 @@
   '.iv-chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px;font-size:12px;margin:3px 4px 0 0}.iv-chip button{all:unset;cursor:pointer;color:#DC2626;padding:0 4px}'+
   '.iv-mode{display:flex;gap:8px;margin:6px 0 10px}.iv-mode button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);cursor:pointer;font:inherit}.iv-mode button.on{border:1.5px solid #2563EB;background:#EFF6FF;color:#1E3A8A;font-weight:600}'+
   '.iv-sheet{max-width:1080px;margin:0 auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:22px 24px}'+
-  '.iv-tb{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}.iv-tb th{background:#131730;color:#fff;text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.3px}.iv-tb td{padding:10px;vertical-align:top;border-bottom:1px solid var(--line)}.iv-tb tr:nth-child(even) td{background:#F8FAFC}'+
+  '.iv-tb{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}.iv-tb th{background:#131730;color:#fff;text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.3px}.iv-tb td{white-space:normal;max-width:none;padding:10px;vertical-align:top;border-bottom:1px solid var(--line)}.iv-tb tr:nth-child(even) td{background:#F8FAFC}'+
   '.iv-sc{display:flex;gap:4px;flex-wrap:wrap}.iv-sc button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;font-weight:600}.iv-sc button:disabled{cursor:default;opacity:.7}'+
   '.iv-rk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}.iv-rk button{text-align:left;padding:12px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit}.iv-rk button:disabled{cursor:default}'+
   '.iv-bar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px 12px 0 0;padding:10px 16px;margin-top:14px}'+
@@ -59,7 +59,7 @@
   const uf=op&&uFill(op);
   out.push(op&&uf?{label:'Interview Form by User',done:uf.form_submitted_at!=null,detail:uf.form_submitted_at!=null?'Submitted':'Not filled yet'}:formItem('Interview Form by User',null,'No user fills this form'));
   const rv=op&&uRev(op);
-  out.push({label:'User Form Approval',done:appr(uf),detail:!op?'Schedule the interview first':!rv?'No approver picked: pick one in Edit':appr(uf)?'Approved':rejd(uf)?'Rejected: generate the edit link for the form filler':uf&&uf.review_status==='rejected'?'Being revised by the form filler':!uf||uf.form_submitted_at==null?'Waiting for the user form':'Waiting for the approver'});
+  out.push({label:'User Form Approval',done:appr(uf),detail:!op?'Schedule the interview first':!rv?'No approver picked: pick one in Report roles':appr(uf)?'Approved':rejd(uf)?'Rejected: generate the edit link for the form filler':uf&&uf.review_status==='rejected'?'Being revised by the form filler':!uf||uf.form_submitted_at==null?'Waiting for the user form':'Waiting for the approver'});
   out.push({label:'Point of Hire',done:!!c.kode_poh,detail:c.kode_poh?'Set':'Not set yet'});
   return out};
  const formCard=(s,hr)=>{const i=hr?hrOf(s):uFill(s),sc=i?scoresOf(s,i.nik):[],n=sc.filter(x=>x.skor!=null).length;

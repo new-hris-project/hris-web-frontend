@@ -11,6 +11,8 @@
   '.pf-gt{font-size:12px;font-weight:700;margin:14px 0 8px}.pf-gt:first-child{margin-top:0}'+
   '.pf-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}.pf-row>.pf-g{flex:1}'+
   '.pf-empty{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12.5px;padding:6px 0}'+
+  /* a tall dialog of Recruitment stays inside the window, also when the form is zoomed: its buttons were below the edge (17-12-2026) */
+  '.ov.c:has(>.md[style*="92vh"]){padding-top:3vh;padding-bottom:3vh}.ov.c>.md[style*="92vh"]{max-height:calc(92vh / var(--oz,1))!important}'+
   '.pf-f{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.pf-f .w{grid-column:span 2}.pf-f label>span{display:block;font-size:12.5px;margin-bottom:3px}'+
   '.pf-pk{display:flex;gap:4px;min-width:0;max-width:100%}.pf-pkl{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}label:has(>.pf-pk),div:has(>.pf-pk){min-width:0}.pf-pk button.btn:first-child{flex:1;min-width:0;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
   document.head.appendChild(st)}
@@ -108,7 +110,7 @@
  const LISTS=[
   {p:'families',d:'families',l:'Family Member',F:()=>[
    {k:'nama',l:'Name',t:'text',max:100,req:1},
-   {k:'kode_hubungan',l:'Relationship',t:'sel',opts:()=>ml('hubungan'),req:1,clr:[]},
+   {k:'kode_hubungan',l:'Relationship',t:'sel',opts:(v,x)=>ml('hubungan').filter(h=>!/^(teman|atasan|rekan kerja)$/i.test(String((h&&h[1])||h.nama||h.l||''))),req:1,clr:[]},
    {k:'jenis_kelamin',l:'Gender',t:'sel',opts:()=>G,req:1,show:v=>!['HB01','HB02','HB03','HB04'].includes(v.kode_hubungan)},
    {k:'kode_status_pernikahan',l:'Marital Status',t:'sel',opts:()=>ml('status_pernikahan'),req:1,show:v=>['HB01','HB02','HB05'].includes(v.kode_hubungan)},
    {k:'tanggal_lahir',l:'Birth Date',t:'date'},
@@ -206,7 +208,7 @@
  ACT.pffpk=k=>{const me=FM,f=me&&me.F.find(x=>x.k===k);if(!f)return;const need=f.pick.need&&f.pick.need(me.v);if(need){me.e[k]=need;render();return}
   recPick({t:f.l,search:q=>f.pick.search(q,me.v),done:(v,l)=>{if(FM!==me)return;if(String(me.v[k])!==String(v))clr(f);me.v[k]=v;me.lab[k]=l;if(f.list)LB[f.list+':'+v]=l;me.e[k]='';render()}})};
  ACT.pffx=()=>{if(FM&&FM.busy)return;const b=FM&&FM.back;FM=null;S.modal=b||null;render()};
- ACT.pffgo=()=>{const m=FM;if(!m||m.busy||m.load)return;const [b,E]=fromForm();m.e=E;m.err='';if(Object.keys(E).length){render();return}
+ ACT.pffgo=()=>{const m=FM;if(!m||m.busy||m.load)return;const [b,E]=fromForm();m.e=E;m.err='';if(Object.keys(E).length){render();/* the first wrong field may be below the fold of a long form */setTimeout(()=>{const e=document.querySelector('.ov.c .md .err');if(e&&e.scrollIntoView)e.scrollIntoView({block:'center'})},30);return}
   m.busy=true;render();(async()=>{try{const j=await m.go(m.body?m.body(m.v,b):b);if(FM!==m)return;FM=null;S.modal=m.stay||null;if(!(j&&j.silent))toast(j&&j.message||'Data saved successfully');
     if(m.after){m.after(j);if(m.stay)render()}else render()}catch(e){if(FM!==m)return;m.busy=false;m.err=e.message;render()}})()};
  /* opens the form: o={t,sub,w,F,d (data, none = add),go(body),after,opt} */

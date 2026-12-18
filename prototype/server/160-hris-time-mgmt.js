@@ -25,7 +25,12 @@
  ACT.tmpg=id=>{const [r,pg]=id.split('|');xp(r).pg=+pg;reload(r)};
  const searchBox=(r,P,ph_)=>'<input type="search" placeholder="'+esc(ph_)+'" value="'+esc(P.q||'')+'" data-recinp="tmq" data-r="'+esc(r)+'" aria-label="Search" style="min-width:240px">';
  RECINP.tmq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;reload(r)},400)};
- CHG.tmf=el=>{const r=el.dataset.r,P=xp(r);P[el.dataset.k]=el.value;P.pg=1;if(el.dataset.k==='method')P.sel=new Set();reload(r)};
+ CHG.tmf=el=>{const r=el.dataset.r,P=xp(r),k=el.dataset.k;
+  /* the other date follows, so the period is always valid (17-12-2026): From after To, or more than 62 days, ended on an error
+   * page without the filters, and Try again failed every time */
+  if(el.type==='date'){if(!el.value){render();return}const o=k==='from'?'to':'from',day=n=>{const d=new Date(el.value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+   if(P.from&&P.to){const a=k==='from'?el.value:P.from,z=k==='to'?el.value:P.to;if(a>z)P[o]=el.value;else if((Date.parse(z)-Date.parse(a))/864e5>61){P[o]=day(k==='from'?61:-61);toast('A period has at most 62 days: the other date was moved.')}}}
+  P[k]=el.value;P.pg=1;if(el.dataset.k==='method')P.sel=new Set();reload(r)};
  const essNote=x=>x&&x.ess_error?'<div class="banner" role="alert" style="margin-bottom:10px">'+ic('alert',18)+'<span>'+esc(x.ess_error)+' The HRIS data is shown.</span></div>':'';
  const note=t=>'<div class="card" role="note" style="padding:10px 14px;margin-bottom:10px;font-size:13px">'+t+'</div>';
  const dlg=(w,title,sub,body,foot)=>'<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+w+'px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">'+esc(title)+'</h2>'+
@@ -80,7 +85,7 @@
   for(let d=1;d<=n;d++){const k=P.m+'-'+pad(d),z=by[k],t=k===today();
    cells.push('<td style="vertical-align:top;height:78px;padding:6px;'+(t?'outline:2px solid var(--pri,#2563eb);':'')+'"><div class="row" style="justify-content:space-between"><b style="'+(z&&z.holiday||new Date(k+'T00:00:00').getDay()===0?'color:#DC2626':'')+'">'+d+'</b>'+(t?'<span class="mut small">Today</span>':'')+'</div>'+
     (z&&z.shift?'<div style="margin-top:4px"><span style="display:inline-block;padding:1px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px;font-weight:600" title="'+esc((sh[z.shift]||{}).name||'')+(z.shift_source==='Location'?' (shift of the location)':'')+'">'+esc(z.shift)+'</span> <span class="small">'+(z.shift_in?esc(z.shift_in+'–'+z.shift_out):'<span class="mut">Off</span>')+'</span></div>':'')+
-    (z&&z.status?'<div style="margin-top:4px">'+chip(z.status,z.status_name)+'</div>':'')+(z&&z.holiday?'<div class="mut small">'+esc(z.holiday)+'</div>':'')+'</td>')}
+    (z&&z.status?'<div style="margin-top:4px">'+chip(z.status,String(z.status_name||'').replace(/\s*\([^)]*\)$/,''))+'</div>':'')+(z&&z.holiday?'<div class="mut small">'+esc(z.holiday)+'</div>':'')+'</td>')}
   while(cells.length%7)cells.push('<td style="background:var(--bg2,#f8fafc)"></td>');
   const rows=[];for(let i=0;i<cells.length;i+=7)rows.push('<tr>'+cells.slice(i,i+7).join('')+'</tr>');
   const cal='<section class="card" style="overflow:auto;margin-bottom:12px"><table style="width:100%;table-layout:fixed"><thead><tr>'+WD.map(w=>'<th>'+w+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></section>';
@@ -91,7 +96,7 @@
    xTable([['Shift'],['Start Date'],['End Date'],['Saved'],['By']],(x.history||[]).map(h=>'<tr><td>'+esc(h.kode_shift+' - '+((sh[h.kode_shift]||{}).name||''))+'</td><td>'+esc(h.tanggal_awal?dfmt(h.tanggal_awal):'Always')+'</td><td>'+esc(h.tanggal_akhir?dfmt(h.tanggal_akhir):'Open')+'</td><td>'+esc(h.created_at?dfmt(h.created_at):'')+'</td><td>'+esc(h.created_by||'')+'</td></tr>'),
     'No own shift: the shift of the physical location is used.')+'<p class="mut small" style="margin:8px 14px 12px">A day uses the own shift with the latest start that covers it; without one, the shift of the location.</p></section>';
   return ph(title+' · '+e.name+' ('+e.employee_no+')',sub)+essNote(x)+pick+info+cal+legend+hist};
- ACT.tmwsemp=()=>recPick({t:'Select Employee',search:async q=>((await sapi('GET','employees?limit=30&page=1&search='+enc(q||''))).rows||[]).map(e=>[String(e.employee_no),(e.full_name||'')+' ('+e.employee_no+')'+(e.employment_status!=='Active'?' · '+e.employment_status:'')]),
+ ACT.tmwsemp=()=>recPick({t:'Select Employee',search:async q=>recEmps(q,true),
   done:(v,l)=>{const P=xp(WS);P.emp=v;P.empn=String(l).replace(/ \(.*$/,'');reload(WS)}});
  ACT.tmwsm=n=>{const P=xp(WS);P.m=addM(P.m,+n);reload(WS)};
  ACT.tmwschg=()=>{const P=xp(WS);openModal({k:'tmshift',shift:'',from:'',to:'',err:''})};
@@ -151,7 +156,7 @@
    '<div class="mut small" style="margin-top:8px">Daily items: '+((x.items||[]).length?esc(x.items.join(', ')):'none yet — set them in Attendance Payment')+'. A month with a posted payroll is not calculated again.</div>'+
    (ed&&!(x.items||[]).length?'<div class="card" role="note" style="padding:10px 14px;margin-top:10px;background:#FFFBEB;border-color:#FDE68A;color:#92400E;font-size:13px">Process is off because no salary item is paid per day yet. Open Attendance Payment, Add Daily Item (a salary item and its paid attendance codes), then come back.</div>':'')+
    (ed&&(x.items||[]).length&&sel&&!P.sel.size?'<div class="mut small" style="margin-top:6px">Tick at least one employee below to process.</div>':'')+'</section>';
-  const tr=e=>'<tr>'+(sel?'<td><input type="checkbox" data-chg="tmdcsel" value="'+esc(e.employee_no)+'"'+(P.sel.has(e.employee_no)?' checked':'')+' aria-label="Select '+esc(e.employee_no)+'"></td>':'')+'<td>'+esc(e.employee_no)+'</td><td>'+esc(e.name||'')+'</td><td class="small">'+esc(e.company+' - '+(e.company_name||''))+'</td><td class="small">'+esc((e.job_title||'')+' - '+(e.job_title_name||''))+'</td><td class="small">'+esc((e.organization||'')+' - '+(e.organization_name||''))+'</td><td class="small">'+esc((e.job_level||'')+' - '+(e.job_level_name||''))+'</td><td class="small">'+esc(dfmt(e.from)+' – '+dfmt(e.to))+'</td><td class="small">'+(e.calculated_at?esc(dfmt(e.calculated_at)):'<span class="mut">—</span>')+'</td></tr>';
+  const tr=e=>'<tr>'+(sel?'<td><input type="checkbox" data-chg="tmdcsel" value="'+esc(e.employee_no)+'"'+(P.sel.has(e.employee_no)?' checked':'')+' aria-label="Select '+esc(e.employee_no)+'"></td>':'')+'<td>'+esc(e.employee_no)+'</td><td>'+esc(e.name||'')+'</td><td class="small">'+esc(e.company+' - '+(e.company_name||''))+'</td><td class="small">'+esc((e.job_title||'')+' - '+(e.job_title_name||''))+'</td><td class="small">'+esc((e.organization||'')+' - '+(e.organization_name||''))+'</td><td class="small">'+esc((e.job_level||'')+' - '+(e.job_level_name||''))+'</td><td class="small">'+esc(dfmt(e.from)+' – '+dfmt(e.to))+'</td><td class="small">'+(e.calculated_at?esc(dfmt(srvTime(e.calculated_at))):'<span class="mut">—</span>')+'</td></tr>';
   return ph(title,sub)+top+'<div class="row" style="margin-bottom:10px">'+searchBox(r,P,'Search employee ID or name...')+'</div><section class="card" style="overflow:hidden">'+
    xTable((sel?[['']]:[]).concat([['Employee ID'],['Name'],['Company'],['Job Title'],['Organization'],['Job Level'],['Cut-off period'],['Last calculated']]),(x.rows||[]).map(tr),'No employee in this period.')+'</section>'+pager(r,P)};
  CHG.tmdcsel=el=>{const P=xp(DC);el.checked?P.sel.add(el.value):P.sel.delete(el.value);render()};
@@ -171,7 +176,7 @@
   const filt='<div class="row" style="gap:10px;margin-bottom:10px;flex-wrap:wrap;align-items:flex-end"><label class="small">Period<br><input type="month" value="'+esc(P.p)+'" data-chg="tmf" data-r="'+r+'" data-k="p"></label>'+searchBox(r,P,'Search employee ID or name...')+'</div>';
   const H=[['Employee ID'],['Name'],['Cut-off period']].concat(its.flatMap(i=>[[esc(i.code)+' days',1],[esc(i.code+' '+i.name),1]])).concat([['Total',1],['Calculated'],['',1]]);
   const tr=(e,k)=>'<tr><td>'+esc(e.employee_no)+'</td><td>'+esc(e.name||'')+'</td><td class="small">'+esc(dfmt(e.from)+' – '+dfmt(e.to))+'</td>'+its.map(i=>{const v=e.items[i.code];return '<td class="r">'+(v?v.days:'')+'</td><td class="r">'+(v?amt(v.amount):'')+'</td>'}).join('')+
-   '<td class="r"><b>'+amt(e.total)+'</b></td><td class="small">'+esc(dfmt(e.calculated_at))+'</td><td class="r">'+B('Details','tmdrdet',{sm:1,id:e.employee_no})+'</td></tr>';
+   '<td class="r"><b>'+amt(e.total)+'</b></td><td class="small">'+esc(dfmt(srvTime(e.calculated_at)))+'</td><td class="r">'+B('Details','tmdrdet',{sm:1,id:e.employee_no})+'</td></tr>';
   return ph(title,sub)+filt+'<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">'+mon(P.p)+' · '+x.total+' employee(s)</b></div>'+xTable(H,(x.rows||[]).map(tr),'No result for this period. Run Daily Wages Calculation first.')+'</section>'+pager(r,P)};
  ACT.tmdrdet=no=>{const P=xp(DR);srvWork('Loading…',async()=>{try{const d=await sapi('GET','time/daily-wages/'+enc(no)+'?period='+P.p);openModal({k:'tmdrd',d})}catch(e){toast(err(e),'err')}})};
  const detModal=M=>{const d=M.d,paid={};(d.items||[]).forEach(i=>(i.dates||[]).forEach(t=>(paid[t]=paid[t]||[]).push(i.code)));

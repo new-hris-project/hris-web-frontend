@@ -31,7 +31,7 @@
  const SRCT={job_portal:'E-Portal',talent_search:'Talent Search',talent_pool:'Candidate Pool'};
  const chip=(t,c,noi)=>'<span class="cp-chip'+(noi?' noi':'')+'" style="color:'+c+';background:'+c+'14;border:1px solid '+c+'38">'+t+'</span>';
  const stageChip=x=>{const s=STAGE[x.stage];return (s?chip(esc(s[0]),s[1]):'')+(x.blacklisted===true?' <span title="Blacklisted" aria-label="Blacklisted" style="color:#DC2626">'+ic('ban',14)+'</span>':'')};
- const pob=x=>x.tempat_lahir||(x.tempat_lahir_lainnya?x.tempat_lahir_lainnya+' (Others)':'');
+ const nat=x=>x.kewarganegaraan_nama||x.kewarganegaraan;const pob=x=>x.tempat_lahir_nama||x.tempat_lahir||(x.tempat_lahir_lainnya?x.tempat_lahir_lainnya+' (Others)':'');
  const edu=x=>{const e=x.pendidikan_terakhir||{};return [e.jenjang,e.institusi].filter(Boolean).join(' · ')};
  const exp=x=>{const e=x.pengalaman||{};let s=[e.posisi,e.nama_perusahaan].filter(Boolean).join(' at ');if(e.tahun_pengalaman!=null&&e.tahun_pengalaman!=='')s+=(s?' · ':'')+num(e.tahun_pengalaman)+' yrs';return s};
  const nk=o=>o?(o.nama||o.kode||''):'';
@@ -62,7 +62,7 @@
  const reload=()=>{const P=st();P.st='';if(S.v===R&&!S.modal)render()};
  const COLS=[['First Name',140,x=>x.nama_depan],['Last Name',140,x=>x.nama_belakang],['Stage',150,null],['Application Date',160,x=>rD(x.application_date,1)],['Source Name',130,x=>x.source_name],
   ['Birth Date',120,x=>rD(x.tanggal_lahir)],['Place of Birth',130,pob],['Sex',90,x=>sex(x.jenis_kelamin)],['Marital Status',130,x=>nk(x.status_pernikahan)],['Religion',110,x=>nk(x.agama)],
-  ['Nationality',110,x=>x.kewarganegaraan],['Email',220,x=>x.email],['Phone Number',140,x=>x.no_hp],['Domicile',150,x=>nk(x.domisili)],['Current Address',240,x=>x.alamat_saat_ini_lengkap||x.alamat_saat_ini],
+  ['Nationality',110,nat],['Email',220,x=>x.email],['Phone Number',140,x=>x.no_hp],['Domicile',150,x=>nk(x.domisili)],['Current Address',240,x=>x.alamat_saat_ini_lengkap||x.alamat_saat_ini],
   ['ID Number',170,x=>x.no_identitas],['Social Media',160,x=>x.media_sosial],['Height (cm)',100,x=>num(x.tinggi_badan)],['Weight (kg)',100,x=>num(x.berat_badan)],['Education',220,edu],['Experience',240,exp],
   ['Last Updated',160,x=>rD(x.last_updated,1)]];
  const rangeTxt=(a,b)=>{const A=dt(a),Z=dt(b||a);if(!A)return '';const d=x=>x.getDate()+' '+MON[x.getMonth()];
@@ -104,7 +104,7 @@
     if(!rows.length){toast('Information: No candidate data for this filter');return}
     const H=['Stage','Blacklisted','Application Date','Source Type','Source Name','First Name','Last Name','Birth Date','Place of Birth','Sex','Marital Status','Religion','Nationality','Email','Phone Number','Domicile','Current Address','ID Number','Social Media','Height (cm)','Weight (kg)','Education','Experience','Last Updated'];
     const out=rows.map(x=>[(STAGE[x.stage]||[x.stage||''])[0],x.blacklisted===true?'Yes':'No',rD(x.application_date,1),SRCT[x.source_type]||x.source_type||'',x.source_name||'',x.nama_depan||'',x.nama_belakang||'',rD(x.tanggal_lahir),pob(x),sex(x.jenis_kelamin),
-     nk(x.status_pernikahan),nk(x.agama),x.kewarganegaraan||'',x.email||'',x.no_hp||'',nk(x.domisili),x.alamat_saat_ini_lengkap||x.alamat_saat_ini||'',x.no_identitas||'',x.media_sosial||'',num(x.tinggi_badan),num(x.berat_badan),edu(x),exp(x),rD(x.last_updated,1)]);
+     nk(x.status_pernikahan),nk(x.agama),nat(x)||'',x.email||'',x.no_hp||'',nk(x.domisili),x.alamat_saat_ini_lengkap||x.alamat_saat_ini||'',x.no_identitas||'',x.media_sosial||'',num(x.tinggi_badan),num(x.berat_badan),edu(x),exp(x),rD(x.last_updated,1)]);
     await saveXlsx('candidate_personal_data_center',xlsxBuild([{name:'Candidates',rows:[H].concat(out)}]))}catch(e){toast(esc(e.message),'err')}finally{P.exporting=0;if(S.v===R)render()}})};
 
  /* ---------- detail dialog ---------- */
@@ -121,7 +121,7 @@
    const list=(t,ico,rows,f)=>sec(t,ico,(rows||[]).length?rows.map(r=>'<div class="cp-it">'+g(f(r))+'</div>').join(''):'<span class="mut" style="font-size:12px">No data yet</span>');
    let body='<div style="display:flex;gap:8px;margin-bottom:10px">'+stageChip(Object.assign({},x,{blacklisted:false}))+(x.blacklisted===true?chip(ic('ban',12)+' Blacklisted','#DC2626',1):'')+'</div>'+
     sec('Personal Data','users',g([['First Name',x.nama_depan],['Last Name',x.nama_belakang],['Birth Date',rD(x.tanggal_lahir)],['Place of Birth',pob(x)],['Sex',sex(x.jenis_kelamin)],['Marital Status',nk(x.status_pernikahan)],
-     ['Religion',nk(x.agama)],['Nationality',x.kewarganegaraan],['ID Number',x.no_identitas],['Height',x.tinggi_badan!=null&&x.tinggi_badan!==''?num(x.tinggi_badan)+' cm':''],['Weight',x.berat_badan!=null&&x.berat_badan!==''?num(x.berat_badan)+' kg':'']]))+
+     ['Religion',nk(x.agama)],['Nationality',nat(x)],['ID Number',x.no_identitas],['Height',x.tinggi_badan!=null&&x.tinggi_badan!==''?num(x.tinggi_badan)+' cm':''],['Weight',x.berat_badan!=null&&x.berat_badan!==''?num(x.berat_badan)+' kg':'']]))+
     sec('Contact','send',g([['Email',x.email],['Phone Number',x.no_hp],['Domicile',nk(x.domisili)],['Current Address',x.alamat_saat_ini_lengkap||x.alamat_saat_ini],['Social Media',x.media_sosial]]))+
     sec('Application','brief',g([['Application Date',rD(x.application_date,1)],['Source Type',SRCT[x.source_type]||x.source_type],['Source Name',x.source_name],['Education',edu(x)],['Experience',exp(x)],
      ['Recruitment',(x.candidates||[]).map(c=>(c.kode_talent_request||'-')+' ('+(c.status_rekrutmen||'-')+')').join(', ')]]));

@@ -24,7 +24,7 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
  const patient=x=>x.hubungan_keluarga?(x.nama_pasien||'-')+' ('+x.hubungan_keluarga+')':'Self (employee)';
  const prorate=x=>{const b=+x.batas_biaya_kamar,c=+x.actual_biaya_kamar;return x.batas_biaya_kamar==null||!c||c<=b?null:Math.floor(b*100/c)};
  {const s=document.createElement('style');s.textContent=
-  '.mc-wrap{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:14px;align-items:start}@media(max-width:1100px){.mc-wrap{grid-template-columns:1fr}}'+
+  '.mc-wrap{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:14px;align-items:start}@media(max-width:1800px){.mc-wrap{grid-template-columns:minmax(0,1fr) 360px}}@media(max-width:1280px){.mc-wrap{grid-template-columns:minmax(0,1fr)}.mc-wrap>aside{scroll-margin-top:70px}}'+
   '.mc-q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}@media(max-width:900px){.mc-q{grid-template-columns:1fr 1fr}}'+
   '.mc-q>button{all:unset;cursor:pointer;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:12px 14px}.mc-q>button.on{border-color:#2563EB;box-shadow:0 0 0 2px #BFD3FE}.mc-q .l{font-size:12px;color:#475569;font-weight:600}.mc-q .v{font-size:22px;font-weight:800;color:#0F172A;margin-top:4px}.mc-q .d{font-size:11.5px;color:#64748B}'+
   '.mc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.mc-card{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}.mc-card.on{border-color:#2563EB;box-shadow:0 0 0 2px #BFD3FE}'+
@@ -65,7 +65,7 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
   const bar='<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search claim no., NIK or employee name..." value="'+esc(P.q||'')+'" data-recinp="mcq" data-r="'+r+'" aria-label="Search claims" style="min-width:300px"><span style="flex:1"></span>'+B('Refresh','mcref',{i:'refresh',id:r})+(newBtn?' '+newBtn:'')+'</div>';
   const err=P.err?'<div class="err" role="alert" style="margin-bottom:10px">'+esc(P.err)+'</div>':'';
   let list;
-  if(proc)list='<div class="mut small" style="margin-bottom:8px">'+int(res.total)+' claims · newest first</div>'+(rows.length?'<div class="mc-cards">'+rows.map(x=>{const a=adjusted(x),c=claimed(x);
+  if(proc)list='<div class="mut small" style="margin-bottom:8px">'+int(res.total)+(int(res.total)===1?' claim':' claims')+' · newest first</div>'+(rows.length?'<div class="mc-cards">'+rows.map(x=>{const a=adjusted(x),c=claimed(x);
     return '<button type="button" class="mc-card'+(P.sel===x.id?' on':'')+'" data-act="mcsel" data-id="'+r+'|'+esc(x.id)+'" aria-pressed="'+(P.sel===x.id)+'"><div class="row" style="justify-content:space-between;gap:8px"><span class="n">'+esc(x.nama_karyawan||x.nik)+'</span>'+chip(x)+'</div>'+
      '<span class="s">'+esc((x.medical_type||'-')+' · '+patient(x)+' · '+(x.image||[]).length+' receipts')+'</span><span class="a">'+rp(c)+(a!=null&&a!==c?' → <b>'+rp(a)+'</b>':'')+'</span>'+
      '<span class="s">#'+esc(x.id)+' · '+(stOf(x)==='waiting_om'?'waiting '+esc(ago(x.updated_at||x.created_at)):dmy(x.created_at))+'</span></button>'}).join('')+'</div>':'<div class="card" style="padding:22px;text-align:center" class="mut">'+(P.tab==='todo'?'No claim is waiting for Office Management.':'No claims match.')+'</div>');
@@ -75,7 +75,7 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
    list=tbl(['Employee · patient','Type','Submitted',['Claimed',1],['Approved',1],'Progress'],rows.map(x=>'<tr class="'+(P.sel===x.id?'sel':'')+'" style="cursor:pointer" data-act="mcsel" data-id="'+r+'|'+esc(x.id)+'"><td><b>'+esc(x.nama_karyawan||x.nik)+'</b><br><span class="mut small">'+esc(patient(x))+' · #'+esc(x.id)+'</span></td><td>'+esc(x.medical_type||'-')+'</td><td>'+dmy(x.created_at)+'</td><td class="r">'+rp(claimed(x))+'</td><td class="r">'+(stOf(x)==='approved'?rp(adjusted(x)??claimed(x)):'<span class="mut">—</span>')+'</td><td>'+dots(x)+esc(lab(x))+'</td></tr>'),P.q?'No claims match the search.':'No medical claim yet.')}
   const pager='<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px;align-items:center">'+(pg>1?B('Previous','mcpg',{sm:1,id:r+'|'+(pg-1)}):'')+'<span class="mut small">Page '+pg+' of '+pages+'</span>'+(pg<pages?B('Next','mcpg',{sm:1,id:r+'|'+(pg+1)}):'')+'</div>';
   const x=rows.find(z=>z.id===P.sel);
-  return head+err+top+bar+'<div class="mc-wrap"><div>'+(proc?list:'<section class="card" style="overflow:hidden">'+list+'</section>')+pager+'</div><aside aria-label="Claim">'+(x?panel(r,x):'<div class="mc-p mut">Select a claim to see it here.</div>')+'</aside></div>'};
+  return head+err+top+bar+'<div class="mc-wrap"><div>'+(proc?list:'<section class="card" style="overflow-x:auto">'+list+'</section>')+pager+'</div><aside aria-label="Claim">'+(x?panel(r,x):'<div class="mc-p mut">Select a claim to see it here.</div>')+'</aside></div>'};
 
  /* ---------- right panel (medical_claim_panel.dart) ---------- */
  const saldoOf=(x,pl)=>{const row=((pl&&pl.data)||[]).find(p=>p.kode===x.id_medical_type);if(!row)return null;
@@ -99,14 +99,14 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
   return '<div class="mc-p"><div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><div style="font-weight:800;font-size:16px">'+esc(x.nama_karyawan||'-')+'</div><div class="mut small">'+esc(['NIK '+x.nik,x.tingkat_jabatan?'Level '+x.tingkat_jabatan:'',x.nama_perusahaan||''].filter(Boolean).join(' · '))+'</div></div>'+chip(x)+'</div>'+
    '<div style="margin:10px 0">'+B('Full detail','mcfull',{sm:1,id:r+'|'+x.id})+'</div>'+
    '<div class="mc-kv"><span>Claim no.</span><span>#'+esc(x.id)+'</span><span>Type</span><span>'+esc(x.medical_type||'-')+'</span><span>Patient</span><span>'+esc(patient(x))+'</span>'+(x.diagnosa?'<span>Diagnosis</span><span>'+esc(x.diagnosa)+'</span>':'')+'<span>Document date</span><span>'+dmy(x.tgl_dokumen)+'</span>'+
-   '<span>Paid first by</span><span>'+esc(x.pembayaran_muka==='Perusahaan'?'Perusahaan':x.pembayaran_muka?'Employee':'-')+'</span>'+
+   '<span>Paid first by</span><span>'+esc(x.pembayaran_muka==='Perusahaan'?'Company':x.pembayaran_muka?'Employee':'-')+'</span>'+
    (+x.hari?'<span>Stay</span><span>'+int(x.hari)+(+x.hari===1?' day':' days')+(x.actual_biaya_kamar!=null?' · '+rp(x.actual_biaya_kamar)+'/day':'')+'</span>':'')+'</div>'+
    (pr!=null?'<div class="small" role="note" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFFBEB;color:#92400E">Room above the limit of '+rp(x.batas_biaya_kamar)+'/day: the claim is paid at '+pr+'%.</div>':'')+
    '<div style="margin-top:12px">'+meter(x)+'</div></div>'+
    '<div class="mc-p"><h3>Expenses</h3>'+tbl(['Expense','Note',['Claimed',1]],(x.detail||[]).map(d=>'<tr><td>'+esc(d.expense||d.id_expense)+'</td><td>'+esc(d.deskripsi||'')+'</td><td class="r">'+rp(d.jumlah_klaim)+'</td></tr>'),'No expense lines')+
    '<div style="background:#F8FAFC;border-radius:10px;padding:10px 12px;margin-top:8px"><div class="row" style="justify-content:space-between"><span>Claimed</span><span>'+rp(c)+'</span></div><div class="row" style="justify-content:space-between;font-weight:800;'+(ap!==c?'color:#1D4ED8':'')+'"><span>After the template rules</span><span>'+rp(ap)+'</span></div>'+
    (ap!==c?'<div class="mut small" style="margin-top:4px">Limits per expense, room prorate and the plafon left; use Revise to change the lines.</div>':'')+'</div></div>'+
-   '<div class="mc-p"><h3>Receipts · '+files.length+'</h3>'+(files.length?files.map((f,i)=>'<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0"><span>'+ic('clip',13)+' '+esc(String(f).split('/').pop())+'</span>'+B('Open','mcfile',{sm:1,id:String(f)})+'</div>').join(''):'<div class="mut small">No receipt attached</div>')+'</div>'+
+   '<div class="mc-p"><h3>Receipts · '+files.length+'</h3>'+(files.length?files.map((f,i)=>'<div class="row" style="justify-content:space-between;gap:8px;padding:4px 0"><span style="min-width:0;overflow-wrap:anywhere">'+ic('clip',13)+' '+esc(String(f).split('/').pop())+'</span>'+B('Open','mcfile',{sm:1,id:String(f)})+'</div>').join(''):'<div class="mut small">No receipt attached</div>')+'</div>'+
    '<div class="mc-p"><h3>Progress</h3>'+timeline(x)+'</div>'+
    (decide?'<div class="mc-p" style="position:sticky;bottom:0;box-shadow:0 -4px 12px rgba(15,23,42,.06)"><div class="mut small">Claimed '+rp(c)+' → verify</div><div style="font-size:20px;font-weight:800;margin-bottom:8px">'+rp(ap)+'</div><div class="row" style="gap:8px;flex-wrap:wrap">'+
     (proc&&can('pro.approve')?B('Reject','mcrej',{d:1,id:r+'|'+x.id}):'')+(proc?(can('pro.revise')?B('Revise','mcrev',{id:r+'|'+x.id}):''):B('Edit claim','mcrev',{id:r+'|'+x.id}))+(proc&&can('pro.approve')?B('Verify '+rp(ap),'mcok',{p:1,i:'check',id:r+'|'+x.id}):'')+'</div></div>':'')};
@@ -117,7 +117,9 @@ const MREQ='/ess_medical_request',MPRO='/ess_medical_claim';
  ACT.mcq=id=>{const [r,k]=id.split('|'),P=xp(r);if(k==='waiting_om'){P.tab='todo';P.fs=''}else{P.tab='hist';P.fs=k}P.pg=1;P.sel=null;refresh(r)};
  ACT.mcst=id=>{const [r,k]=id.split('|'),P=xp(r);P.fs=k;P.pg=1;P.sel=null;refresh(r)};
  ACT.mcpg=id=>{const [r,pg]=id.split('|'),P=xp(r);P.pg=+pg;P.sel=null;refresh(r)};
- ACT.mcsel=id=>{const [r,x]=rowOf(id);if(!x)return;xp(r).sel=x.id;loadPlafon(x.nik).then(v=>{x._pl=v;if(S.v===r)render()});render()};
+ ACT.mcsel=id=>{const [r,x]=rowOf(id);if(!x)return;xp(r).sel=x.id;loadPlafon(x.nik).then(v=>{x._pl=v;if(S.v===r)render()});render();
+  // on a narrow screen the claim is below the list: bring it into view
+  if(matchMedia('(max-width:1280px)').matches)setTimeout(()=>{const a=document.querySelector('.mc-wrap>aside');if(a)a.scrollIntoView({behavior:'smooth',block:'start'})},60)};
  RECINP.mcq=el=>{const r=el.dataset.r,P=xp(r);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim();P.pg=1;P.sel=null;refresh(r)},400)};
  ACT.mcfile=async path=>{const w=window.open('','_blank');try{const j0=await medApi('GET','ess_file?file_path='+enc(path)),j=j0.data||j0;const b=atob(j.file||''),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
    const url=URL.createObjectURL(safeBlob([u],j.mime_type));if(w)w.location=url;else window.open(url,'_blank')}catch(e){if(w)w.close();toast(e.message,'err')}};
@@ -145,7 +147,7 @@ RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.
  ACT.mcrvdel=i=>{const M=S.modal;M.lines.splice(+i,1);render()};
  ACT.mcrvok=()=>{const M=S.modal;document.querySelectorAll('[data-recinp="mcrv"]').forEach(el=>RECINP.mcrv(el));
   if(!M.lines.length){M.err='Add at least one expense';render();return}
-  for(const l of M.lines){if(!l.e){M.err='Jenis Biaya is required';render();return}if(!(l.amt>0)){M.err='Jumlah is required';render();return}}
+  for(const l of M.lines){if(!l.e){M.err='Expense is required';render();return}if(!(l.amt>0)){M.err='Amount is required';render();return}}
   if(M.prop&&(!(M.hari>0)||!(M.room>0))){M.err='Rawat Inap days and room cost per day are required';render();return}
   const body={id:M.x.id,hari:M.prop?M.hari:null,actual_biaya_kamar:M.prop?M.room:null,detail:M.lines.map(l=>({id:l.id||'',id_expense:l.e,jumlah_klaim:l.amt,deskripsi:l.note||''}))};
   srvWork('Saving…',async()=>{try{const j=await medApi('PUT','revise_medical',body);S.modal=null;toast(j.message||'Medical revised');refresh(M.r)}catch(e){M.err=e.message;render()}})};
@@ -158,7 +160,7 @@ RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.
   M.pl=pl;M.types=(pl.data||[]).filter(p=>!cov||cov.has(p.kode)).map(p=>{const t=mt.find(z=>z.kode===p.kode)||{};const wl=p.expense||[];
    return {p,t,exp:ex.filter(e=>e.kode_medical_type===p.kode&&(!wl.length||wl.includes(e.kode))),fam}})};
  const loadPatients=async M=>{const T=M.typ;M.pasList=null;render();try{const f=await medApi('GET','family_member?nik='+enc(M.emp.nik)+'&kode_medical_type='+enc(T.p.kode)+(M.tgl?'&tgl_dokumen='+enc(M.tgl):''));
-   M.pasList=(T.p.pasien||[]).includes('Sendiri')?[{id:'self',nama:M.emp.nama,hub:'Diri Sendiri'}]:[];(f.data||[]).forEach(z=>M.pasList.push({id:String(z.id),nama:z.nama_lengkap||'-',hub:z.hubungan||'-'}));
+   M.pasList=(T.p.pasien||[]).includes('Sendiri')?[{id:'self',nama:M.emp.nama,hub:'Self'}]:[];(f.data||[]).forEach(z=>M.pasList.push({id:String(z.id),nama:z.nama_lengkap||'-',hub:z.hubungan||'-'}));
    if(M.pas!=null&&!M.pasList.some(z=>z.id===M.pas))M.pas=null}catch(e){M.pasList=[];M.err=e.message}if(S.modal===M)render()};
  ACT.mcemp=()=>{const M=S.modal;recPick({t:'Employee',search:async q=>q.length<2?[]:((await medApi('GET','employees?search='+enc(q))).data||[]).map(x=>[x.nik,x.nama+' ('+x.nik+')']),
   done:(v,l)=>{M.emp={nik:v,nama:l.replace(/\s*\([^)]*\)$/,'')};M.types=null;M.typ=null;M.pas=null;M.pasList=null;M.err='';render();loadTypes(M).then(()=>{if(S.modal===M)render()},e=>{M.err=e.message;M.types=[];render()})}})};
@@ -170,7 +172,7 @@ RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.
  CHG.mcnve=el=>{S.modal.lines[+el.dataset.i].e=el.value};
  ACT.mcnadd=()=>{S.modal.lines.push({e:'',amt:null,note:''});render()};
  ACT.mcndel=i=>{S.modal.lines.splice(+i,1);render()};
- CHG.mcfiles=async el=>{const M=S.modal,F=[...el.files];el.value='';for(const f of F){if(!/\.(pdf|jpe?g|png|webp)$/i.test(f.name)){M.err=f.name+': only pdf, jpg, jpeg, png or webp';continue}
+ CHG.mcfiles=async el=>{const M=S.modal,F=[...el.files];el.value='';M.err='';for(const f of F){if(!/\.(pdf|jpe?g|png|webp)$/i.test(f.name)){M.err=f.name+': only pdf, jpg, jpeg, png or webp';continue}
    if(f.size>5*1024*1024){M.err=f.name+' is larger than 5 MB';continue}const r=await recFile64(f);M.files.push({name:f.name,type:f.type,b64:r.content})}render()};
  ACT.mcfdel=i=>{S.modal.files.splice(+i,1);render()};
  const total=M=>M.lines.reduce((a,l)=>a+(+l.amt||0),0);
@@ -178,22 +180,22 @@ RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.
  const needDiag=M=>!!(M.typ&&M.typ.t.butuh_diagnosa);
  const check=M=>{document.querySelectorAll('[data-recinp="mcnv"]').forEach(el=>RECINP.mcnv(el));
   if(M.step===0){if(!M.emp)return 'Employee is required';if(!M.typ)return 'Choose a medical type';if(!M.tgl)return 'Receipt date is required';if(M.pas==null)return 'Patient is required'}
-  if(M.step===1){if(!M.lines.length)return 'Add at least one expense';for(const l of M.lines){if(!l.e)return 'Jenis Biaya is required';if(!(l.amt>0))return 'Jumlah is required'}
+  if(M.step===1){if(!M.lines.length)return 'Add at least one expense';for(const l of M.lines){if(!l.e)return 'Expense is required';if(!(l.amt>0))return 'Amount is required'}
    if(needDiag(M)&&!String(M.diag||'').trim())return 'Diagnosis is required';if(+M.typ.t.is_propotional&&(!(M.hari>0)||!(M.room>0)))return 'Days and room cost per day are required';if(!M.files.length)return 'Attach at least one receipt'}
   return ''};
  ACT.mcnext=()=>{const M=S.modal,e=check(M);M.err=e;if(!e)M.step++;render()};
  ACT.mcback=()=>{const M=S.modal;M.step--;M.err='';render()};
  const fit=M=>{const p=M.typ.p;let left=+p.sisa_plafon;if(p.mode_sharing==='per_person'){const s=(p.saldo_per_orang||[]).find(z=>String(z.id_keluarga??'')===(M.pas==='self'?'':String(M.pas||'')));if(s)left=+s.sisa_plafon}return left};
  ACT.mcsubmit=()=>{const M=S.modal,T=M.typ,pat=(M.pasList||[]).find(z=>z.id===M.pas);
-  recAsk({t:'Submit claim',msg:'Ajukan klaim '+esc(T.p.medical_type)+' untuk '+esc(pat?pat.nama:M.emp.nama)+' sebesar '+esc(rp(total(M)))+'?',ok:'Submit',go:()=>srvWork('Submitting…',async()=>{
+  recAsk({t:'Submit claim',msg:'Submit the '+esc(T.p.medical_type)+' claim for '+esc(pat?pat.nama:M.emp.nama)+' of '+esc(rp(total(M)))+'?',ok:'Submit',go:()=>srvWork('Submitting…',async()=>{
    const body={nik:M.emp.nik,kode_medical_type:T.p.kode,id_keluarga:M.pas==='self'?null:M.pas||null,tgl_dokumen:M.tgl,pembayaran_muka:M.muka,diagnosa:needDiag(M)?M.diag.trim():'',hari:+T.t.is_propotional?M.hari:null,actual_biaya_kamar:+T.t.is_propotional?M.room:null,
     detail:M.lines.map(l=>({kode_expense:l.e,jumlah_klaim:l.amt,deskripsi:l.note||''})),image:M.files.map(f=>'data:'+(f.type||'application/octet-stream')+';base64,'+f.b64)};
    try{const j=await medApi('POST','medical',body);S.modal=null;toast(j.message||'Medical claim submitted');refresh(M.r)}catch(e){M.err=e.message;render()}})})};
 
  /* ---------- dialogs ---------- */
  const inp=(l,attr,v,req)=>'<label class="lbl"><span>'+esc(l)+(req?' <span class="req" aria-hidden="true">*</span>':'')+'</span><input '+attr+' value="'+esc(v??'')+'"></label>';
- const lineRows=(M,exp,ns)=>M.lines.map((l,i)=>'<div class="row" style="gap:8px;align-items:flex-end;margin-bottom:6px;flex-wrap:wrap"><label class="lbl" style="flex:2;min-width:160px"><span>Jenis Biaya</span><select data-chg="'+ns+'e" data-i="'+i+'"><option value="">Select…</option>'+(exp||[]).map(e=>'<option value="'+esc(e.kode)+'"'+(e.kode===l.e?' selected':'')+'>'+esc(e.nama)+'</option>').join('')+'</select></label>'+
-  '<label class="lbl" style="flex:1;min-width:120px"><span>Jumlah</span><input inputmode="numeric" data-recinp="'+ns+'" data-k="amt" data-i="'+i+'" value="'+esc(l.amt??'')+'"></label><label class="lbl" style="flex:2;min-width:140px"><span>Keterangan</span><input data-recinp="'+ns+'" data-k="note" data-i="'+i+'" value="'+esc(l.note||'')+'"></label>'+
+ const lineRows=(M,exp,ns)=>M.lines.map((l,i)=>'<div class="row" style="gap:8px;align-items:flex-end;margin-bottom:6px;flex-wrap:wrap"><label class="lbl" style="flex:2;min-width:160px"><span>Expense</span><select data-chg="'+ns+'e" data-i="'+i+'"><option value="">Select…</option>'+(exp||[]).map(e=>'<option value="'+esc(e.kode)+'"'+(e.kode===l.e?' selected':'')+'>'+esc(e.nama)+'</option>').join('')+'</select></label>'+
+  '<label class="lbl" style="flex:1;min-width:120px"><span>Amount</span><input inputmode="numeric" data-recinp="'+ns+'" data-k="amt" data-i="'+i+'" value="'+esc(l.amt??'')+'"></label><label class="lbl" style="flex:2;min-width:140px"><span>Note</span><input data-recinp="'+ns+'" data-k="note" data-i="'+i+'" value="'+esc(l.note||'')+'"></label>'+
   (M.lines.length>1?B('Remove',ns+'del',{sm:1,d:1,id:i}):'')+'</div>').join('');
  const _m102=modalHtml;modalHtml=function(){const M=S.modal;if(!M||!/^mc(full|rej|rev|new)$/.test(M.k))return _m102();
   const box=(t,sub,body,foot,w)=>'<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min('+(w||640)+'px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">'+esc(t)+'</h2>'+(sub?'<p class="mut small" style="margin:4px 0 12px">'+sub+'</p>':'')+body+(M.err?'<div class="err" role="alert" style="margin-top:10px">'+esc(M.err)+'</div>':'')+'</div><div class="mf">'+foot+'</div></div></div>';
@@ -215,14 +217,14 @@ RECINP.mcrv=el=>{const M=S.modal;if(!M)return;const k=el.dataset.k,i=el.dataset.
      return '<button type="button" data-act="mctype" data-id="'+i+'" aria-label="'+esc(p.medical_type+', left '+rp(p.sisa_plafon))+'" class="'+(T===z?'on':'')+'"'+(p.is_eligible?'':' disabled title="'+esc(p.reason||'Not eligible')+'"')+' aria-pressed="'+(T===z)+'"><div style="font-weight:700">'+esc(p.medical_type)+'</div><div class="small mut">Left '+rp(p.sisa_plafon)+' of '+rp(p.plafon)+'</div>'+(p.is_eligible?'':'<div class="small" style="color:#B91C1C">'+ic('lock',12)+' '+esc(p.reason||'Not eligible')+'</div>')+'</button>'}).join('')+'</div>')}
    if(T)body+='<div class="fg" style="margin-top:12px"><label class="lbl"><span>Receipt date <span class="req" aria-hidden="true">*</span></span><input type="date" data-chg="mctgl" value="'+esc(M.tgl)+'" max="'+esc(TODAY)+'"></label>'+
     '<label class="lbl"><span>Patient <span class="req" aria-hidden="true">*</span></span>'+(!M.pasList?'<span class="mut small">Loading…</span>':'<select data-chg="mcpas"><option value="" disabled'+(M.pas==null?' selected':'')+'>Select patient</option>'+M.pasList.map(z=>'<option value="'+esc(z.id)+'"'+(M.pas===z.id?' selected':'')+'>'+esc(z.nama+' · '+z.hub)+'</option>').join('')+'</select>')+'</label>'+
-    '<label class="lbl"><span>Dibayar Lebih Dulu Oleh</span><select data-chg="mcmuka"><option value="Employee"'+(M.muka==='Employee'?' selected':'')+'>Employee</option><option value="Perusahaan"'+(M.muka==='Perusahaan'?' selected':'')+'>Perusahaan</option></select></label></div>'}
+    '<label class="lbl"><span>Paid first by</span><select data-chg="mcmuka"><option value="Employee"'+(M.muka==='Employee'?' selected':'')+'>Employee</option><option value="Perusahaan"'+(M.muka==='Perusahaan'?' selected':'')+'>Company</option></select></label></div>'}
   if(M.step===1){body='<h3 style="font-size:14px;margin:0 0 6px">Expenses</h3>'+lineRows(M,T.exp,'mcnv')+B('Add expense','mcnadd',{sm:1,i:'plus'})+
     (needDiag(M)||+T.t.is_propotional?'<h3 style="font-size:14px;margin:14px 0 6px">Treatment</h3>':'')+(needDiag(M)?'<label class="lbl"><span>Diagnosis <span class="req" aria-hidden="true">*</span></span><input data-recinp="mcnv" data-k="diag" value="'+esc(M.diag||'')+'"></label>':'')+
     (+T.t.is_propotional?'<div class="fg">'+inp('Days','inputmode="numeric" data-recinp="mcnv" data-k="hari"',M.hari,1)+inp('Room cost per day','inputmode="numeric" data-recinp="mcnv" data-k="room"',M.room,1)+'</div>':'')+
     '<h3 style="font-size:14px;margin:14px 0 6px">Receipts</h3><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" data-chg="mcfiles" aria-label="Add receipts"><div class="mut small">pdf, jpg, jpeg, png or webp, max 5 MB each, at least 1.</div>'+
     M.files.map((f,i)=>'<div class="row" style="justify-content:space-between;padding:3px 0"><span>'+ic('clip',13)+' '+esc(f.name)+'</span>'+B('Remove','mcfdel',{sm:1,d:1,id:i})+'</div>').join('')}
   if(M.step===2){const pat=(M.pasList||[]).find(z=>z.id===M.pas),tot=total(M),left=fit(M);
-   body='<div class="mc-kv"><span>Employee</span><span>'+esc(M.emp.nama+' ('+M.emp.nik+')')+'</span><span>Medical type</span><span>'+esc(T.p.medical_type)+'</span><span>Patient</span><span>'+esc(pat?pat.nama+' · '+pat.hub:'-')+'</span><span>Receipt date</span><span>'+dmy(M.tgl)+'</span><span>Paid first by</span><span>'+esc(M.muka==='Perusahaan'?'Perusahaan':'Employee')+'</span>'+(needDiag(M)?'<span>Diagnosis</span><span>'+esc(M.diag)+'</span>':'')+
+   body='<div class="mc-kv"><span>Employee</span><span>'+esc(M.emp.nama+' ('+M.emp.nik+')')+'</span><span>Medical type</span><span>'+esc(T.p.medical_type)+'</span><span>Patient</span><span>'+esc(pat?pat.nama+' · '+pat.hub:'-')+'</span><span>Receipt date</span><span>'+dmy(M.tgl)+'</span><span>Paid first by</span><span>'+esc(M.muka==='Perusahaan'?'Company':'Employee')+'</span>'+(needDiag(M)?'<span>Diagnosis</span><span>'+esc(M.diag)+'</span>':'')+
     (+T.t.is_propotional?'<span>Stay</span><span>'+int(M.hari)+' days · '+rp(M.room)+'/day</span>':'')+'<span>Receipts</span><span>'+M.files.length+'</span></div>'+
     tbl(['Expense','Note',['Amount',1]],M.lines.map(l=>{const e=T.exp.find(z=>z.kode===l.e);return '<tr><td>'+esc(e?e.nama:l.e)+'</td><td>'+esc(l.note||'')+'</td><td class="r">'+rp(l.amt)+'</td></tr>'}),'')+
     '<div class="row" style="justify-content:space-between;font-weight:800;margin-top:8px"><span>Total claim</span><span>'+rp(tot)+'</span></div>'+

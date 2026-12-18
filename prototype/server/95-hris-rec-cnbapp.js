@@ -49,7 +49,7 @@
  const when=x=>x.status==='submitted'||!x.status?'sent '+K.date(x.submitted_at,1)+' by '+(x.submitted_by_nama||x.submitted_by||'-'):
   ((STL[x.status]||[x.status])[0]).toLowerCase()+' '+K.date(x.decided_at,1)+' by '+(x.decided_by_nama||x.decided_by||'-');
  /* the menu opened again (another screen meanwhile, or a decision made elsewhere): the list and tab counts reload quietly, like BT-3 */
- let stale=0;window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#'+R))stale=1});
+ let stale=0;onRoute(()=>{if(!location.hash.startsWith('#'+R))stale=1});
  const listPage=P=>{if(stale){stale=0;if((P.ok||P.err)&&!P.busy)load()}if(!P.ok&&!P.busy&&!P.err)load();
   const head='<div style="margin-bottom:12px"><h1 style="font-size:20px;font-weight:700;margin:0;color:#0F172A">C&amp;B Approval</h1><p style="font-size:12px;color:#64748B;margin:4px 0 0">C&amp;B proposals sent by payroll: VP HR approves them or asks for a revision</p></div>';
   const tabs=recTabs(P.tab,Object.keys(STL).map(k=>[k,STL[k][0],+(P.jml||{})[k]||0]),'catab');
@@ -57,7 +57,7 @@
   const rows=P.rows||[];
   const body=P.busy&&!rows.length?'<div class="card empty" role="status">Loading…</div>':P.err&&!rows.length?errBox('The C&B proposals could not be loaded.',P.err,'caref'):!rows.length?'<div class="card empty" style="font-size:13px;color:#64748B">'+EMPTY[P.tab]+'</div>':
    rows.map(x=>'<button type="button" class="ca-row" data-act="caopen" data-id="'+x.id+'">'+av(x.nama,40)+
-    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,(x.tanggal_bergabung||x.tanggal_berlaku)?'join '+K.date(x.tanggal_bergabung||x.tanggal_berlaku):'join date not set']))+'</span><small>'+esc(when(x))+'</small></div>'+
+    '<div class="m"><b>'+esc(x.nama||x.kode_candidate)+'  ·  v'+esc(x.versi)+'</b><span>'+esc(dot([x.posisi,x.perusahaan,x.tanggal_bergabung?'join '+K.date(x.tanggal_bergabung):'join date not set']))+'</span><small>'+esc(when(x))+'</small></div>'+
     '<div class="t"><span>Take home pay / month</span><b>'+M(x.thp_proposal)+'</b>'+listChg(x)+'</div>'+ic('chevronRight',16)+'</button>').join('');
   return head+tabs+search+(P.err&&rows.length?errBox('This list may be out of date.',P.err,'caref'):'')+body};
  ACT.caref=()=>{const P=st();if(P.busy)return;load();render()};
@@ -81,7 +81,7 @@
   return '<div class="ca-card"><div style="display:flex;gap:14px;align-items:center">'+av(k.nama||k.kode,48)+'<div style="min-width:0">'+
    '<div style="font-size:16px;font-weight:700;color:#0F172A">'+esc(k.posisi||'-')+'</div>'+
    '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.department,k.lokasi_fisik,k.tipe_karyawan]))+'</div>'+
-   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,(k.tanggal_bergabung||k.tanggal_berlaku)?'join '+K.date(k.tanggal_bergabung||k.tanggal_berlaku):'join date not set']))+'</div>'+
+   '<div style="font-size:12.5px;color:#64748B">'+esc(dot([k.perusahaan,k.tingkat_jabatan?'grade '+k.tingkat_jabatan:null,k.tanggal_bergabung?'join '+K.date(k.tanggal_bergabung):'join date not set']))+'</div>'+
    (now?'<div style="font-size:12px;color:#64748B">Now: '+esc(now)+'</div>':'')+'</div></div>'+
    '<div class="ca-kpi"><div><span>Current take home pay</span><b>'+M(cur)+'</b><small style="color:#64748B">'+(typed?'entered by the candidate':'sum of the current components')+'</small></div>'+
    '<div class="hi"><span>Proposed take home pay</span><b>'+M(mo.proposal)+'</b>'+chg(mo.proposal,cur,'current')+'</div>'+
@@ -95,7 +95,7 @@
   const rows=K.i31((x.proposal||[]).filter(r=>(N(r.jumlah)||0)!==0).map(r=>Object.assign({code:r.kode_komponen_gaji},r)));
   const amt=c=>{const r=rows.find(z=>z.code===c);return r?r.jumlah:null},i01=amt('I01'),i31=amt('I31');
   return '<div class="ca-p"><h3>Calculation basis</h3><div class="ca-info">'+info('Company',k.perusahaan)+info('Payroll location',k.lokasi_payroll)+info('Job level',k.tingkat_jabatan)+
-   info('Salary template',x.kode_template_gaji)+info('Join date',x.tanggal_berlaku?K.date(x.tanggal_berlaku):'-')+info('PTKP',x.kode_tipe_ptkp)+info('BPJS TK',x.kode_bpjs_tk)+info('BPJS Kesehatan',x.kode_bpjs_kes)+'</div></div>'+
+   info('Salary template',x.kode_template_gaji)+info(k.tanggal_bergabung?'Join date':'Rates as of',K.date(k.tanggal_bergabung||x.tanggal_berlaku)||'-')+info('PTKP',x.kode_tipe_ptkp)+info('BPJS TK',x.kode_bpjs_tk)+info('BPJS Kesehatan',x.kode_bpjs_kes)+'</div></div>'+
    '<div class="ca-p"><h3 style="margin-bottom:4px">Offered components</h3><p style="font-size:11.5px;color:#64748B;margin:0 0 10px">The full breakdown (deductions, tax, benefits) is in the Proposal tab.</p>'+
    (!rows.length?'<span class="mut">–</span>':rows.map(r=>{const c=cur.find(z=>z.kode_komponen_gaji===r.code);
     return '<div class="ca-ln"><code>'+esc(r.code)+'</code><span class="n">'+esc((r.nama||r.code)+(r.periode==='tahunan'?' (per year)':''))+'</span><span class="c">now '+(c?M(c.jumlah):'–')+'</span><span class="v">'+K.prop(r.code,i01,i31,1)+M(r.jumlah)+'</span></div>'}).join(''))+'</div>'};
@@ -124,7 +124,7 @@
   const bar=x.boleh_memutuskan?'<div class="ca-bar"><span style="flex:1;font-size:12.5px;color:#64748B">Check the summary and the proposal, then decide.</span>'+
    B(ic('undo',14)+' Request revision','carev').replace('class="btn','style="color:#DC2626;border-color:#FCA5A5" class="btn')+
    B(ic('check',14)+' Approve','caok',{p:1}).replace('class="btn p"','class="btn p" style="background:#16A34A;border-color:#16A34A"')+'</div>':'';
-  return '<div style="max-width:1180px;margin:0 auto">'+top+summary(x)+K.ieCard(k.kode,()=>{if(S.v===R)render()},1)+'<div style="height:16px"></div>'+tabs+body+bar+'</div>'};
+  return '<div style="width:100%;max-width:1180px;margin:0 auto">'+top+summary(x)+K.ieCard(k.kode,()=>{if(S.v===R)render()},1)+'<div style="height:16px"></div>'+tabs+body+bar+'</div>'};
  ACT.catb=(v,el)=>{const d=st().det;if(d){d.tab=(el&&el.dataset.id)||v;render()}};
  ACT.caproc=()=>{const d=st().det;if(d&&!d.pl){d.ptry=0;render()}};
  ACT.cacv=()=>{const d=st().det;if(d&&d.x)srvWork('Opening the CV…',async()=>{try{await recDownload('candidates/'+enc(d.x.kandidat.kode)+'/cv','CV-'+d.x.kandidat.kode+'.pdf')}catch(e){toast(esc(e.message),'err')}})};

@@ -9,7 +9,15 @@ const RPON=['/recruitment_employee_request'],RPX={};
  const _page67=page;page=function(){const r=S.v;return RPX[r]&&SRV.ready&&S.auth&&canMenu(r)?RPX[r](r):_page67.apply(this,arguments)}}
 
 /* the whole answer of the portal (the list has its meta, counts and summary next to data) */
-async function rpApi(method,path,body){let r,j=null;
+/* One screen asks the same thing from several parts (the candidate, the masters): the same GET within 2 seconds shares one answer, each
+   caller with its own copy. Anything that writes empties it, so a screen never reads data from before its own change (17-12-2026) */
+const RPGET=new Map();
+function rpApi(method,path,body){
+ if(method!=='GET')return rpSend(method,path,body).finally(()=>RPGET.clear());
+ const now=Date.now(),old=RPGET.get(path);if(old&&now-old.at<2000)return old.p.then(x=>structuredClone(x));
+ RPGET.forEach((v,k)=>{if(now-v.at>=2000)RPGET.delete(k)});
+ const p=rpSend(method,path);RPGET.set(path,{at:now,p});p.catch(()=>{if((RPGET.get(path)||{}).p===p)RPGET.delete(path)});return p.then(x=>structuredClone(x))}
+async function rpSend(method,path,body){let r,j=null;
  try{r=await fetch('/hris-api/recruitment-portal/'+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',
    headers:Object.assign({Accept:'application/json'},method==='GET'?{}:{'Content-Type':'application/json','X-CSRF-Token':(SRV.me||{}).csrf_token||''}),body:method==='GET'?undefined:JSON.stringify(body||{})});j=await r.json()}
  catch(x){throw new Error('HRIS cannot be reached. Check the HRIS server, then try again.')}

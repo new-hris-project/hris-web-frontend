@@ -86,7 +86,7 @@
  const _m79=modalHtml;modalHtml=function(){const M=S.modal;if(!M||M.k!=='rectpl')return _m79();const P=xp(M.r);if(!P.ed)return '';
   return '<div class="ov c"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column"><div class="mh" style="overflow:auto">'+page(M.r,P)+'</div><div class="mf">'+B('Cancel','tpback',{id:M.r})+(xBtn(M.r,P.ed.id?'Edit':'Add')?B(P.ed.id?'Save Changes':'Save','tpsave',{p:1,i:'check',id:M.r}):'')+'</div></div></div>'};
  ACT.tpback=r=>{xp(r).ed=null;S.modal=null;render()};
- /* not tptab: that is the tabs of Salary Template (37q) */ACT.rtptab=id=>{const [r,t]=id.split('|');harvest(r);E(r).tab=t;render()};
+ /* not tptab: that is the tabs of Salary Template (37q) */ACT.rtptab=id=>{const [r,t]=id.split('|');harvest(r);E(r).tab=t;E(r).err='';render()};
  /* Copy From (only for a new template): the scale, rules, guide and the active criteria; for MCU the examinations */
  ACT.tpcopy=r=>{harvest(r);recPick({t:'Copy From',search:async q=>((await rpApi('GET',RMS[r].api+'/dropdown')).data||[]).filter(t=>!q||String(t.nama).toLowerCase().includes(q.toLowerCase())).map(t=>[String(t.id),t.nama+(recYes(t.is_default)?' (Default)':'')]),
   done:async(v,l)=>{try{const s=(await rpApi('GET',RMS[r].api+'/'+v)).data||{},e=E(r),d=e.d;e.copyId=+v;e.copyName=l;

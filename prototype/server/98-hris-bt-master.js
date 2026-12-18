@@ -144,7 +144,7 @@ const BTM={
    done:(v,l)=>{M.v[k]=v;M.n[k]=l.replace(/\s*\([^)]*\)$/,'');render()}})};
  const check=(D,M)=>{for(const [k,l,o] of D.f){let v=M.v[k];if(o.t==='bool'||o.t==='multi')continue;v=v==null?'':String(v).trim();
    if(o.t==='ref'||o.t==='sel'||o.t==='date'){if(o.req&&!v)return o.msg;continue}
-   if(o.t==='num'){if(v===''){if(o.req)return l+' is required';if(o.min==null)continue}
+   if(o.t==='num'){if(v===''){if(o.req)return l+' is required';/* empty is allowed unless the field has a default (Min Legs): Max Day empty = no limit (17-12-2026) */if(o.min==null||o.def===undefined)continue}
     const n=+v;if(!/^\d+$/.test(v)||(o.min!=null&&n<o.min)||(o.maxv!=null&&n>o.maxv))return o.msg;continue}
    if(v===''){if(o.req)return l+' is required';continue}
    if(o.max&&v.length>o.max)return l+' must be at most '+o.max+' characters';

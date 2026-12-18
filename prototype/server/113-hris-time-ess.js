@@ -95,7 +95,7 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  ACT.tshsave=()=>{const M=S.modal,edit=!!M.x;document.querySelectorAll('[data-recinp="tshv"]').forEach(el=>{M.v[el.dataset.k]=el.value});
   const k=M.v.kode.trim(),n=M.v.nama.trim();let e='';
   if(!edit&&!k)e='Kode is required';else if(!edit&&k.length>3)e='Kode must be at most 3 characters';else if(!edit&&!/^[A-Za-z0-9_-]+$/.test(k))e='Kode may only contain letters, numbers, - _ (no spaces)';
-  else if(!n)e='Nama is required';else if(n.length>50)e='Nama must be at most 50 characters';
+  else if(!n)e='Name is required';else if(n.length>50)e='Name must be at most 50 characters';
   else{const bad=M.det.find(d=>!(d.off===true||(!d.in&&!d.out))&&(!d.in||!d.out));if(bad)e=bad.hari+': fill in the clock-in and the clock-out, or make it a day off'}
   if(e){M.err=e;render();return}
   const body={kode:edit?M.x.kode:k,nama:n,detail:M.det.map(d=>{const off=d.off===true||(!d.in&&!d.out);return {hari:d.hari,waktu_masuk:off?null:d.in+':00',waktu_keluar:off?null:d.out+':00'}}),lokasi:M.lok.map(l=>l.kode)};
@@ -225,7 +225,7 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
    '<label class="lbl" for="tml_k"><span>Note</span><input id="tml_k" data-recinp="tmlv" data-k="ket" maxlength="255" placeholder="Optional, e.g. SKB 3 Menteri No. ..." value="'+esc(M.v.ket)+'"'+dis+'></label></div>'+
    '<h3 style="font-size:14px;margin:14px 0 6px">2 · Dates</h3>'+dates+
    '<div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px;gap:8px;flex-wrap:wrap"><h3 style="font-size:14px;margin:0">3 · Companies &amp; Locations <span class="mut small">('+M.det.length+' · Holiday '+hol+' · Record only '+(M.det.length-hol)+' · '+exc+' exception'+(exc===1?'':'s')+')</span></h3>'+
-   '<span class="row" style="gap:6px;flex-wrap:wrap"><input type="search" data-recinp="tmlf" value="'+esc(M.f)+'" placeholder="Filter company or location..." aria-label="Filter">'+(ro?'':(M.det.length?'<select data-chg="tmlall" aria-label="Set every row shown"><option value="">Set rows shown…</option><option value="0">All Holiday</option><option value="1">All Record only</option></select>'+B('Remove all','tmlrall',{sm:1}):'')+B('Generate','tmlgen',{sm:1,p:1,i:'plus'}))+'</span></div>'+
+   '<span class="row" style="gap:6px;flex-wrap:wrap"><input type="search" data-recinp="tmlf" value="'+esc(M.f)+'" placeholder="Filter company or location..." style="min-width:210px" aria-label="Filter">'+(ro?'':(M.det.length?'<select data-chg="tmlall" aria-label="Set every row shown"><option value="">Set rows shown…</option><option value="0">All Holiday</option><option value="1">All Record only</option></select>'+B('Remove all','tmlrall',{sm:1}):'')+B('Generate','tmlgen',{sm:1,p:1,i:'plus'}))+'</span></div>'+
    '<div class="tw" style="max-height:340px;overflow:auto"><table><thead><tr><th>Company</th><th>Location</th><th class="r">Employees</th><th>Type</th><th>Exceptions</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="mut">'+(M.det.length?'No row matches the filter.':'No location yet. Use Generate to add the locations of the companies.')+'</td></tr>')+'</tbody></table></div>'+
    '<div class="card" style="padding:10px 12px;margin-top:10px;font-size:12px"><b>Holiday:</b> the dates are a holiday for every employee of the location, and annual leave on those dates is refused. Exception employees still work: clock-in = present, no clock-in = absent.<br><b>Record only:</b> nothing changes; it is only recorded. Employees who want the day off apply for annual leave as usual, which deducts their balance.</div>'+err(M);
   return dlg(1100,ro?'Mass Leave':edit?'Edit Mass Leave':'Add Mass Leave',ro?(M.x&&M.x.locked?'This mass leave has started, so it can no longer be changed':'View only'):'Cuti bersama per company and location',body,ro?B('Close','mclose'):B('Cancel','mclose')+B(edit?'Save Changes':'Save','tmlsave',{p:1,i:'check'}))};
@@ -271,7 +271,7 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  ACT.tmlgenx=()=>{S.modal.gen=null;render()};
  ACT.tmlgenok=()=>{const M=S.modal,G=M.gen,have=new Set(M.det.map(r=>r.kp+'|'+r.kl));
   const add=G.opt.filter(o=>G.sel.has(o.kode_perusahaan)&&!have.has(o.kode_perusahaan+'|'+o.kode_lokasi)).map(o=>({kp:o.kode_perusahaan,kpn:o.nama_perusahaan||o.kode_perusahaan,kl:o.kode_lokasi,kln:o.nama_lokasi||o.kode_lokasi,n:o.jumlah_karyawan||0,pot:G.pot,exc:[],open:false}));
-  M.det=M.det.concat(add).sort((a,b)=>(a.kpn+a.kln).localeCompare(b.kpn+b.kln));M.gen=null;render();
+  M.det=M.det.concat(add).sort((a,b)=>(a.kpn+a.kln).localeCompare(b.kpn+b.kln));M.gen=null;M.err='';render();
   toast(add.length+' location'+(add.length===1?'':'s')+' added. Remove the ones that do not take part, then choose Holiday or Record only per row.')};
  /* Save: the check first (validation and the annual leave already asked on the dates); a warning can be saved anyway */
  const mlBody=M=>{const b={nama:M.v.nama.trim(),keterangan:M.v.ket.trim()||null,tanggal:M.tgl,detail:M.det.map(r=>({kode_perusahaan:r.kp,kode_lokasi:r.kl,potong_cuti:r.pot,exception:r.pot?[]:r.exc.map(e=>e.nik)}))};if(M.x)b.id=M.x.id;return b};
@@ -305,7 +305,7 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  const lgModal=M=>dlg(560,'Generate leave '+M.y,'Active employees get the leave period of '+M.y+' from the Leave Regulation of their company. Employees who already have it are skipped.',
   '<div class="lbl"><span>Employee (optional)</span><div class="row" style="gap:6px"><button type="button" class="btn" style="flex:1;justify-content:flex-start" data-act="tlgemp">'+(M.emp?esc(M.empn+' ('+M.emp+')'):'<span class="mut">All active employees</span>')+'</button>'+(M.emp?B('Clear','tlgclr',{sm:1}):'')+'</div></div>'+err(M),
   B('Cancel','mclose')+B('Generate','tlgok',{p:1,i:'play'}));
- ACT.tlgemp=()=>{const M=S.modal;recPick({t:'Select Employee',search:async q=>((await sapi('GET','employees?limit=30&page=1&search='+encodeURIComponent(q||''))).rows||[]).filter(e=>e.employment_status==='Active').map(e=>[String(e.employee_no),(e.full_name||'')+' ('+e.employee_no+')']),
+ ACT.tlgemp=()=>{const M=S.modal;recPick({t:'Select Employee',search:async q=>recEmps(q),
   done:(v,l)=>{M.emp=v;M.empn=l.replace(/\s*\([^)]*\)$/,'');render()}})};
  ACT.tlgclr=()=>{S.modal.emp='';render()};
  ACT.tlgok=()=>{const M=S.modal;srvWork('Generating…',async()=>{try{const x=await sapi('POST','leave/generate',Object.assign({year:+M.y},M.emp?{employee_no:M.emp}:{}));

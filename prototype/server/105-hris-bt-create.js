@@ -25,7 +25,7 @@
  '.bc-ft{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid #E2E8F0;background:#fff}.bc-ft .sp{flex:1;font-size:12.5px;color:#64748B}'+
  '.bc-cd{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:14px 16px;margin-bottom:12px}.bc-cd.er{border-color:#FCA5A5}.bc-cd>.h{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}.bc-cd>.h>div{flex:1;min-width:0}.bc-cd>.h b{font-size:13.5px;color:#0F172A}.bc-cd>.h small{display:block;font-size:11.5px;color:#64748B;margin-top:1px}'+
  '.bc-cd .em{color:#B91C1C;font-size:12px;margin-top:6px}.bc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.bc-g .w{grid-column:1/-1}@media(max-width:599px){.bc-g{grid-template-columns:minmax(0,1fr)}}'+
- '.bc-f{display:block;min-width:0}.bc-f>span{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}.bc-f input,.bc-f textarea,.bc-f select{width:100%;box-sizing:border-box}.bc-f input[disabled]{background:#F1F5F9;color:#94A3B8}'+
+ '.bc-f{display:block;min-width:0}.bc-f>span{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}.bc-f>span.err{color:#B42318;margin:4px 0 0}.bc-f input,.bc-f textarea,.bc-f select{width:100%;box-sizing:border-box}.bc-f input[disabled]{background:#F1F5F9;color:#94A3B8}'+
  '.bc-lk{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:6px;align-items:center;width:100%;min-height:36px;border:1px solid #CBD5E1;border-radius:8px;padding:6px 10px;background:#fff;font-size:13px;color:#0F172A}.bc-lk .p{color:#94A3B8;flex:1;min-width:0}.bc-lk .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bc-lk:focus-visible{outline:2px solid #2563EB}.bc-lk[disabled]{background:#F1F5F9;cursor:not-allowed;color:#94A3B8}'+
  '.bc-seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:#F1F5F9;border-radius:10px;padding:3px}.bc-seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:#475569}.bc-seg button.on{background:#fff;color:#1D4ED8;box-shadow:0 1px 2px rgba(15,23,42,.12)}.bc-seg button:focus-visible{outline:2px solid #2563EB}'+
  '.bc-sw{all:unset;cursor:pointer;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;color:#334155}.bc-sw i{width:34px;height:20px;border-radius:999px;background:#CBD5E1;position:relative;flex:none}.bc-sw i:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}.bc-sw.on i{background:#2563EB}.bc-sw.on i:after{left:16px}.bc-sw:focus-visible{outline:2px solid #2563EB}'+
@@ -216,11 +216,11 @@
  const guestSub=()=>{const v=W.sub.v,e=W.sub.e,f=(k,l,req,max,o={})=>'<label class="bc-f"><span>'+esc(l)+(req?' *':'')+'</span><input data-recinp="bcsub" data-k="'+k+'" value="'+esc(v[k]||'')+'"'+(max?' maxlength="'+max+'"':'')+(o.num?' inputmode="numeric"':'')+'>'+(e[k]?'<span class="err" style="font-size:11.5px">'+esc(e[k])+'</span>':'')+'</label>';
   const d=(k,l)=>'<label class="bc-f"><span>'+esc(l)+'</span><input type="date" data-recinp="bcsub" data-k="'+k+'" value="'+esc(v[k]||'')+'"></label>';
   return subFrame(520,'Guest',W.sub.i<0?'Add Guest':'Edit Guest',"Guest data for tickets and hotel",'<div class="bc-g">'+f('guest_name','Name',1,100)+f('guest_ktp','KTP',1,20,{num:1})+f('guest_phone','Phone',1,20)+
-   '<label class="bc-f"><span>Gender</span><select data-recinp="bcsub" data-k="guest_gender"><option value="">- None -</option><option value="L"'+(v.guest_gender==='L'?' selected':'')+'>Laki-laki</option><option value="P"'+(v.guest_gender==='P'?' selected':'')+'>Perempuan</option></select></label>'+
+   '<label class="bc-f"><span>Gender</span><select data-recinp="bcsub" data-k="guest_gender"><option value="">- None -</option><option value="L"'+(v.guest_gender==='L'?' selected':'')+'>Male</option><option value="P"'+(v.guest_gender==='P'?' selected':'')+'>Female</option></select></label>'+
    d('guest_birth_date','Birth Date')+f('passport_number','Passport Number',0,30)+d('passport_expiry','Passport Expiry')+'</div>',W.sub.i<0?'Add':'Save Changes','bcgsave')};
  RECINP.bcsub=el=>{if(W&&W.sub){W.sub.v[el.dataset.k]=el.value;if(W.sub.e[el.dataset.k]){W.sub.e[el.dataset.k]=''}}};
  document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.recinp==='bcsub'&&W&&W.sub)W.sub.v[t.dataset.k]=t.value});
- ACT.bcgsave=()=>{const s=W.sub,v=s.v,e={};[['guest_name','Name'],['guest_ktp','KTP'],['guest_phone','Phone']].forEach(([k,l])=>{v[k]=String(v[k]||'').trim();if(!v[k])e[k]=l+' is required'});
+ ACT.bcgsave=()=>{const s=W.sub,v=s.v,e={};[['guest_name','Name'],['guest_ktp','KTP'],['guest_phone','Phone']].forEach(([k,l])=>{v[k]=String(v[k]||'').trim();if(!v[k])e[k]=l+' is required'});if(v.guest_ktp&&!/^\d{16}$/.test(v.guest_ktp))e.guest_ktp='The KTP number has 16 digits';/* as the mobile app */
   s.e=e;if(Object.keys(e).length){render();return}
   if(s.i<0){const ref='guest_'+(++W.gseq);W.guests.push(Object.assign({ref},v));W.tk.forEach(t=>t.pax.push(ref));W.ht.forEach(h=>h.pax.push(ref))}else Object.assign(W.guests[s.i],v);
   W.sub=null;render()};
@@ -266,7 +266,7 @@
 
  /* ---------- step Transport ---------- */
  const paxChips=(k,o)=>{if(!guestTrip())return '<div class="mut small" style="margin-top:8px">Traveller: '+esc(W.emp?W.emp.nama:'-')+'</div>';const cur=get(k);
-  return '<div class="bc-f w" style="margin-top:8px"><span>On this ticket *</span><div class="bc-chips">'+W.guests.map(g=>'<button type="button" class="bc-chip'+(cur.includes(g.ref)?' on':'')+'" aria-pressed="'+cur.includes(g.ref)+'" data-act="bcpax" data-id="'+esc(k+'|'+g.ref)+'">'+esc(g.guest_name)+'</button>').join('')+'</div></div>'};
+  return '<div class="bc-f w" style="margin-top:8px"><span>'+(String(k)[0]==='h'?'Guests in this hotel':'On this ticket')+' *</span><div class="bc-chips">'+W.guests.map(g=>'<button type="button" class="bc-chip'+(cur.includes(g.ref)?' on':'')+'" aria-pressed="'+cur.includes(g.ref)+'" data-act="bcpax" data-id="'+esc(k+'|'+g.ref)+'">'+esc(g.guest_name)+'</button>').join('')+'</div></div>'};
  ACT.bcpax=id=>{const i=id.lastIndexOf('|'),k=id.slice(0,i),r=id.slice(i+1),a=get(k);const j=a.indexOf(r);j<0?a.push(r):a.splice(j,1);render()};
  const typeOpts=noAir=>(T().transport_types||[]).filter(x=>!noAir||x.kode!=='AIRPLANE').map(x=>[x.kode,x.nama]);
  const placeFields=(i,t,l)=>{const k='tk.'+i,w=winOf(t.leg),word=place(t.type),fromC=l.from;
@@ -343,7 +343,7 @@
  const checkHotel=()=>{const E={};let first='';const fail=(k,m)=>{if(!E[k])E[k]=m;if(!first)first=m};
   W.ht.forEach((h,i)=>{const k='ht'+i,w=winOf(h.leg),l=W.legs[h.leg];
    if(W.route==='multi'&&!nightLegs().includes(h.leg))return fail(k,'Pick the trip for this hotel');
-   if(h.partner&&!h.hotel)return fail(k,'Pick the hotel (the city may have changed)');if(!h.partner&&!String(h.other||'').trim())return fail(k,'Type the hotel name');
+   if(h.partner&&!h.hotel)return fail(k,'Pick the hotel');if(!h.partner&&!String(h.other||'').trim())return fail(k,'Type the hotel name');
    if(!h.ci||!h.co||h.co<=h.ci)return fail(k,'Check-out must be after check-in');
    if(h.ci<w.from||h.co>w.to)return fail(k,'This stay must end by '+dShort(w.to)+', when the next part of the trip starts');
    const o=W.ht.findIndex((x,j)=>j<i&&x.ci<h.co&&h.ci<x.co&&x.pax.some(r=>h.pax.includes(r)));if(o>=0)return fail(k,'These nights overlap with hotel '+(o+1));
@@ -450,7 +450,7 @@
     inp('otext','Origin',{req:1,max:255})+inp('dtext','Destination',{req:1,max:255});
    b+=lk('op','Operator Requested','rop',{w:1})}
   else{b+=lk('hotel','Hotel ('+W.cto.nama+')','rhotel',{w:1})+inp('other','Other Hotel (if not in the list)',{max:255,w:1,dis:!!v.hotel})+inp('ci','Check-in',{type:'date',req:1})+inp('co','Check-out',{type:'date',req:1})+
-   inp('rooms','Jumlah Kamar',{req:1,max:2})+'<label class="bc-f"><span>Breakfast Requested</span><select data-recinp="bcsub" data-k="bf"><option value="">- None -</option><option value="1"'+(v.bf==='1'?' selected':'')+'>Yes</option><option value="0"'+(v.bf==='0'?' selected':'')+'>No</option></select></label>'}
+   inp('rooms','Rooms',{req:1,max:2})+'<label class="bc-f"><span>Breakfast Requested</span><select data-recinp="bcsub" data-k="bf"><option value="">- None -</option><option value="1"'+(v.bf==='1'?' selected':'')+'>Yes</option><option value="0"'+(v.bf==='0'?' selected':'')+'>No</option></select></label>'}
   b+='<div class="bc-f w"><span>Passengers *</span><div class="bc-chips">'+cpax().map(r=>'<button type="button" class="bc-chip'+(v.pax.includes(r)?' on':'')+'" aria-pressed="'+v.pax.includes(r)+'" data-act="bcrpax" data-id="'+esc(r)+'">'+esc(cName(r))+'</button>').join('')+'</div>'+err('pax')+'</div>';
   b+='<label class="bc-f w"><span>Note</span><textarea data-recinp="bcsub" data-k="desc" rows="2">'+esc(v.desc||'')+'</textarea></label></div>';
   return subFrame(620,'Itinerary',(W.sub.i<0?'Add ':'Edit ')+(t?'Transport':'Hotel'),route,b,W.sub.i<0?'Add':'Save Changes','bcrsave')};
@@ -465,7 +465,7 @@
  ACT.bcrsave=()=>{const s=W.sub,v=s.v,e={};
   if(v.k==='t'){if(!v.dep)e.dep='Departure is required';if(usesLoc(v.type)){if(!v.oloc)e.oloc='Please select Origin';if(!v.dloc)e.dloc='Please select Destination'}else{if(!String(v.otext||'').trim())e.otext='Origin is required';if(!String(v.dtext||'').trim())e.dtext='Destination is required'}}
   else{if(!v.hotel&&!String(v.other||'').trim())e.other='Pick a hotel or fill in another hotel';if(!v.ci)e.ci='Check-in is required';if(!v.co)e.co='Check-out is required';else if(v.ci&&v.co<=v.ci)e.co='Check-out must be after check-in';
-   const n=+v.rooms;if(!/^\d{1,2}$/.test(String(v.rooms||'').trim())||n<1||n>50)e.rooms='Jumlah Kamar must be 1 to 50'}
+   const n=+v.rooms;if(!/^\d{1,2}$/.test(String(v.rooms||'').trim())||n<1||n>50)e.rooms='Rooms must be 1 to 50'}
   s.e=e;if(Object.keys(e).length){render();return}
   if(!v.pax.length){toast('Select at least one passenger','err');return}
   if(s.i<0)W.rows.push(v);else W.rows[s.i]=v;W.sub=null;render()};

@@ -211,11 +211,13 @@ ACT.xltprev=()=>{const P=xp(XLT),e=(DB[SRVPDC]||[]).find(x=>x.nik===P.e);if(!e)r
 /* Training History: the plan is picked from the approved or closed Training Plans (QA A6, the user 11-12-2026); the server keeps
    the id of the plan in plan_no and refuses another one. Plans that cannot be read (no access) leave the field as it was. */
 {const TH='/training_record',TPK='/__training_plan_pick';
- const withPlans=fn=>async(...a)=>{const r=(a[1]&&a[1].dataset&&a[1].dataset.r)||a[0],m=XMOD[TH];
-  if(r===TH&&m&&m.fields&&m.fields.plan_no){try{const rows=await srvAll('modules/records?collection='+encodeURIComponent('/training_plan'));
-    DB[TPK]=(rows||[]).filter(x=>['Approved','Closed'].includes(x.status)).map(x=>({__k:String(x.id),nama:(x.data.title||'Plan '+x.id)+' · '+(x.data.start_date||'')+(x.status==='Closed'?' (closed)':'')}));
-    m.fields.plan_no=Object.assign({},m.fields.plan_no,{type:'ref',ref:TPK,label:'Training Plan'})}catch(e){}}
-  return fn(...a)};
+ /* srvKeep: the list is a helper of the screen, not a change to send (it showed "Not saved" when the menu was left, 17-12-2026) */
+ const readPlans=async()=>{const m=XMOD[TH];if(!m||!m.fields||!m.fields.plan_no)return;try{const rows=await srvAll('modules/records?collection='+encodeURIComponent('/training_plan'));
+    DB[TPK]=(rows||[]).filter(x=>['Approved','Closed'].includes(x.status)).map(x=>({__k:String(x.id),nama:(x.data.title||'Plan '+x.id)+' · '+dfmt(x.data.start_date||'')+(x.status==='Closed'?' (closed)':'')}));srvKeep(TPK);
+    m.fields.plan_no=Object.assign({},m.fields.plan_no,{type:'ref',ref:TPK,label:'Training Plan'})}catch(e){}};
+ const withPlans=fn=>async(...a)=>{const r=(a[1]&&a[1].dataset&&a[1].dataset.r)||a[0];if(r===TH)await readPlans();return fn(...a)};
+ /* the list shows the name of the plan too, not only its number */
+ const _goTH=go;go=function(r){if(r===TH)readPlans().then(()=>{if(S.v===TH&&!XFM.on&&!S.modal)render()});return _goTH.apply(this,arguments)};
  ACT.xmadd=withPlans(ACT.xmadd);ACT.xmedit=withPlans(ACT.xmedit)}
 /* ---------- Offboarding: the clearance and the exit interview of a leaving employee ----------
    Made by the server when a termination is posted (the user, 04-12-2026); the pages are further below. */

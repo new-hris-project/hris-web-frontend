@@ -125,7 +125,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    e=>{if(me!==P.rq)return;P.err=e.message||'Something went wrong. Try again.';if(!silent)P.res=null}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===r)render()}})};
  window.btReload=(r,silent)=>load(r||S.v,silent);
  /* a screen opened again (another menu, or the requester/manager acted meanwhile) reloads its list and queue counts quietly */
- const BTSTALE={};window.addEventListener('hashchange',()=>{BTSTALE[BTREQ]=BTSTALE[BTOM]=1});
+ const BTSTALE={};onRoute(()=>[BTREQ,BTOM].forEach(r=>{if(r!==S.v)BTSTALE[r]=1}));
  const fresh=r=>{const P=st(r);if(BTSTALE[r]&&P.res&&!P.busy&&P.tab!=='real'){BTSTALE[r]=0;load(r,1)}else{if(BTSTALE[r]&&!P.res&&!P.busy)P.err='';BTSTALE[r]=0}};
  const refetch=(r,chk)=>{const P=st(r);P.page=1;P.chk=chk?1:0;load(r)};
  const dateLabel=P=>{if(!P.from)return '';if(P.rng==='week')return 'Next 7 days';if(P.rng==='month')return 'This month';const y=new Date().getFullYear();
@@ -309,7 +309,7 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
   const q='type='+P.type+'&status='+P.st+'&page='+P.page+'&limit='+P.limit+(P.text?'&text='+enc(P.text):'')+(P.from&&P.to?'&from='+P.from+'&to='+P.to:'');
   btApi('GET','dinas_realization?'+q).then(j=>{if(me===P.rq){P.res=j;P.err=''}},e=>{if(me===P.rq){P.err=e.message||'Something went wrong. Try again.';P.res=null}}).finally(()=>{if(me===P.rq){P.busy=0;if(S.v===BTOM)render()}})};
  /* a failed load is tried again when the menu is opened again */
- window.addEventListener('hashchange',()=>{const P=RS();if(!P.res&&!P.busy)P.err=''});
+ onRoute(()=>{const P=RS();if(!P.res&&!P.busy)P.err=''});
  window.btRealOpen=()=>{rload();counts()};
  /* from a finished booking: the Realization tab with only the lines of that trip */
  window.btRealFor=(type,id)=>{const P=RS();Object.assign(P,{type,st:'pending',text:id,from:'',to:'',page:1,res:null});ACT.bttab('real')};
@@ -409,5 +409,5 @@ const btOops=e=>toast('Oops! Something went wrong. '+esc(e&&e.message||e),'err')
    if(r===BTREQ)return reqView();if(r===BTOM){if(!xp(BTOM)._c){xp(BTOM)._c=1;counts()}return omView()}}return _page100.apply(this,arguments)}}
 
 /* a reason dialog (showOmRejectReasonDialog): o={t,sub,ok,go(reason) → promise} */
-function btReason(o){window.recForm({t:o.t,sub:o.sub,w:460,ok:o.ok,back:o.back,F:[{k:'reason',l:o.label||'Alasan',t:'area',rows:4,req:1,msg:(o.label||'Alasan')+' is required',ph:'Contoh: Dokumen tidak lengkap',w:1}],
+function btReason(o){window.recForm({t:o.t,sub:o.sub,w:460,ok:o.ok,back:o.back,F:[{k:'reason',l:o.label||'Reason',t:'area',rows:4,req:1,msg:(o.label||'Reason')+' is required',ph:'Contoh: Dokumen tidak lengkap',w:1}],
  go:async b=>{const r=await o.go(String(b.reason||'').trim());if(o.back){setTimeout(()=>{S.modal=o.back;render()},0)}return Object.assign({silent:1},r||{})},after:o.after})}
