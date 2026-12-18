@@ -16,6 +16,8 @@ L(MIG,{t:'mig37',ti:'Data Migration',c:'',f:''});LIVE.add(MIG);
  const leaf=(l,r)=>{const n=IDX_R[r]||{l,r};n.l=l;return n},take=r=>{const n=IDX_R[r];if(!n)return;(IDX[r]||[]).slice(0,-1).forEach(g=>{if(g.k)g.k=g.k.filter(x=>x!==n)})};
  ['/uat_data','/employee_location_history'].forEach(take);
  const mod={g:'mig',l:'Data Migration',i:'up',k:[{g:'mig-a',l:'Migration',k:[leaf('Migration Checklist',MIG),leaf('Backup & Environment','/uat_data'),leaf('Work Location History','/employee_location_history')]}]};
+ /* U-02: the module overview /module/mig needs its own route like the other modules (13-crystal builds them before this module exists) */
+ TOPS.push(mod);MODDESC.mig='Load the first data of a new implementation: checklist, backup and work location history.';L('/module/mig',{t:'mhome',ti:mod.l,mod:'mig'});IDX['/module/mig']=[mod];LIVE.add('/module/mig');
  sys.k.push(mod);const at=NAV.indexOf(sys.k[sys.k.length-2]);NAV.splice(at<0?NAV.length:at+1,0,mod);
  (function walk(list,path){list.forEach(n=>{if(n.sec)return;if(!n.k){n.top=path[0]||n;IDX[n.r]=path.concat([n]);IDX_R[n.r]=n;if(!LEAVES.includes(n))LEAVES.push(n);return}IDX['g:'+n.g]=path.concat([n]);walk(n.k,path.concat([n]))})})([mod],[])})();
 /* hidden after go-live: only an Administrator keeps it */
