@@ -122,3 +122,47 @@ Modul baru `lib/redesign/modules/mobil_pool/` (model, service, controller, scree
 - Jalankan 2 file SQL di atas (urut: master dulu).
 - Isi master Mobil Pool per lokasi.
 - User Group OM: Approve di menu Mobil Pool Request (juga untuk penerima email), Add/Edit/Delete di master Mobil Pool untuk yang mengelola mobil.
+
+## Uji ulang di layar (18-12-2026 siang, permintaan pengguna)
+
+Diuji di layar: HRIS 3390 (uatadmin = OM) dan ESS web 8214 ukuran HP 412x892 (PUTRA untuk menu Mobil Pool, NADIA untuk pengajuan dari trip). Skema DB tidak berubah.
+
+### Temuan dan perbaikan
+
+| # | Sebelum | Sesudah | File |
+|---|---|---|---|
+| U1 | Cari "medan" di master Mobil Pool tidak menemukan mobil Medan (lokasi tidak ikut dicari) | Cari juga kode dan nama lokasi | backend `MobilPoolController::master_list` |
+| U2 | Angka tab status (Waiting/Approved/…) mengabaikan filter lokasi, tanggal, cari (mis. filter Medan: Approved 5, isi 2) | Angka tab mengikuti filter lain | backend `MobilPoolController::list` |
+| U3 | Mobile: pesan "jam mulai sudah lewat" tetap tampil setelah tanggal diganti; begitu juga pesan jumlah mobil setelah lokasi diganti dan jam akhir setelah jam mulai diganti | Pesan yang bergantung pada isian lain dihapus saat isian itu berubah | mobile `screen_mobil_pool.dart` |
+| U4 | Kartu: label "Cars requested" turun 2 baris | "Cars: 2 requested" (id "Mobil: 2 diminta"), satu baris | mobile `screen_mobil_pool.dart`, `id.dart` |
+| U5 | Disetujui/ditolak OM hanya push ke HP; **tidak masuk daftar Notifikasi** mobile | Masuk daftar Notifikasi + push; ketuk = buka trip (pengajuan dari trip) atau menu Mobil Pool | api-ess `HrisPushController::push` (`inbox`), backend `MobilPoolController::tell` |
+| U6 | Dialog Process OM = pop-up tengah | Panel dari kanan (permintaan pengguna). Dialog alasan Reject tetap pop-up tengah (aturan keputusan 12-12) | FE `233`, `105` (`data-side`) |
+
+### Matriks uji ulang
+
+| # | Uji | Hasil |
+|---|---|---|
+| R1 | Master: simpan kosong, plat ganda (spasi/huruf kecil), kode ganda, lokasi kosong, Kode terkunci saat Edit | ditolak dengan pesan yang benar |
+| R2 | Master: mobil baru Inactive (MP005) | tidak muncul di pilihan pengajuan maupun Process |
+| R3 | Master: nonaktifkan / hapus mobil yang sudah dipakai | ditolak, disarankan Inactive |
+| R4 | Menu Mobil Pool (PUTRA): kirim kosong, lokasi hanya yang punya mobil, tanggal lampau mati, jam lewat, jam akhir ≤ mulai, mobil > jumlah lokasi | semua ditandai / ditolak; server juga menolak |
+| R5 | Menu: kirim #9, batal #10 (konfirmasi), tolak #11 oleh OM | status, alasan, mobil tampil di kartu |
+| R6 | Trip belum disetujui (NADIA, DNS/2026/12/00045): Transport › Request Mobil Pool | lokasi awal = PO2 Medan Office (kota tujuan), tanggal hanya 20-22 Jan, subjudul "diproses setelah trip disetujui", kartu "Sent to Office Management when the trip is approved" |
+| R7 | OM belum melihat #12 sebelum trip disetujui | benar; muncul setelah TEGUH menyetujui trip |
+| R8 | Process #12: batas 1 mobil, deskripsi driver, Approve | mobil kedua terkunci; kartu trip menampilkan mobil + driver |
+| R9 | Mobil bentrok jam | #2 08-12 mengunci MP001; #4 09-15 tidak bentrok dengan 08-09 |
+| R10 | Notifikasi disetujui (#13) dan ditolak (#15, dari menu) | masuk daftar Notifikasi; ketuk membuka trip / menu Mobil Pool |
+| R11 | Trip 00045 dibatalkan (NADIA ajukan, TEGUH setujui) | #12, #13, #14 Canceled di HRIS dan mobile; tombol Request Mobil Pool hilang; mobil tidak terkunci lagi |
+| R12 | Process dari panel kanan → Reject → Back | kembali ke panel |
+| R13 | Test: `BusinessTripTest` 8 OK, api-ess `HrisOnBehalfTest` + `HrisAccessTest` 10 OK, `flutter analyze` bersih, `flutter test` 243 OK | lolos |
+
+Data uji tambahan: trip NADIA DNS/2026/12/00045 (dibatalkan), pengajuan #9–#15. Trip 00046 (WINDA) dan 00047 (DEWI) tidak sengaja terbuat saat menyiapkan data, langsung dibatalkan lewat alur resmi (atasan menyetujui pembatalan; akun ESS uji atasan WINDA = CANDRA SANTOSO UAT 9975226455 dibuat untuk itu).
+
+### Perubahan kontrak (tambahan)
+
+- api-ess `POST hris/push` (server ke server): field opsional `inbox` (bool) dan `by` (NIK pengirim). `inbox: true` = baris di daftar Notifikasi karyawan (`notification`, konteks `data.context` / `data.context_id`) + push, jawaban `{data: {id, recipients, push}}`. Tanpa `inbox` sama seperti sebelumnya (push saja). Tidak ada kolom baru.
+- FE `105`: `.md` dengan `data-side="1"` tetap panel kanan walaupun punya tombol Approve/Reject.
+
+### Masih terbuka (pertanyaan untuk pengguna)
+
+- Deskripsi mobil (driver, nomor HP) saat Approve masih opsional. Bila wajib, mohon dikabari.

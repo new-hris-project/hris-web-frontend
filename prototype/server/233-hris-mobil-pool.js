@@ -45,7 +45,7 @@
  ACT.mpref=()=>load();
  const _go233=go;go=function(r){if(r===MP)xp(MP).st='';return _go233.apply(this,arguments)};
 
- /* the request: details, and for a waiting one the cars of its location (Approve) or Reject. A centre pop-up (a decision, 12-12-2026) */
+ /* the request: details, and for a waiting one the cars of its location (Approve) or Reject. A side panel even with Approve / Reject (the user, 18-12-2026); the Reject reason stays a centre pop-up */
  const fact=(l,v)=>'<div><div class="mut small">'+esc(l)+'</div><div style="font-weight:600;margin-top:2px">'+v+'</div></div>';
  ACT.mpopen=i=>{const x=((P0().res||{}).data||[])[+i];if(!x)return;const can=x.status==='pending'&&xBtn(MP,'Approve');
   const M={k:'mpp',x,can,cars:null,pick:{},err:''};openModal(M);
@@ -64,7 +64,7 @@
      return '<div class="card" style="padding:10px 12px;'+(on?'border-color:#93C5FD;background:#F8FBFF':'')+'"><label style="display:flex;gap:10px;align-items:center;'+(busy?'opacity:.6':'')+'"><input type="checkbox" data-chg="mppick" value="'+esc(c.kode)+'"'+(on?' checked':'')+(busy||full?' disabled':'')+'>'+
       '<span style="flex:1"><b>'+esc(c.plat_nomor)+'</b> <span class="mut small">'+esc(c.tipe_kendaraan)+'</span>'+(busy?'<div class="small" style="color:#B45309">Used by request #'+busy.id+', '+esc(busy.jam_mulai+' - '+busy.jam_selesai)+'</div>':'')+'</span></label>'+
       (on?'<label class="lbl" style="margin-top:8px"><span>Description</span><input data-recinp="mpdesc" data-k="'+esc(c.kode)+'" maxlength="500" placeholder="e.g. Driver Budi, 0812 3456 7890" value="'+esc(M.pick[c.kode])+'"></label>':'')+'</div>'}).join('')+'</div>')}
-  return '<div class="ov c" data-close="1"><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(680px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">Mobil Pool request #'+x.id+'</h2>'+
+  return '<div class="ov c" data-close="1"><div class="md" data-side="1" role="dialog" aria-modal="true" aria-labelledby="mdt" style="width:min(680px,100%)"><div class="mh"><h2 style="font-size:18px;font-weight:700" id="mdt">Mobil Pool request #'+x.id+'</h2>'+
    '<div style="margin-top:12px">'+head+'</div>'+body+(M.err?'<div class="err" role="alert" style="margin-top:10px">'+esc(M.err)+'</div>':'')+'</div>'+
    '<div class="mf">'+B(M.can?'Cancel':'Close','mclose')+(M.can?B('Reject','mprej',{d:1})+B('Approve','mpok',{p:1,i:'check',dis:!Object.keys(M.pick).length}):'')+'</div></div></div>'};
  CHG.mppick=el=>{const M=S.modal;if(!M||M.k!=='mpp')return;if(el.checked)M.pick[el.value]=M.pick[el.value]||'';else delete M.pick[el.value];M.err='';render()};
