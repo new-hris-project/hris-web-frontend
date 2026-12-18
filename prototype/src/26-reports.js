@@ -1,6 +1,9 @@
 /* The PPh item (1721-A1) of a salary item: from the PPh Templates (PPh Template · PPh Items, the only place since 15-12-2026);
  * the item master field only when no template has a list (the offline prototype). */
-function pphNoOf(code){code=String(code||'').toUpperCase();let any=false;for(const t of (DB['/pph_template']||[])){if(t.status==='Inactive'||t.aktif==='Inactive')continue;const v=String(t.pph_items||'').trim();if(!v)continue;any=true;if(/^NONE$/i.test(v))continue;
+/* U-05 speed (18-12-2026): the answer per code is kept until the next drawing or another template list (e-Bupot A1 asked it 100,000 times) */
+let PPHNO={a:null,m:new Map()};const _render26p=render;render=function(){PPHNO.a=null;return _render26p.apply(this,arguments)};
+function pphNoOf(code){code=String(code||'').toUpperCase();const T=DB['/pph_template'];if(PPHNO.a!==T)PPHNO={a:T,m:new Map()};if(PPHNO.m.has(code))return PPHNO.m.get(code);const r=pphNoOf0(code);PPHNO.m.set(code,r);return r}
+function pphNoOf0(code){let any=false;for(const t of (DB['/pph_template']||[])){if(t.status==='Inactive'||t.aktif==='Inactive')continue;const v=String(t.pph_items||'').trim();if(!v)continue;any=true;if(/^NONE$/i.test(v))continue;
  for(const x of v.split(/[,\s]+/)){const [c,n]=x.split(':');if(String(c||'').trim().toUpperCase()===code&&n)return String(n).trim().padStart(2,'0')}}
  return any?'':String((refFind('/komponen_gaji',code)||{}).kode_komponen_pph||'')}
 /* ===== Payroll & tax reports: Salary Slip, Salary Analysis (employee detail), THR Analysis,
@@ -45,11 +48,19 @@ function payLines(x){const c=x.calc||{},gross=+c.gross||(+c.basic||+x.upah||0),j
  return {inc,ded,non,ti,td,tn,thp,thpUpah:thp-varAmt,thpNon:varAmt-ik,thpIk:ik,jkk,jht,jpE,bruto:+c.bruto||ti,rate:+c.rate||0,ptkp:c.ptkp||ptkpOf(x.nik)}}
 /* employee by Employee ID through an index per employee list (rebuilt when the list or its length changes; a hit is checked against the list), not a scan of 19,000 employees per call: Loan Monthly froze for 2 minutes (UI crawl 13-12-2026) */
 const EMPIX=new WeakMap();
-const empAny=nik=>{const A=DB['/personal_data_center']||[];let X=EMPIX.get(A);if(!X||X.n!==A.length){const m=new Map();A.forEach((e,i)=>{if(e&&!m.has(e.nik))m.set(e.nik,i)});X={n:A.length,m};EMPIX.set(A,X)}
+/* U-05 speed: a stand-in row of a month not read yet (a function, see xStub) is no Employee ID, so it is not searched in the whole list */
+const empAny=nik=>{if(typeof nik==='function'||(typeof nik==='object'&&nik!==null))return {};const A=DB['/personal_data_center']||[];let X=EMPIX.get(A);if(!X||X.n!==A.length){const m=new Map();A.forEach((e,i)=>{if(e&&!m.has(e.nik))m.set(e.nik,i)});X={n:A.length,m};EMPIX.set(A,X)}
  const i=X.m.get(nik);if(i!==undefined&&A[i]&&A[i].nik===nik)return A[i];const e=A.find(e=>e&&e.nik===nik);if(e)EMPIX.delete(A);return e||{}};
-const idNo=e=>{const c=((pmX(e.nik)||{}).idcard||[]).find(z=>/KTP/.test(z.tipe));return String((c&&c.no)||e.no_ktp||e.nik_ktp||e.npwp||'').replace(/\D/g,'')};
+/* a row without an Employee ID (a stand-in row of a month not read yet, see xStub) has no identity card: it is not searched among
+ * 19,000 employees for each row (U-05, 18-12-2026) */
+const idNo=e=>{const none=e.nik==null||e.nik===''||typeof e.nik==='function',c=(((none?null:pmX(e.nik))||{}).idcard||[]).find(z=>/KTP/.test(z.tipe));return String((c&&c.no)||e.no_ktp||e.nik_ktp||e.npwp||'').replace(/\D/g,'')};
 /* the KPP of the employee on a date (default: the latest); an employee without a KPP record gets no name (it matched the first KPP before, 09-12-2026) */
-const kppOf=(nik,at)=>{const R=(DB['/employee_kpp']||[]).filter(x=>x.nik===nik&&(!at||!x.start_date||String(x.start_date)<=String(at))).sort((a,b)=>String(b.start_date).localeCompare(a.start_date));const k=R[0]&&R[0].mapped_kpp;const m=k?refRows('/kpp').find(x=>x.kode===k||x.kode_kpp===k):null;return {code:k||'',name:m?(m.nama||m.nama_kpp||''):''}};
+/* U-05 speed (18-12-2026): the rows of /employee_kpp per Employee ID, made once per list (and again on every drawing), so a
+ * report of every employee does not walk the whole list for each row (PPh 21 Recap: 40k rows x 19k KPP rows). Same rows, same order. */
+const KPPIX={a:null,n:-1,m:null};
+const kppRowsOf=nik=>{const A=DB['/employee_kpp']||[];if(KPPIX.a!==A||KPPIX.n!==A.length){const m=new Map();A.forEach(x=>{const l=m.get(x.nik);l?l.push(x):m.set(x.nik,[x])});KPPIX.a=A;KPPIX.n=A.length;KPPIX.m=m}return KPPIX.m.get(nik)||[]};
+const _render26k=render;render=function(){KPPIX.a=null;return _render26k.apply(this,arguments)};
+const kppOf=(nik,at)=>{const R=kppRowsOf(nik).filter(x=>(!at||!x.start_date||String(x.start_date)<=String(at))).sort((a,b)=>String(b.start_date).localeCompare(a.start_date));const k=R[0]&&R[0].mapped_kpp;const m=k?refRows('/kpp').find(x=>x.kode===k||x.kode_kpp===k):null;return {code:k||'',name:m?(m.nama||m.nama_kpp||''):''}};
 const postedRuns=()=>(DB.payruns||[]).filter(r=>r.rows.some(x=>x.is_posted==='Yes')).sort((a,b)=>b.period.localeCompare(a.period));
 const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const perLabel=p=>MONTHS_EN[+p.slice(5,7)-1]+' '+p.slice(0,4);
@@ -177,15 +188,18 @@ function kppMoveSeed(){const K=DB['/employee_kpp'];if(!K||K.some(x=>x.reason==='
  K.push(Object.assign({},a,{id:Math.max(...K.map(x=>x.id))+1,start_date:'2026-07-01',mapped_kpp:other.kode||other.kode_kpp||'327.8-7031',reason:'KPP move',created_at:'2026-07-01 08:00',created_by:'System'}))}
 const _load26b=load;load=function(){const r=_load26b.apply(this,arguments);if(r)kppMoveSeed();return r};
 const _seedAll26b=seedAll;seedAll=function(){const r=_seedAll26b.apply(this,arguments);kppMoveSeed();return r};
+/* U-05 speed (18-12-2026): the rows of a payroll month per Employee ID (in the order of the month), made once per drawing */
+let NIKROWS=new WeakMap();const _render26n=render;render=function(){NIKROWS=new WeakMap();return _render26n.apply(this,arguments)};
+const rowsOfNik=(rows,nik)=>{let m=NIKROWS.get(rows);if(!m){m=new Map();rows.forEach(z=>{const l=m.get(z.nik);l?l.push(z):m.set(z.nik,[z])});NIKROWS.set(rows,m)}return m.get(nik)||[]};
 function a1Cases(P){const y=P.yr||'2026',out=[],T=(DB['/employee_termination']||[]).filter(t=>String(t.tanggal_efektif||'').startsWith(y)&&(P.prev?t.status!=='Canceled'&&t.status!=='Cancelled'&&t.status!=='Rejected':['Posted','Approved'].includes(t.status)));
  T.forEach(t=>{const e=empAny(t.nik);if(!e.nik)return;const ms=String(e.tanggal_bergabung||'').startsWith(y)?+e.tanggal_bergabung.slice(5,7):1;out.push({kind:'Resign',e,code:t.kode_terminasi||'',m1:ms,m2:+t.tanggal_efektif.slice(5,7),note:(t.status==='Posted'?'':'Preview — termination '+t.status+'. ')+(refFind('/__terminasi',t.kode_terminasi)||{nama:t.kode_terminasi||''}).nama})});
- const K=DB['/employee_kpp']||[];[...new Set(K.map(k=>k.nik))].forEach(nik=>{const R=K.filter(k=>k.nik===nik).sort((a,b)=>String(a.start_date).localeCompare(b.start_date));for(let i=1;i<R.length;i++){if(!String(R[i].start_date).startsWith(y)||R[i].mapped_kpp===R[i-1].mapped_kpp)continue;const e=empAny(nik);if(!e.nik)continue;const m2=+R[i].start_date.slice(5,7)-1;if(m2<1)continue;out.push({kind:'KPP move',e,m1:String(R[i-1].start_date).startsWith(y)?+R[i-1].start_date.slice(5,7):1,m2,note:'KPP '+R[i-1].mapped_kpp+' → '+R[i].mapped_kpp+' from '+dfmt(R[i].start_date)})}});
+ const K=DB['/employee_kpp']||[];[...new Set(K.map(k=>k.nik))].forEach(nik=>{const R=kppRowsOf(nik).slice().sort((a,b)=>String(a.start_date).localeCompare(b.start_date));for(let i=1;i<R.length;i++){if(!String(R[i].start_date).startsWith(y)||R[i].mapped_kpp===R[i-1].mapped_kpp)continue;const e=empAny(nik);if(!e.nik)continue;const m2=+R[i].start_date.slice(5,7)-1;if(m2<1)continue;out.push({kind:'KPP move',e,m1:String(R[i-1].start_date).startsWith(y)?+R[i-1].start_date.slice(5,7):1,m2,note:'KPP '+R[i-1].mapped_kpp+' → '+R[i].mapped_kpp+' from '+dfmt(R[i].start_date)})}});
  return out.filter(c=>!P.co||c.e.kode_perusahaan===P.co).map(c=>{const y=P.yr||'2026',per=[];for(let m=c.m1;m<=c.m2;m++)per.push(y+'-'+String(m).padStart(2,'0'));
   let gaji=0,tpph=0,tunj=0,hon=0,asur=0,nat=0,iuran=0,thr=0,months=0;const it=pphNoOf;
   const put=(code,amt,ded)=>{const k=it(code);if(k==='10'){if(ded)iuran+=amt;return}const v=ded?-amt:amt;if(ded&&!k)return;
    if(k==='01')gaji+=v;else if(k==='02')tpph+=v;else if(k==='04')hon+=v;else if(k==='05')asur+=v;else if(k==='06')nat+=v;else if(k==='07')thr+=v;else tunj+=v};
-  per.forEach(p=>{const run=(DB.payruns||[]).find(r=>r.period===p),x=run&&run.rows.find(z=>z.nik===c.e.nik&&z.is_posted==='Yes');if(x){const l=payLines(x);months++;l.inc.forEach(z=>put(z.code,+z.amt||0,false));l.ded.forEach(z=>put(z.code,+z.amt||0,true))}
-   (DB.thr||[]).filter(r=>r.period===p).forEach(r=>r.rows.filter(z=>z.nik===c.e.nik&&z.is_posted==='Yes').forEach(z=>{thr+=+z.upah||0}))});
+  per.forEach(p=>{const run=(DB.payruns||[]).find(r=>r.period===p),x=run&&rowsOfNik(run.rows,c.e.nik).find(z=>z.is_posted==='Yes');if(x){const l=payLines(x);months++;l.inc.forEach(z=>put(z.code,+z.amt||0,false));l.ded.forEach(z=>put(z.code,+z.amt||0,true))}
+   (DB.thr||[]).filter(r=>r.period===p).forEach(r=>rowsOfNik(r.rows,c.e.nik).filter(z=>z.is_posted==='Yes').forEach(z=>{thr+=+z.upah||0}))});
   const tm=c.code?refFind('/__terminasi',c.code)||{}:{},ann=c.kind==='Resign'&&(/^(MD|WNA)$/i.test(c.code)||/meninggal|kewarganegaraan/i.test(tm.nama||''));
   return Object.assign(c,{gaji,tpph,tunj,hon,asur,nat,iuran,thr,months,status:ann?'Annualized':c.m1===1&&c.m2===12?'FullYear':'PartialYear',nik16:idNo(c.e),ptkp:ptkpOf(c.e.nik),pos:c.e.posisi||'',foreign:c.e.kewarganegaraan&&!/indonesia|wni/i.test(c.e.kewarganegaraan)})})}
 V.bpa1=route=>{const P=pst(route);P.yr=P.yr||'2026';const R=a1Cases(P),N_=npwpOf(P);

@@ -16,13 +16,14 @@ async function xclLoad(p,light){const per=p.per,end=xMonthEnd(per),d={};
  const runs=await xTry(()=>sapi('GET','payroll/runs?type=Salary'));d.runs=runs;
  d.run=runs.ok?(runs.v||[]).find(r=>r.period===per)||null:null;
  const jobs=[
-  xTry(()=>sapi('GET','payroll/candidates?period='+per)).then(x=>d.cand=x),
   xTry(()=>sapi('GET','new-employees?counts=1&limit=1')).then(x=>d.ne=x),
   xTry(()=>sapi('GET','data-changes')).then(x=>d.pdc=x),
-  xTry(()=>sapi('GET','payroll/final/cases')).then(x=>d.fin=x),
   xTry(()=>sapi('GET','medical/claims-payroll')).then(x=>d.med=x),
-  xTry(()=>sapi('GET','payroll/rule-check?period='+per)).then(x=>d.rc=x),
   Promise.all(XCLT.map(([t,k])=>xTry(()=>sapi('GET','transactions?type='+encodeURIComponent(t)+'&counts=1&limit=1&'+(k==='period'?'period='+per:'date_to='+end))).then(x=>[t,x]))).then(x=>d.trx=x)];
+ /* the bar of Monthly Salary (light) shows only the checks of XCLPRE: it does not read the candidates, the PPh 21 final cases and the
+  * rule check (U-05, 18-12-2026: the rule check took 10 s on every opening of Monthly Salary) */
+ if(!light)jobs.push(xTry(()=>sapi('GET','payroll/candidates?period='+per)).then(x=>d.cand=x),xTry(()=>sapi('GET','payroll/final/cases')).then(x=>d.fin=x),
+  xTry(()=>sapi('GET','payroll/rule-check?period='+per)).then(x=>d.rc=x));
  /* the counts and the results with a net of zero or less, from the server: not every result of the month (the user: per page, 09-12-2026) */
  if(d.run&&!light)jobs.push(sapi('GET','payroll/runs/'+d.run.id+'/results?summary=1').then(v=>d.res={ok:1,v},e=>d.res={ok:0,err:e.message}));
  await Promise.all(jobs);p.d=d}

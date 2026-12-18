@@ -336,7 +336,7 @@
  /* 1721-A1: the Approved months of the PPh-21 Income Master count like payroll months (the user, 11-12-2026) */
  const XIMA={};
  if(typeof a1Cases==='function'){const _a1=a1Cases;a1Cases=function(P){const R=_a1.apply(this,arguments),y=P.yr||'2026',L_=XIMA[y];if(!L_||!L_.rows)return R;
-  R.forEach(c=>{for(let m=c.m1;m<=c.m2;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p);if(run&&run.rows.some(z=>z.nik===c.e.nik&&z.is_posted==='Yes'))continue;
+  R.forEach(c=>{for(let m=c.m1;m<=c.m2;m++){const p=y+'-'+String(m).padStart(2,'0'),run=(DB.payruns||[]).find(r=>r.period===p);if(run&&rowsOfNik(run.rows,c.e.nik).some(z=>z.is_posted==='Yes'))continue;/* the rows of the employee from the index of the month (U-05) */
    const x=L_.rows.find(z=>z.no===c.e.nik&&z.period===p);if(!x)continue;const it=x.items||{},g=k=>+it[k]||0;
    c.gaji+=g('01');c.tpph+=g('02');c.tunj+=g('03');c.hon+=g('04');c.asur+=g('05');c.nat+=g('06');c.thr+=g('07');c.iuran+=g('10');c.months++;c.note=(c.note?c.note+' ':'')+'Income Master '+p+'.'}});return R}}
  if(V.bpa1){const _v=V.bpa1;V.bpa1=function(route){const y=pst(route).yr||'2026';if(!XIMA[y]){XIMA[y]={};sapi('GET','pph/income/months?year='+y).then(r=>{XIMA[y].rows=r||[]},()=>{XIMA[y].rows=[]}).then(()=>{if(S.v===route&&!S.modal)render()})}return _v.apply(this,arguments)}}

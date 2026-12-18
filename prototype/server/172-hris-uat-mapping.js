@@ -24,16 +24,21 @@
  const card172=r=>{const key=NM[r],P=pst(r),B_=refRows(r).filter(x=>(x.aktif||x.status||'Active')==='Active');if(!B_.length)return '';
   const sel=B_.some(x=>x.kode===P.nmk)?P.nmk:B_[0].kode;P.nmk=sel;const ed=canBtn(r,'Edit'),bu=B_.find(x=>x.kode===sel)||{},M=rows172(key);
   const mine=M.map((m,i)=>[m,i]).filter(([m])=>m.npp===sel);
+  /* U-05 (18-12-2026): 5 combinations a page; a BU with 24 combinations drew 10,000 check boxes (1.3 MB) on every drawing */
+  if(P.nmpgk!==sel){P.nmpgk=sel;P.nmpg=1}const pages=Math.max(1,Math.ceil(mine.length/NMPER172));P.nmpg=Math.min(Math.max(1,+P.nmpg||1),pages);const at=(P.nmpg-1)*NMPER172;
+  const pgr=pages>1?'<div class="row" style="gap:8px;align-items:center">'+B('Previous','nm172pg',{sm:1,i:'left',id:r+'|'+(P.nmpg-1),dis:P.nmpg<=1})+'<span class="small">Combinations '+(at+1)+'-'+Math.min(mine.length,at+NMPER172)+' of '+mine.length+'</span>'+B('Next','nm172pg',{sm:1,i:'right',id:r+'|'+(P.nmpg+1),dis:P.nmpg>=pages})+'</div>':'';
   const CO=refRows('/perusahaan').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]),LO=LOC172(),LV=refRows('/tingkat_jabatan').map(x=>[x.kode,x.kode+' · '+(x.nama||'')]);
   const one=([m,i],n)=>'<div class="card" style="padding:12px 16px;display:grid;gap:12px"><div class="row jb"><b>Combination '+(n+1)+'</b>'+(ed?B('Remove','nm172del',{sm:1,i:'trash',id:i}):'')+'</div>'+
    ck172('Company','co',i,CO,m.co||[],ed,'nm172')+ck172('Work Location','loc',i,LO,m.loc||[],ed,'nm172')+ck172('Payroll Location','ploc',i,LO,m.ploc||[],ed,'nm172')+ck172('Job Level','lvl',i,LV,m.lvl||[],ed,'nm172')+'</div>';
   return '<div style="margin-top:16px">'+card('Members of '+esc(bu.nama||sel),mine.length+' combination(s) · company of the BU: '+esc(bu.kode_perusahaan||'—')+' · an employee of that company belongs to the BU of the combination that matches the most ticked lists',
-   '<div style="padding:12px 16px;display:grid;gap:12px">'+(mine.length?mine.map(one).join(''):'<div class="mut">No combination yet.</div>')+
+   '<div style="padding:12px 16px;display:grid;gap:12px">'+pgr+(mine.length?mine.slice(at,at+NMPER172).map((x,n)=>one(x,at+n)).join(''):'<div class="mut">No combination yet.</div>')+pgr+
    (ed?'<div class="row" style="gap:8px">'+B('Add combination','nm172add',{sm:1,i:'plus',id:r})+B('Save combinations','nm172save',{sm:1,p:1,i:'check'})+'</div>':'')+'</div>',
    '<label class="row small" style="gap:6px"><b>BU</b><select data-chg="nmsel" data-r="'+r+'" data-keep>'+B_.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>')+'</div>'};
  let NM172='';
  CHG.nm172=el=>{const m=rows172(NM[NM172]||'')[+el.dataset.i];if(!m)return;const s=new Set(m[el.dataset.k]||[]);el.checked?s.add(el.value):s.delete(el.value);m[el.dataset.k]=[...s]};
- ACT.nm172add=r=>{rows172(NM[r]).push({npp:pst(r).nmk,co:[],loc:[],ploc:[],lvl:[]});render()};
+ const NMPER172=5;
+ ACT.nm172pg=id=>{const k=id.lastIndexOf('|');pst(id.slice(0,k)).nmpg=+id.slice(k+1);render()};
+ ACT.nm172add=r=>{rows172(NM[r]).push({npp:pst(r).nmk,co:[],loc:[],ploc:[],lvl:[]});pst(r).nmpg=1e6;render()};
  ACT.nm172del=id=>{const M=rows172(NM[NM172]);M.splice(+id,1);render()};
  ACT.nm172save=()=>{save();render()};
  /* 59 puts its own card (one location and level list per BU) under the list in SRVX and puts SRVX back after each use, so the

@@ -152,10 +152,11 @@ function xStub(per){const me=new Proxy(()=>{},{get(t,k){if(k==='is_posted')retur
 function xLazy(e){let rows=null,stub=null;Object.defineProperty(e,'rows',{configurable:true,enumerable:false,
  get(){if(rows&&xOk(e.period)){XMON.seen[e.period]=++XMON.tick;return rows}if(!stub)stub=new Array(+e.n||0).fill(xStub(e.period));return stub},set(v){rows=v||null;stub=null}});return e}
 const xNextMon=p=>{const [y,m]=p.split('-').map(Number);return m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0')};
-/* the rows of some months, in parts of at most 3 months, 2 at a time (one large answer needed too much memory on the server, load test 03-12-2026) */
+/* the rows of some months, in parts of at most 3 months, 2 at a time (one large answer needed too much memory on the server, load test 03-12-2026);
+ * a screen that reads only a few fields (XPROJ) or some employees (XEMP), so small answers, reads 4 at a time (U-05, 18-12-2026) */
 async function xFetch(r,pers,full){XMON.pc=null;const c=full?{key:''}:xPN();XMON.pc=null;const L=[...new Set(pers)].filter(p=>!(p in XMON.got&&(XMON.got[p]===''||XMON.got[p]===c.key))).sort(),parts=[];let a=null,b=null;
  L.forEach(p=>{if(a&&xNextMon(b)===p&&(+p.slice(0,4)*12+ +p.slice(5))-(+a.slice(0,4)*12+ +a.slice(5))<3)b=p;else{if(a)parts.push([a,b]);a=b=p}});if(a)parts.push([a,b]);
- const out=[];let i=0;await Promise.all([0,1].map(async()=>{while(i<parts.length){const k=i++;const [a,z]=parts[k];out[k]=await (c.emp?sapi('POST','reports/payroll',Object.assign({menu:r,from:a,to:z,employees:c.emp},c.fields?{fields:c.fields}:{})):sapi('GET','reports/payroll?menu='+encodeURIComponent(r)+'&from='+a+'&to='+z+(c.fields?'&fields='+c.fields:'')))}}));
+ const out=[];let i=0;await Promise.all((c.fields||c.emp?[0,1,2,3]:[0,1]).map(async()=>{while(i<parts.length){const k=i++;const [a,z]=parts[k];out[k]=await (c.emp?sapi('POST','reports/payroll',Object.assign({menu:r,from:a,to:z,employees:c.emp},c.fields?{fields:c.fields}:{})):sapi('GET','reports/payroll?menu='+encodeURIComponent(r)+'&from='+a+'&to='+z+(c.fields?'&fields='+c.fields:'')))}}));
  if(XRP.menu!==r)return;
  /* the entries of a month are put where the list had them; a month with no posted rows any more keeps none */
  const put=(k,got)=>{L.forEach(p=>{const G=got.filter(x=>x.period===p).map(x=>{const rows=x.rows;delete x.rows;x.n=rows.length;xLazy(x).rows=rows;return x}),D=DB[k]||[],at=D.findIndex(x=>x.period===p);
@@ -170,7 +171,10 @@ function xGuard(o){if(typeof o!=='function'||o.__xg)return o;const f=function(..
    srvWork('Loading posted payroll…',()=>xFetch(r,pers,!xPN().btn).then(()=>()=>{if(S.v===r)f.apply(this,a)})).then(g=>g&&g())}finally{XMON.strict=0}};f.__xg=1;return f}
 function xGuardAll(){[ACT,PMOK].forEach(O=>Object.keys(O).forEach(k=>{O[k]=xGuard(O[k])}))}
 function xReport(r){if(XRP.menu===r&&XRP.st)return;xUnput();XRP.menu=r;XRP.st='wait';XMON.got={};XMON.seen={};XMON.need.clear();xGuardAll();const y=+xToday().slice(0,4);
- Promise.all([sapi('GET','reports/payroll?menu='+encodeURIComponent(r)+'&from='+(y-1)+'-01&to='+y+'-12&index=1'),sapi('GET','reports/data?menu='+encodeURIComponent(r))]).then(([D,data])=>{if(XRP.menu!==r)return;xPut(data);
+ const I=sapi('GET','reports/payroll?menu='+encodeURIComponent(r)+'&from='+(y-1)+'-01&to='+y+'-12&index=1');
+ /* Salary Analysis shows the salary in force at the end of the month (salCur): it is read while the report lists load, for the newest month (U-05) */
+ if(r==='/salary_analysis')I.then(D=>{const p=(D.payruns||[]).map(x=>x.period).sort().pop();if(p&&XRP.menu===r&&typeof xSal==='function'&&typeof salDay==='function')xSal(salDay(p))},()=>{});
+ Promise.all([I,sapi('GET','reports/data?menu='+encodeURIComponent(r))]).then(([D,data])=>{if(XRP.menu!==r)return;xPut(data);
   DB.payruns=D.payruns.map(xLazy);DB.thr=D.thr.map(xLazy);srvKeep('payruns');srvKeep('thr');if(typeof syncPeriod==='function')syncPeriod();XRP.st='ok'},e=>{XRP.st='err';XRP.err=e.message}).then(()=>{if(S.v===r)render()})}
 /* the rows of a month that are in the browser now, without asking for the month */
 const xRowsNow=run=>run&&XRP.menu&&!xOk(run.period)?[]:(run&&run.rows)||[];

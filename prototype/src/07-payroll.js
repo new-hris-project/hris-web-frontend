@@ -4,7 +4,11 @@ const perEnd=p=>p+'-31',perStart=p=>p+'-01';
 const monthsBetween=(a,b)=>{const [y1,m1]=a.slice(0,7).split('-').map(Number),[y2,m2]=b.slice(0,7).split('-').map(Number);return (y2-y1)*12+(m2-m1)};
 const actv=r=>(DB[r]||[]).filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive');
 /* PTKP per tax year (UAT4-41): the row of that year, else the latest earlier year, else the row without a year. The year is the payroll period being calculated, otherwise the current year. */
-const ptkpOf=(nik,y)=>{const R=(DB['/employee_ptkp']||[]).filter(x=>x.nik===nik);if(!R.length)return 'TK/0';y=String(y||(typeof CALCP37!=='undefined'&&CALCP37?CALCP37:TODAY)).slice(0,4);const Y=R.filter(x=>x.tahun&&String(x.tahun)<=y).sort((a,b)=>String(b.tahun).localeCompare(String(a.tahun)));return (Y[0]||R.find(x=>!x.tahun)||R[0]).mapped_ptkp_type||'TK/0'};
+/* U-05 speed (18-12-2026): the PTKP rows per Employee ID, made once per list and again on every drawing (same rows, same order) */
+const PTKPIX={a:null,n:-1,m:null};
+const ptkpRowsOf=nik=>{const A=DB['/employee_ptkp']||[];if(PTKPIX.a!==A||PTKPIX.n!==A.length){const m=new Map();A.forEach(x=>{const l=m.get(x.nik);l?l.push(x):m.set(x.nik,[x])});PTKPIX.a=A;PTKPIX.n=A.length;PTKPIX.m=m}return (PTKPIX.m.get(nik)||[]).slice()};
+const _render07p=render;render=function(){PTKPIX.a=null;return _render07p.apply(this,arguments)};
+const ptkpOf=(nik,y)=>{const R=ptkpRowsOf(nik);if(!R.length)return 'TK/0';y=String(y||(typeof CALCP37!=='undefined'&&CALCP37?CALCP37:TODAY)).slice(0,4);const Y=R.filter(x=>x.tahun&&String(x.tahun)<=y).sort((a,b)=>String(b.tahun).localeCompare(String(a.tahun)));return (Y[0]||R.find(x=>!x.tahun)||R[0]).mapped_ptkp_type||'TK/0'};
 const terCat=p=>['TK/0','TK/1','K/0'].includes(p)?'A':p==='K/3'?'C':'B';
 function terRate(cat,g){const R=(DB['/pph_ter']||[]).filter(r=>terKey(r.kode_ter)===cat).sort((a,b)=>a.pendapatan_mulai-b.pendapatan_mulai);const r=R.find(x=>g>=+x.pendapatan_mulai&&(!+x.pendapatan_akhir||g<=+x.pendapatan_akhir))||R[R.length-1];return r?+r.persentase:0}
 let pphTpl=nik=>curRow('/employee_template_pph',nik).mapped_pph_template||'PPh Gross';
