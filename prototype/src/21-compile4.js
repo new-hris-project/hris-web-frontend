@@ -102,8 +102,10 @@ document.addEventListener('change',e=>{if(!CAL)return;const t=e.target;if(t.matc
 document.addEventListener('keydown',e=>{if(CAL&&e.key==='Escape'){e.stopPropagation();calClose()}},true);
 if(window.addEventListener)window.addEventListener('scroll',e=>{if(CAL&&!(e.target.closest&&e.target.closest('#calpop')))calDraw()},true);
 
-/* ---------- Input guards: digits only for numbers, letters only for names ---------- */
-const DIGITS=/(^|_)(no|nomor|npwp|nik|phone|telp|hp|rekening|ktp|member|kk)(_|$)|number$|^nik_manual$|_phone$/i;
+/* ---------- Input guards: digits only for numbers, letters only for names ----------
+ * __number is the transaction number typed with manual numbering (PCN Number and others): letters, digits and / . _ - are
+ * allowed there (the server checks them), so it is not a digits field (full check 18-12-2026: "PCN/12/A" was saved as "12"). */
+const DIGITS=/(^|_)(no|nomor|npwp|nik|phone|telp|hp|rekening|ktp|member|kk)(_|$)|(?<!^__)number$|^nik_manual$|_phone$/i;
 const LETTERS=/^(nama|nama_rekening|emg_name|nama_lengkap|nama_kontak|atas_nama)$/i;
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest('#frm')||t.tagName!=='INPUT'||!['text',''].includes(t.type||'text')&&t.type!=='tel')return;const n=t.name||'';if(!n||n==='kode')return;
  // letters only for the names of people: a master (a list with a status, such as Award Type or Department) names a thing, with digits and & ( ) /

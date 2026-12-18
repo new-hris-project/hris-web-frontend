@@ -64,3 +64,24 @@ const pcnSchedChip171=r=>'<span class="chip c-wa" title="Posted. The employee ch
 (function(){const d=POLDEF.emp;if(d.pcn_ahead_days==null)d.pcn_ahead_days=30;if(DB.policy&&DB.policy.emp&&DB.policy.emp.pcn_ahead_days==null)DB.policy.emp.pcn_ahead_days=30;
  const pg=POLPAGES.find(p=>p.k==='emp');if(!pg)return;const t=pg.tabs.find(t=>typeof t.f==='string'&&t.f.includes('#pcn_lim:'));
  if(t&&!t.f.includes('#pcn_ahead_days'))t.f+='|Post a PCN at most this many days before its effective date (default 30)#pcn_ahead_days:num'})();
+
+/* U-28 (full check 18-12-2026): From - To of the PCN list reads "Effective or entry date" (default), "Effective date" or "Entry date".
+ * A PCN entered in December for 1 January was only in the January list, because its transaction date is its effective date.
+ * The server filters (transactions?date_by=either|effective|entry, TransactionController::dateRange) and keeps the paging; every
+ * other list stays on its transaction date. A migrated PCN (is_historical) counts by its effective date only. Like From - To, a new choice applies when View is clicked. */
+const PCNDBY171=[['either','Effective or entry date'],['effective','Effective date'],['entry','Entry date']];
+const pcnDby171=()=>{const v=pst(XPCN).dby;return PCNDBY171.some(o=>o[0]===v)?v:'either'};
+{const _v=V.trx;V.trx=route=>{const h=_v(route);if(route!==XPCN||typeof h!=='string')return h;const P=pst(route),cur=P._dby!==undefined?P._dby:pcnDby171();
+  let hint='';try{if(SRV.types[route]&&typeof vw181==='function'&&!vw181(route))hint='<b class="small" style="color:var(--warn,#b45309)">Choose the period and status, then click View.</b>'}catch(e){}
+  return h.replace('<span class="mut small">by transaction date</span>','<label class="row small" style="gap:6px"><span class="mut">by</span><select data-chg="pcndby" data-r="'+XPCN+'" aria-label="Date of the period" title="Effective date of the PCN, the day it was entered, or either">'
+   +PCNDBY171.map(o=>'<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'+hint)}}
+CHG.pcndby=el=>{pst(el.dataset.r)._dby=el.value};
+{const _vw=ACT.trxdview;ACT.trxdview=function(id,b){const P=pst(b.dataset.r);if(b.dataset.r===XPCN&&P._dby!==undefined){P.dby=P._dby;delete P._dby}return _vw.apply(this,arguments)}}
+/* the page of the server (75) and the whole list / the status counts (48) ask with the same date choice */
+{const _q=xpQuery;xpQuery=function(r){const q=_q.apply(this,arguments);return r===XPCN&&/date_(from|to)=/.test(q)?q+'&date_by='+pcnDby171():q}}
+{const _s=sapi;sapi=function(m,u){const a=[...arguments];if(m==='GET'&&S.v===XPCN&&typeof u==='string'&&/^transactions\?/.test(u)&&u.includes('type='+encodeURIComponent(XPCN))&&/[?&]date_(from|to)=/.test(u)&&!/[?&]date_by=/.test(u))a[1]=u+'&date_by='+pcnDby171();return _s.apply(this,a)}}
+/* the rows on the page are checked by the same date (the list filter of 36-uat.js reads only the effective date) */
+{const _tr=trxRows;trxRows=function(route){const P=pst(route),d1=P.d1,d2=P.d2,by=route===XPCN?pcnDby171():'effective';if(by==='effective'||(!d1&&!d2))return _tr.apply(this,arguments);
+  P.d1='';P.d2='';let R;try{R=_tr.apply(this,arguments)}finally{P.d1=d1;P.d2=d2}
+  const inR=v=>{v=String(v||'').slice(0,10);return !!v&&(!d1||v>=d1)&&(!d2||v<=d2)};
+  return R.filter(r=>(!r.__hist&&inR(r.created_at))||(by==='either'&&inR(r.tanggal_efektif)))}}

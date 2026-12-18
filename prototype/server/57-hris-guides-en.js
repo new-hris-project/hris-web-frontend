@@ -34,7 +34,7 @@
   st('1','Manual input',ul(['Open '+L_('Personnel Change (PCN)','/employee_movement')+' → <b>Add</b>, choose the employee, the PCN type and the <b>effective date</b>.',
    'Fill in the job after the change (company, organization, job title, job level, location, employee type). Leave what does not change.',
    'Contract extension: fill in <b>Extension (months)</b> and/or <b>Contract End</b>; the new contract starts on the effective date. Acting: fill in <b>Acting (months)</b>.',
-   'If the salary changes too, fill in the new salary in the PCN. Approving / posting the PCN also approves / posts its salary change.']))+
+   'The PCN has no salary fields. If the salary changes too, enter it in '+L_('Individual Salary Changes','/trn_personal_salary')+' for the same employee with the <b>same effective date</b>. Approving the PCN also approves that salary change (Unapprove sets it back to In Progress); post the salary change in Individual Salary Changes.']))+
   st('2','Upload',up('one row per PCN (nik, PCN type, effective date, the new job)'))+
   st('3','Approve and Post',flow('<b>Post</b> changes the job of the employee from the effective date.')+
    ul(['Items of Salary by Criteria (location allowance, etc.) follow the new job / location by themselves.']))+

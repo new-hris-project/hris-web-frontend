@@ -1,6 +1,6 @@
 /* ===== PCN follows its effective date, as the salary decisions do (decided on 1 December 2026) =====
- * 1. A PCN can be entered and uploaded early, but it cannot be approved or posted before its effective date (see trxDo in
- *    37zq-skdate.js, which handles both).
+ * 1. A PCN can be entered and uploaded early. Since 12-12-2026 it can also be approved and posted early: the server keeps it
+ *    as a scheduled PCN until its effective date (MovementModule::notDue, PcnDue; full check 18-12-2026, U-29).
  * 2. Payroll and THR use the job data (company, location, organization, job title, level, employment type and contract)
  *    that were in force at the end of their month. A posted PCN with a later effective date does not count there.
  * What each PCN changed is written down at posting (r.__undo). A PCN without it cannot be taken back, so the current
@@ -26,4 +26,4 @@ const _genThr37zr=genThr;genThr=function(p){const a=arguments;return withJob37(p
 if(typeof genThr37==='function'){const f=genThr37;genThr37=function(p){const a=arguments;return withJob37(pcnEmps37(p),p,()=>f.apply(this,a))}}
 
 (function(){const c=CFG[PCNR37],op=c.onPost;c.onPost=r=>{r.__pseq=pcnPosted37(r.nik).reduce((m,x)=>x===r?m:Math.max(m,+x.__pseq||0),0)+1;return op?op(r):undefined}})();
-if(TRX[PCNR37])TRX[PCNR37].postNote='Approval and posting are possible from the effective date on. Posting updates the working information and Job History. Payroll of earlier months keeps the earlier job data.';
+if(TRX[PCNR37])TRX[PCNR37].postNote='A PCN can be approved and posted before its effective date: posted early, it shows as Scheduled and changes the working information and Job History on the effective date. Payroll of earlier months keeps the earlier job data.';
