@@ -117,24 +117,4 @@ server.on('error', (e) => stop(e.code === 'EADDRINUSE' ? `Port ${PORT} is alread
 server.listen(PORT, HOST, () => {
   for (let i = 0; i < WORKERS; i++) startPhp(API + i);
   console.log(`HRIS server (local, only this computer${UAT ? ', temporary UAT mode' : ''}): ${ORIGIN} (${WORKERS} PHP process${WORKERS > 1 ? 'es' : ''}, ports ${API}${WORKERS > 1 ? '-' + (API + WORKERS - 1) : ''})`);
-  if (!UAT) essPull();
 });
-
-// The approved requests of ESS (leave, permits, attendance corrections, medical claims) reach HRIS without a cron line or a Windows
-// task (tracker U-20, the user 18-12-2026): every minute `artisan hris:ess-pull --auto`, which runs only when the interval chosen in
-// Schedule Leave & Absence has passed (default 15 minutes, Off = 0) and keeps one run at a time with a database lock. Its result is
-// shown on that screen (last runs). Never two processes from here at once.
-let essRun = null;
-function essPull() {
-  const tick = () => {
-    if (closing || essRun) return;
-    essRun = spawn(PHP, ['-d', 'memory_limit=768M', path.join(BACKEND, 'artisan'), 'hris:ess-pull', '--auto'], {
-      cwd: BACKEND, stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true, env: { ...process.env, APP_ENV: ENV, HRIS_LOCAL_ONLY: 'true' },
-    });
-    essRun.on('error', () => { essRun = null; });
-    essRun.on('exit', () => { essRun = null; });
-  };
-  process.on('exit', () => { if (essRun) essRun.kill(); });
-  setTimeout(tick, 20000).unref();
-  setInterval(tick, 60000).unref();
-}
