@@ -34,6 +34,8 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.datas
 {const _x=xModule;xModule=function(r){const h0=_x.apply(this,arguments);if(r!==X140CNB||typeof h0!=='string')return h0;const h=x230Lbl(h0),P=xp(r);if(!P.rows||!xBtn(r,'Edit'))return h;let out=h;
  P.rows.filter(x=>x.status==='Active').forEach(x=>{const btn=B('Close','x230end',{sm:1,id:'close|'+x.id,r})+(x.data&&x.data.to?B('Extend','x230end',{sm:1,id:'extend|'+x.id,r}):'');
   const re=new RegExp('(<button[^>]*data-id="'+x.id+'\\|(?:Approved|Open|Inactive)"[^>]*>[\\s\\S]*?<\\/button>)');if(re.test(out))out=out.replace(re,'$1'+btn)});
+ /* U-34 (the user, 19-12-2026): no Make inactive for a diary in force: Close ends it (the server refuses Inactive too) */
+ P.rows.filter(x=>x.status==='Active').forEach(x=>{out=out.replace(new RegExp('<button[^>]*data-id="'+x.id+'\\|Inactive"[^>]*>[\\s\\S]*?<\\/button>'),'')});
  return out}}
 ACT.x230end=(id,b)=>{const [act,rid]=String(id).split('|'),r=X140CNB,x=(xp(r).rows||[]).find(z=>String(z.id)===rid);if(!x)return;const d=x.data||{};
  openModal({k:'pmf',t:(act==='close'?'Close':'Extend')+' C&B Diary',sub:esc((x.employee_no||'')+' '+(x.full_name||''))+' · '+esc(d.code?xShow(xMS('/komponen_gaji'),d.code):d.type)+'. Now '+esc(dfmt(d.from))+' – '+esc(d.to?dfmt(d.to):'open')+'.',
