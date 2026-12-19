@@ -36,8 +36,8 @@
   return head+errBox(P)+bar+'<section class="card" style="overflow:auto'+(P.busy?';opacity:.55':'')+'">'+tbl(['Kode','Name','Effective Date',['Validity',1],['Medical Types',1],['NIK List',1],'Re-generate after PCN','Re-generate after Family','Status','Updated',''],rows.map(x=>
    '<tr><td><b>'+esc(x.kode)+'</b></td><td>'+esc(x.nama)+'</td><td>'+dmy(x.tanggal_efektif)+'</td><td class="r">'+int(x.masa_berlaku_tahun)+' yr</td><td class="r">'+int(x.jumlah_detail)+'</td><td class="r">'+int(x.jumlah_karyawan_nik)+'</td><td>'+(yes(x.regenerate_pcn)?'Yes':'No')+'</td><td>'+(yes(x.regenerate_keluarga)?'Yes':'No')+'</td>'+
    '<td>'+btChip(yes(x.aktif)?'Active':'Inactive',yes(x.aktif)?'c-ok':'c-ba')+'</td><td class="mut small">'+esc(btDT(x.updated_at))+(x.updated_by?'<br>'+esc(x.updated_by):'')+'</td><td style="white-space:nowrap">'+B('Detail','mtdet',{sm:1,id:x.kode})+
-   (xBtn(MT,'Add')?' '+B('Edit','mtedit',{sm:1,id:x.kode}):'')+(xBtn(MT,'Edit')?' '+B(yes(x.aktif)?'Deactivate':'Activate','mtact',{sm:1,d:yes(x.aktif),id:x.kode+'|'+(yes(x.aktif)?0:1)}):'')+'</td></tr>'),P.q?'No medical template matches the search.':'No medical template yet.')+'</section>'+pager(MT,P.res,'mcfpg')};
- ACT.mtact=id=>{const [kode,a]=id.split('|');recAsk({t:+a?'Activate Medical Template':'Deactivate Medical Template',d:!+a,ok:+a?'Activate':'Deactivate',
+   (xBtn(MT,'Add')?' '+B('Edit','medtpledit',{sm:1,id:x.kode}):'')+(xBtn(MT,'Edit')?' '+B(yes(x.aktif)?'Deactivate':'Activate','medtplact',{sm:1,d:yes(x.aktif),id:x.kode+'|'+(yes(x.aktif)?0:1)}):'')+'</td></tr>'),P.q?'No medical template matches the search.':'No medical template yet.')+'</section>'+pager(MT,P.res,'mcfpg')};
+ ACT.medtplact=id=>{const [kode,a]=id.split('|');recAsk({t:+a?'Activate Medical Template':'Deactivate Medical Template',d:!+a,ok:+a?'Activate':'Deactivate',
   msg:+a?'Activate medical template '+esc(kode)+'? Every version of this kode becomes active.':'Deactivate medical template '+esc(kode)+'? Every version of this kode is retired and generate will not use it.',
   go:()=>srvWork('Saving…',async()=>{try{const j=await medApi('PUT','ess_medical_template_status',{kode,aktif:+a});toast(j.message||'Data updated successfully');LOADERS[MT]()}catch(e){toast(e.message,'err')}})})};
  const lineText=(d,L)=>{const t=((L&&L.medical_type)||[]).find(z=>z.kode===d.kode_medical)||{};const who=[yes(d.allow_self)&&'Employee',yes(d.allow_spouse)&&'Spouse',yes(d.allow_child)&&'Child'].filter(Boolean).join(', ');
@@ -55,13 +55,13 @@
  const blank=(L,kode)=>Object.assign(JSON.parse(JSON.stringify((L.default||{}).detail||{})),{kode_medical:kode,expense:[]});
  ACT.mtadd=async()=>{try{const L=await lookup(),D=L.default||{};openModal({k:'mtf',L,edit:false,v:{kode:'',nama:'',tahun:+String(D.tanggal_efektif||TODAY).slice(0,4),masa:D.masa_berlaku_tahun||1,rpcn:D.regenerate_pcn||0,rkel:D.regenerate_keluarga||0},
   asg:Object.fromEntries(FIELDS.map(f=>[f[0],f[0]==='kewarganegaraan'?['*']:[]])),lines:[],open:'',oq:'',prev:null,err:''})}catch(e){toast(e.message,'err')}};
- ACT.mtedit=async kode=>{try{const [j,L]=await Promise.all([medApi('GET','ess_medical_template?kode='+enc(kode)),lookup()]),x=j.data;
+ ACT.medtpledit=async kode=>{try{const [j,L]=await Promise.all([medApi('GET','ess_medical_template?kode='+enc(kode)),lookup()]),x=j.data;
   openModal({k:'mtf',L,edit:true,v:{kode:x.kode,nama:x.nama,tahun:+String(x.tanggal_efektif).slice(0,4),masa:x.masa_berlaku_tahun,rpcn:+x.regenerate_pcn,rkel:+x.regenerate_keluarga},
    asg:Object.fromEntries(FIELDS.map(f=>[f[0],((x.assignment||{})[f[0]]||[]).map(String)])),lines:(x.detail||[]).map(d=>Object.assign({},d,{expense:(d.expense||[]).map(e=>({kode_expense:e.kode_expense,max_amount:e.max_amount,tipe_cap:e.tipe_cap||'per_claim'}))})),open:'',oq:'',prev:null,err:''})}catch(e){toast(e.message,'err')}};
  RECINP.mtv=el=>{const M=S.modal;if(M&&M.k==='mtf')M.v[el.dataset.k]=el.value};
  CHG.mtb=el=>{const M=S.modal;M.v[el.dataset.k]=el.checked?1:0};
  ACT.mtyr=d=>{const M=S.modal;M.v.tahun=+M.v.tahun+(+d);render()};
- ACT.mtopen=f=>{const M=S.modal;M.open=M.open===f?'':f;M.oq='';render()};
+ ACT.medtplopen=f=>{const M=S.modal;M.open=M.open===f?'':f;M.oq='';render()};
  RECINP.mtoq=el=>{const M=S.modal;M.oq=el.value;clearTimeout(M.tq);M.tq=setTimeout(()=>{const p=el.selectionStart;render();const n=document.querySelector('[data-recinp="mtoq"]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(e){}}},250)};
  CHG.mtasg=el=>{const M=S.modal,f=el.dataset.k,v=el.value;let A=M.asg[f].filter(z=>z!=='*');if(v==='*')A=el.checked?['*']:[];else{const s=new Set(A);el.checked?s.add(v):s.delete(v);A=[...s]}M.asg[f]=A;M.prev=null};
  ACT.mtaddline=()=>{const M=S.modal,used=new Set(M.lines.map(l=>l.kode_medical));
@@ -96,7 +96,7 @@
    if(!o.allow_child){o.max_umur_anak=null;o.anak_belum_menikah=0;o.anak_tidak_bekerja=0;o.anak_pelajar=0}o.expense=(l.expense||[]).map(e=>e.max_amount==null?{kode_expense:e.kode_expense}:{kode_expense:e.kode_expense,max_amount:e.max_amount,tipe_cap:e.tipe_cap||'per_claim'});return o})});
  ACT.mtprev=()=>{const M=S.modal;sync();const e=validate(M);if(e){M.err=e;render();return}M.err='';
   srvWork('Preview…',async()=>{try{M.prev=await medApi('POST','ess_medical_template_return',body(M))}catch(x){M.err=x.message}render()})};
- ACT.mtsave=()=>{const M=S.modal;sync();const e=validate(M);if(e){M.err=e;render();return}
+ ACT.medtplsave=()=>{const M=S.modal;sync();const e=validate(M);if(e){M.err=e;render();return}
   srvWork('Saving…',async()=>{try{const j=await medApi('POST','ess_medical_template',body(M));S.modal=null;LK.p=null;toast(j.message||'Data saved successfully');LOADERS[MT]()}catch(x){M.err=x.message;if(x.data&&(x.data.overlap||x.data.nik_konflik))M.prev=x.data;render()}})};
  const lineCard=(M,l,i)=>{const L=M.L,t=(L.medical_type||[]).find(z=>z.kode===l.kode_medical)||{},n=(k,lab,hint)=>'<label class="lbl"><span>'+esc(lab)+'</span><input inputmode="numeric" data-recinp="mtl" data-i="'+i+'" data-k="'+k+'" value="'+esc(l[k]??'')+'" placeholder="'+esc(hint||'Empty = no limit')+'"></label>';
   const cb=(k,lab)=>'<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-chg="mtlb" data-i="'+i+'" data-k="'+k+'"'+(yes(l[k])?' checked':'')+'> '+esc(lab)+'</label>';
@@ -127,7 +127,7 @@
     '<h3 style="font-size:14px;margin:14px 0 6px">Medical Types ('+(v.detail||[]).length+')</h3>'+(v.detail||[]).map(d=>lineText(d,L)).join(''),B('Close','mclose'),820)}
   if(M.k==='mtf'){const v=M.v,L=M.L;
    const asg=FIELDS.map(([f,lab])=>{const sel=M.asg[f]||[],opts=(L.assignment||{})[f]||[],q=M.oq.toLowerCase();
-    return '<div class="lbl"><span>'+esc(lab)+'</span><button type="button" class="btn" style="justify-content:flex-start;min-width:0" data-act="mtopen" data-id="'+f+'" aria-expanded="'+(M.open===f)+'"><span class="pf-pkl">'+(sel.length?esc(sel.map(x=>labelOf(L,f,x)).join(', ')):'<span class="mut">Select...</span>')+'</span></button>'+
+    return '<div class="lbl"><span>'+esc(lab)+'</span><button type="button" class="btn" style="justify-content:flex-start;min-width:0" data-act="medtplopen" data-id="'+f+'" aria-expanded="'+(M.open===f)+'"><span class="pf-pkl">'+(sel.length?esc(sel.map(x=>labelOf(L,f,x)).join(', ')):'<span class="mut">Select...</span>')+'</span></button>'+
      (M.open===f?'<div class="card" style="padding:8px;max-height:240px;overflow:auto;margin-top:4px"><input type="search" placeholder="Search..." data-recinp="mtoq" value="'+esc(M.oq)+'" aria-label="Search '+esc(lab)+'" style="width:100%;margin-bottom:6px">'+
       '<label style="display:flex;gap:6px;font-weight:700"><input type="checkbox" data-chg="mtasg" data-k="'+f+'" value="*"'+(sel.includes('*')?' checked':'')+'> All</label><div class="mut small" style="margin-bottom:4px">All also includes values added later</div>'+
       opts.filter(o=>!q||(o.nama+' '+o.kode).toLowerCase().includes(q)).map(o=>'<label style="display:flex;gap:6px"><input type="checkbox" data-chg="mtasg" data-k="'+f+'" value="'+esc(o.kode)+'"'+(sel.includes(String(o.kode))?' checked':'')+(sel.includes('*')?' disabled':'')+'> '+esc(o.nama)+' <span class="mut small">'+esc(o.kode)+'</span></label>').join('')+'</div>':'')+'</div>'}).join('');
@@ -142,7 +142,7 @@
     '<div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="font-size:14px;margin:0">Medical Types</h3>'+B('Add Medical Type','mtaddline',{sm:1,i:'plus'})+'</div>'+
     (M.lines.length?M.lines.map((l,i)=>lineCard(M,l,i)).join(''):'<div class="mut small">No medical type yet. Each type can be added once.</div>')+prev;
    return box(M.edit?'Edit Medical Template':'Add Medical Template',M.edit?'Same effective year replaces that version (balances in force are re-generated from today), a later year creates a new version':'Create a new medical template',b0,
-    B('Cancel','mclose')+B(P?'Refresh Preview':'Preview','mtprev',{i:'eye'})+B(M.edit?'Save Changes':'Save','mtsave',{p:1,i:'check'}),980)}
+    B('Cancel','mclose')+B(P?'Refresh Preview':'Preview','mtprev',{i:'eye'})+B(M.edit?'Save Changes':'Save','medtplsave',{p:1,i:'check'}),980)}
   if(M.k==='maf'){const m=M.match,L=M.L;
    const b0='<div class="lbl"><span>Employee <span class="req" aria-hidden="true">*</span></span><button type="button" class="btn" style="justify-content:flex-start" data-act="maemp">'+(M.emp?esc(M.emp.nama+' ('+M.emp.nik+')'):'<span class="mut">Employee (type at least 2 characters)</span>')+'</button></div>'+
     (M.emp&&!m?'<div class="mut" style="margin-top:8px">Loading…</div>':'')+

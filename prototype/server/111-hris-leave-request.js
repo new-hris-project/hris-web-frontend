@@ -53,8 +53,11 @@
  const who=x=>(x.nama||x.nik||'-');
 
  /* ---------- the list: the leave requests of all employees (ScreenLeaveHistory, for many employees) ---------- */
- const monthOf=()=>{const t=day0();return [iso(new Date(t.getFullYear(),t.getMonth(),1)),iso(new Date(t.getFullYear(),t.getMonth()+1,0))]};
- const load=async()=>{const R=L();if(!R.d1||!R.d2){const p=pst(LS),[a,b]=monthOf();R.d1=p.d1||a;R.d2=p.d2||b}
+ /* the first period (U-19, 18-12-2026): days back to days ahead of today, set in Leave Policy › Leave Requests (14 and 30 when never saved) */
+ POLDEF.lv.lr_back=14;POLDEF.lv.lr_ahead=30;
+ {const t=POLPAGES.find(x=>x.k==='lv').tabs;t.splice(1,0,{l:'Leave Requests',f:'Days back (first period shown)#lr_back:num|Days ahead (first period shown)#lr_ahead:num',use:'Schedule Leave & Absence › Leave requests'})}
+ const firstPeriod=()=>{const t=day0(),p=pol('lv'),n=(v,d)=>v==null||v===''||isNaN(+v)?d:Math.round(+v),at=k=>iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()+k));return [at(-n(p.lr_back,14)),at(n(p.lr_ahead,30))]};
+ const load=async()=>{const R=L();if(!R.d1||!R.d2){/* not pst(LS): the records tab fills that with its own month */const [a,b]=firstPeriod();R.d1=R.d1||a;R.d2=R.d2||b}
   R.busy=1;R.err='';if(S.v===LS&&!S.drawer)render();
   try{const d=await sapi('GET','leave-request?from='+enc(R.d1)+'&to='+enc(R.d2));R.rows=d.rows||[];R.can=d.can||{}}
   catch(e){R.err=e.message||'The leave requests could not be read.';if(!R.rows)R.rows=[]}
