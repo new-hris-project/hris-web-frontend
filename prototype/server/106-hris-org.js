@@ -64,7 +64,8 @@ const chart=(list,menu)=>{const seen=new Set();list=list.filter(d=>!seen.has(Str
  ACT.orgvclr=()=>{const P=xp(OS);P.sel=null;P.chart=null;render()};
  ACT.orgvref=()=>viewLoad();
  RECINP.orgvq=el=>{const P=xp(OS);clearTimeout(P.tq);P.tq=setTimeout(()=>{P.q=el.value.trim().toLowerCase();render()},250)};
- const viewPage=()=>{const P=xp(OS);if(P.all===undefined&&!P.busy)viewLoad();
+ const viewPage=()=>{const P=xp(OS);if(P.sel&&typeof P.sel==='object')P.sel=null;   /* xp() starts sel as {} (ticked rows): no position chosen yet */
+  if(P.all===undefined&&!P.busy)viewLoad();
   const L=(P.all||[]).filter(d=>!P.q||(nameOf(d)+' '+(d.nama_posisi||'')+' '+(d.people||[]).map(p=>p.nama_lengkap+' '+p.nik).join(' ')).toLowerCase().includes(P.q));
   const left='<div class="card" style="padding:12px"><input type="search" placeholder="Search position or employee" value="'+esc(P.q||'')+'" data-recinp="orgvq" aria-label="Search" style="width:100%;margin-bottom:8px">'+
    (P.busy&&!P.all?'<p class="mut">Loading…</p>':'<div class="org-list">'+(L.length?L.map(d=>{const a=live(d.people).length,b=int(d.budget);
@@ -73,8 +74,79 @@ const chart=(list,menu)=>{const seen=new Set();list=list.filter(d=>!seen.has(Str
   const C=P.chart,right=!P.sel?'<div class="card empty">Choose a position to see it with the positions below it.</div>':
    '<div class="card" style="padding:14px"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><b>'+esc(C&&C.nama?C.nama:(((P.all||[]).find(d=>String(d.id)===String(P.sel))||{}).alias||((P.all||[]).find(d=>String(d.id)===String(P.sel))||{}).nama_posisi||''))+'</b><div class="row" style="gap:6px">'+
    (C?B('MPP','orgmpp',{sm:1,id:'view'}):'')+B('Close','orgvclr',{sm:1})+'</div></div>'+errBox(P.cerr)+(P.cbusy?'<p class="mut">Loading…</p>':C?chart(C.detail||[]):'')+'</div>';
-  return '<div class="ph"><div><h1>Organization Structure</h1><p class="mut">Company organization structure by position</p></div><div class="row" style="gap:6px">'+B('Reload','orgvref',{sm:1,i:'refresh'})+'</div></div>'+
+  return '<div class="ph"><div><h1>Organization Structure</h1><p class="mut">Company organization structure by position</p></div><div class="row" style="gap:6px">'+B('Org Chart','orgfull',{sm:1,p:1,i:'org',dis:P.sel?!((P.chart||{}).detail||[]).length:!(P.all||[]).length})+B('Reload','orgvref',{sm:1,i:'refresh'})+'</div></div>'+
    errBox(P.err)+'<div class="org-2">'+left+right+'</div>'};
+
+ /* ---------- Org Chart, full screen (the user, 18-12-2026): the chosen position with the positions below it, or the whole structure when
+    none is chosen, from the data already on the page. Drawn outside #root, so a render of the page keeps it. A position with neither a
+    superior nor a subordinate in this structure is listed under the chart, not left out. ---------- */
+ let FC=null;const FW=224,FG=20,FV=48;
+ const fcCard=(d,n)=>{const ppl=d.people||[],act=live(ppl).length,bud=int(d.budget),vac=Math.max(0,bud-act),who=held(ppl);
+  return '<div class="ofc-c'+(d.is_coordinated?' coord':'')+(act?'':' nobody')+'" data-fc="'+esc(String(d.id))+'"><div class="ofc-h"><span class="org-g" title="Level group">'+esc(d.kode_group_tingkat_posisi||'-')+'</span><div style="flex:1;min-width:0"><b>'+esc(nameOf(d))+'</b>'+
+   '<div class="mut small" title="Employees in this position of the budget">'+act+' of '+bud+' filled</div></div></div>'+
+   who.map(p=>'<div class="ofc-p">'+esc(p.nama_lengkap||'-')+' <span class="mut">'+esc(p.nik)+'</span>'+(p.vacant?' '+chip('Inactive','c-out'):'')+'</div>').join('')+
+   (vac?'<div class="ofc-p">'+chip(vac+' vacant','c-warn')+'</div>':'')+
+   (n?'<button type="button" class="ofc-t" data-fct="'+esc(String(d.id))+'" aria-expanded="'+!FC.shut.has(String(d.id))+'" title="Show or hide the positions below">'+(FC.shut.has(String(d.id))?'+ '+n:'−')+'</button>':'')+'</div>'};
+ const fcBelow=id=>(FC.T.kids[id]||[]).reduce((a,x)=>a+1+fcBelow(String(x.id)),0);
+ const fcDraw=()=>{const f=FC,box=f.el.querySelector('.ofc-in'),show=[],kids=d=>f.shut.has(String(d.id))?[]:f.T.kids[String(d.id)]||[];
+  const walk=(d,lv)=>{show.push([d,lv]);kids(d).forEach(x=>walk(x,lv+1))};f.trees.forEach(d=>walk(d,0));
+  box.innerHTML='<svg class="ofc-l" aria-hidden="true"></svg>'+show.map(([d])=>fcCard(d,fcBelow(String(d.id)))).join('')+
+   (f.loose.length?(f.trees.length?'<div class="ofc-lt">Positions without a superior or a position below them in this structure ('+f.loose.length+')</div>':'')+f.loose.map(d=>fcCard(d,0)).join(''):'');
+  const el={},hi=[],pos={};box.querySelectorAll('[data-fc]').forEach(e=>{el[e.dataset.fc]=e});
+  show.forEach(([d,lv])=>{hi[lv]=Math.max(hi[lv]||0,el[d.id].offsetHeight)});
+  const top=hi.map((h,i)=>hi.slice(0,i).reduce((a,b)=>a+b+FV,0));let x=0;
+  /* a parent stands in the middle of its first and last child; the last row takes the next free column */
+  const put=(d,lv)=>{const k=kids(d);let c;if(k.length){const cs=k.map(q=>put(q,lv+1));c=(cs[0]+cs[cs.length-1])/2}else{c=x+FW/2;x+=FW+FG}pos[d.id]=[c,top[lv]];return c};
+  f.trees.forEach((d,i)=>{if(i)x+=FG*2;put(d,0)});
+  let W=Math.max(0,x-FG),H=hi.length?top[hi.length-1]+hi[hi.length-1]:0;
+  if(f.loose.length){const n=Math.max(1,Math.min(f.loose.length,Math.max(6,Math.floor((W+FG)/(FW+FG))))),lt=box.querySelector('.ofc-lt');let y=H;
+   if(lt){y+=FV;lt.style.top=y+'px';y+=34}
+   for(let i=0;i<f.loose.length;i+=n){const R=f.loose.slice(i,i+n);R.forEach((d,j)=>{pos[d.id]=[j*(FW+FG)+FW/2,y]});y+=Math.max(...R.map(d=>el[d.id].offsetHeight))+FG}
+   W=Math.max(W,n*(FW+FG)-FG);H=y-FG}
+  Object.keys(pos).forEach(id=>{el[id].style.left=(pos[id][0]-FW/2)+'px';el[id].style.top=pos[id][1]+'px'});
+  const sv=box.querySelector('svg');sv.setAttribute('width',W);sv.setAttribute('height',H);
+  sv.innerHTML=show.map(([d,lv])=>kids(d).map(k=>{const [a,b]=pos[d.id],[c,e]=pos[k.id],m=e-FV/2;
+   return '<path d="M'+a+' '+(b+el[d.id].offsetHeight)+'V'+m+'H'+c+'V'+e+'"'+(k.is_coordinated?' stroke-dasharray="5 4"':'')+'/>'}).join('')).join('');
+  f.W=W;f.H=H;f.pos=pos;box.style.width=W+'px';box.style.height=H+'px'};
+ const FP=32;
+ /* zoom about a point of the window (the middle when none is given) */
+ const fcZoom=(z,px,py)=>{const f=FC,w=f.el.querySelector('.ofc-w'),b=f.el.querySelector('.ofc-in'),s=f.el.querySelector('.ofc-s');z=Math.min(2,Math.max(.1,z));
+  if(px==null){px=w.clientWidth/2;py=w.clientHeight/2}const o=f.z||z,gx=(w.scrollLeft+px-(f.ox||FP))/o,gy=(w.scrollTop+py-FP)/o;f.z=z;
+  f.ox=Math.max(FP,(w.clientWidth-f.W*z)/2);s.style.width=Math.max(w.clientWidth,f.W*z+FP*2)+'px';s.style.height=Math.max(w.clientHeight,f.H*z+FP*2)+'px';
+  b.style.left=f.ox+'px';b.style.top=FP+'px';b.style.transform='scale('+z+')';w.scrollLeft=gx*z+f.ox-px;w.scrollTop=gy*z+FP-py;
+  f.el.querySelector('.ofc-z').textContent=Math.round(z*100)+'%'};
+ const fcFit=min=>{const f=FC,w=f.el.querySelector('.ofc-w');fcZoom(Math.max(min||.1,Math.min(1,(w.clientWidth-FP*2)/f.W,(w.clientHeight-FP*2)/f.H)));
+  const r=f.trees[0];w.scrollTop=0;w.scrollLeft=r?f.pos[r.id][0]*f.z+f.ox-w.clientWidth/2:0};
+ const fcShut=id=>{const f=FC,w=f.el.querySelector('.ofc-w'),p=f.pos[id],sx=p[0]*f.z+f.ox-w.scrollLeft,sy=p[1]*f.z-w.scrollTop;   /* the clicked card stays under the pointer */
+  f.shut.has(id)?f.shut.delete(id):f.shut.add(id);fcDraw();fcZoom(f.z);const q=f.pos[id];w.scrollLeft=q[0]*f.z+f.ox-sx;w.scrollTop=q[1]*f.z-sy;
+  const b=[...f.el.querySelectorAll('[data-fct]')].find(x=>x.dataset.fct===id);if(b)b.focus({preventScroll:true})};
+ const fcKey=e=>{if(!FC)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fcClose()}
+  else if(e.key==='Tab'){const L=[...FC.el.querySelectorAll('button')],i=L.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===L.length-1||i<0){e.preventDefault();L[e.shiftKey?L.length-1:0].focus()}}};
+ const fcSize=()=>{if(FC)fcZoom(FC.z)};
+ const fcFs=()=>{if(!FC)return;if(document.fullscreenElement===FC.el){FC.fs=1;fcFit(.5)}else if(FC.fs)fcClose()};   /* Esc in the browser's full screen: one press closes the chart */
+ const fcClose=()=>{const f=FC;if(!f)return;FC=null;document.removeEventListener('keydown',fcKey,true);document.removeEventListener('fullscreenchange',fcFs);window.removeEventListener('resize',fcSize);
+  if(document.fullscreenElement===f.el)document.exitFullscreen().catch(()=>{});f.el.remove();document.body.style.overflow=f.ov;const b=document.querySelector('[data-act="orgfull"]');if(b)b.focus()};
+ ACT.orgfull=()=>{const P=xp(OS),one=!!P.sel,seen=new Set(),L=((one?P.chart&&P.chart.detail:P.all)||[]).filter(d=>!seen.has(String(d.id))&&seen.add(String(d.id)));if(FC||!L.length)return;
+  const T=tree(L),sel=one&&(P.all||[]).find(d=>String(d.id)===String(P.sel)),trees=T.roots.filter(d=>T.kids[String(d.id)]||(sel&&String(d.id)===String(sel.id)));
+  FC={T,trees,loose:T.roots.filter(d=>!trees.includes(d)),shut:new Set(),ov:document.body.style.overflow};
+  const e=FC.el=document.createElement('div');e.className='ofc';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-label','Org Chart');
+  const b=(k,t,l)=>'<button type="button" class="btn sm" data-fcb="'+k+'"'+(l?' aria-label="'+l+'" title="'+l+'"':'')+'>'+t+'</button>';
+  e.innerHTML='<div class="ofc-b"><div style="flex:1;min-width:0"><b>'+esc(sel?nameOf(sel):'Whole organization')+'</b><div class="mut small">Org Chart · '+L.length+' position'+(L.length>1?'s':'')+'</div></div>'+
+   (trees.some(d=>T.kids[String(d.id)])?b('shut','Collapse all')+b('open','Expand all'):'')+b('out','−','Zoom out')+'<span class="ofc-z" aria-live="polite"></span>'+b('in','+','Zoom in')+b('fit','Fit','Show the whole chart')+b('x',ic('x',16)+'Close')+'</div>'+
+   '<div class="ofc-w"><div class="ofc-s"><div class="ofc-in"></div></div></div>';
+  document.body.appendChild(e);document.body.style.overflow='hidden';fcDraw();fcFit(.5);
+  e.addEventListener('click',ev=>{const t=ev.target.closest('[data-fct]'),k=ev.target.closest('[data-fcb]');ev.stopPropagation();if(t)return fcShut(t.dataset.fct);if(!k)return;const a=k.dataset.fcb;
+   if(a==='x')fcClose();else if(a==='in')fcZoom(FC.z*1.2);else if(a==='out')fcZoom(FC.z/1.2);else if(a==='fit')fcFit();
+   else{FC.shut=new Set(a==='shut'?Object.keys(T.kids):[]);fcDraw();fcFit(.5)}});
+  const w=e.querySelector('.ofc-w');let g=null;
+  w.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const r=w.getBoundingClientRect();fcZoom(FC.z*Math.exp(-ev.deltaY*.005),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
+  w.addEventListener('pointerdown',ev=>{if(ev.button||ev.pointerType!=='mouse'||ev.target.closest('button'))return;g=[ev.clientX,ev.clientY,w.scrollLeft,w.scrollTop];w.setPointerCapture(ev.pointerId);w.classList.add('drag')});
+  w.addEventListener('pointermove',ev=>{if(g){w.scrollLeft=g[2]-ev.clientX+g[0];w.scrollTop=g[3]-ev.clientY+g[1]}});
+  ['pointerup','pointercancel'].forEach(n=>w.addEventListener(n,()=>{g=null;w.classList.remove('drag')}));
+  document.addEventListener('keydown',fcKey,true);document.addEventListener('fullscreenchange',fcFs);window.addEventListener('resize',fcSize);
+  e.querySelector('[data-fcb="x"]').focus();
+  if(e.requestFullscreen)e.requestFullscreen().catch(()=>{})};   /* refused: the chart still fills the window */
+ {const _r=render;render=function(){const x=_r.apply(this,arguments);if(FC&&!S.auth)fcClose();return x}}   /* signed out: nothing stays on the screen */
 
  /* ---------- SO Setup (screen_so_setup): the structures, each with its final and its draft (change request) ---------- */
  const listLoad=()=>{const P=xp(SS),me=P.tok=(P.tok||0)+1;P.busy=1;render();   /* only the answer of the last search counts */
@@ -164,6 +236,11 @@ const chart=(list,menu)=>{const seen=new Set();list=list.filter(d=>!seen.has(Str
   '.org-t{list-style:none;margin:0;padding-left:22px;border-left:1px solid #e2e8f0}.org-t.org-root{padding-left:0;border-left:0}.org-t>li{margin:8px 0}'+
   '.org-c{border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff;max-width:640px}.org-c.coord{border-style:dashed}.org-c.chg{border-color:#f59e0b;background:#fffbeb}'+
   '.org-h{display:flex;gap:10px;align-items:flex-start}.org-n{font-weight:600;white-space:nowrap;font-size:13px}.org-p{font-size:12.5px;padding:4px 0 0 36px}.org-p.off{opacity:.75}.org-p.chg b{color:#b45309}'+
+  '.ofc{position:fixed;inset:0;z-index:9000;background:#f6f7fb;display:flex;flex-direction:column}.ofc-b{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line,#e6e8f0)}.ofc-z{min-width:44px;text-align:center;font-size:12.5px}'+
+  '.ofc-w{flex:1;min-height:0;overflow:auto;cursor:grab}.ofc-w.drag{cursor:grabbing;user-select:none}.ofc-s{position:relative}.ofc-in{position:absolute;transform-origin:0 0}.ofc-l{position:absolute;left:0;top:0;overflow:visible}.ofc-l path{fill:none;stroke:#94a3b8;stroke-width:1.5}'+
+  '.ofc-c{position:absolute;width:'+FW+'px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 10px 12px;font-size:13px;box-shadow:0 1px 2px rgba(16,24,40,.06)}.ofc-c.coord{border-style:dashed}.ofc-c.nobody{background:#fffbeb;border-color:#fcd34d}'+
+  '.ofc-h{display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}.ofc-p{font-size:12.5px;margin-top:6px;overflow-wrap:anywhere}.ofc-t{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);min-width:24px;height:22px;padding:0 7px;border:1px solid #94a3b8;border-radius:11px;background:#fff;font:600 12px/1 inherit;font-family:inherit;cursor:pointer}.ofc-t:hover{background:#eef2ff}'+
+  '.ofc-lt{position:absolute;left:0;white-space:nowrap;font-weight:600}'+
   '.org-w{color:#b91c1c;font-size:11.5px}.org-m{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:260px}';
  document.head.appendChild(css);
 }
