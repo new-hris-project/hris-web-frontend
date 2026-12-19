@@ -108,13 +108,15 @@ const XKC='/employee_kpp',XED='/employee_ptkp',XEDK={PTKP:'/ptkp',PPH_TEMPLATE:'
 ['/employee_template_pph'].forEach(r=>{SRVX[r]=p=>{setTimeout(()=>{if(S.v===p)go(XED)},0);return srvWait(p)}});
 const xEdName=(kind,c)=>{const m=(DB[XEDK[kind]]||[]).find(x=>String(x.kode)===String(c));return c?(c+(m&&m.nama?' - '+m.nama:'')):''};
 SRVX[XED]=r=>{if(!SRV.loaded[SRVPDC]){srvLoad(SRVPDC).then(()=>{if(S.v===r)render()});return srvWait(r)}
- if(!xLoad(r,async P=>{P.cur=await sapi('GET','employees/assignments?kinds=PTKP,PPH_TEMPLATE,KPP,LINK_PAYROLL&latest=1')}))return xWait(r,'PPh-21 Employee Define');
+ if(!xLoad(r,async P=>{P.cur=await sapi('GET','employees/assignments?kinds=PTKP,PPH_TEMPLATE,KPP,LINK_PAYROLL&latest=1');P.nm=await sapi('GET','employees/npwp-missing').catch(()=>[])}))return xWait(r,'PPh-21 Employee Define');
  const P=xp(r),cur=P.cur||{},tab=P.et||'all',q=(P.q||'').toLowerCase(),st=P.es===undefined?'Active':P.es,co=P.ec||'';
  const rec=(k,e)=>(cur[k]||{})[e.nik],xEnd=e=>{const x=['PTKP','PPH_TEMPLATE','KPP'].map(k=>rec(k,e)).find(x=>x&&x.effective_to);return x?x.effective_to:''},miss=e=>['PTKP','PPH_TEMPLATE','KPP'].filter(k=>!rec(k,e)).map(k=>XEDL[k]).concat(e.npwp?[]:['NPWP']);
  const all=(DB[SRVPDC]||[]).filter(e=>(!st||e.status===st)&&(!co||e.kode_perusahaan===co)&&(!q||(e.nik+' '+e.nama).toLowerCase().includes(q)));
- const nd=all.filter(e=>['PTKP','PPH_TEMPLATE','KPP'].some(k=>!rec(k,e))),R=tab==='nd'?nd:all,PS=pgSize(r),pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS))),show=R.slice((pg-1)*PS,pg*PS);
+ const nd=all.filter(e=>['PTKP','PPH_TEMPLATE','KPP'].some(k=>!rec(k,e))),nmS=new Set((P.nm||[]).map(x=>String(x.employee_no))),nm=all.filter(e=>nmS.has(String(e.nik))),R=tab==='nd'?nd:tab==='nm'?nm:all,PS=pgSize(r),pg=Math.min(P.pg||1,Math.max(1,Math.ceil(R.length/PS))),show=R.slice((pg-1)*PS,pg*PS);
  const cos=[...new Set((DB[SRVPDC]||[]).map(e=>e.kode_perusahaan).filter(Boolean))].sort();
- const tabs='<div class="row" style="gap:6px;margin-bottom:14px">'+[['all','Status ('+all.length+')'],['nd','Not Define ('+nd.length+')']].map(x=>B(x[1],'xedtab',{sm:1,p:tab===x[0],id:x[0]})).join('')+B('Reload','xedrel',{sm:1})+'</div>';
+ const tabs='<div class="row" style="gap:6px;margin-bottom:14px">'+[['all','Status ('+all.length+')'],['nd','Not Define ('+nd.length+')'],['nm','NPWP Missing ('+nm.length+')']].map(x=>B(x[1],'xedtab',{sm:1,p:tab===x[0],id:x[0]})).join('')+B('Reload','xedrel',{sm:1})+'</div>'+
+  /* O-11 (the user, 19-12-2026): KTP as NPWP = No without an NPWP is not refused on save; a warning and this list */
+  (tab==='nm'?'<div class="banner" style="margin-bottom:14px">'+ic('info',18)+'<span>Employees with KTP as NPWP = No and no NPWP. Saving is not refused; fill the NPWP of each employee (click the row).</span></div>':'');
  return ph('PPh-21 Employee Define','The tax data of each employee in force today (or the last one): PTKP, NPWP, PPh method and KPP. End Date: filled when a termination is posted. Click an employee to change it from a start date.')+tabs+
   '<section class="card" style="overflow:hidden"><div class="tbar"><div class="sin">'+ic('srch',16)+'<input data-chg="xedq" placeholder="NIK or name" value="'+esc(P.q||'')+'"></div>'+
   '<label class="row small" style="gap:6px">Company<select data-chg="xedco"><option value="">All</option>'+cos.map(c=>'<option'+(c===co?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
@@ -409,14 +411,13 @@ Object.assign(POLDEF.pph,{bj_months:'From the join month'});
   .concat(Object.entries(W.fields||{}).map(([k,v])=>(k==='ktp_as_npwp'?'KTP as NPWP ':'NPWP ')+(v||'empty'))).filter(Boolean);
  const _save=PMOK.xedsave;PMOK.xedsave=function(o,M){const e=empBy(M.ctx.nik),want=(o.ktp===true||o.ktp==='Yes'||o.ktp==='true'||o.ktp==='1')?'Yes':'No',npwp=want==='No'?String(o.npwp||'').trim():(M.ctx.npwp0||'');
   if(!e||M.ctx.inactive||(want===M.ctx.ktp0&&npwp===(M.ctx.npwp0||'')))return _save.apply(this,arguments);
-  /* the same rule as the server: KTP as NPWP = No needs the NPWP, 15 or 16 digits */
-  if(want==='No'&&!npwp){M.err={npwp:'Fill the NPWP: KTP as NPWP is No.'};M.vals=o;render();return}
+  /* the same rule as the server: an NPWP has 15 or 16 digits; KTP as NPWP = No without an NPWP only warns (O-11) */
   if(npwp&&!/^(?:[ .-]*[0-9]){15,16}[ .-]*$/.test(npwp)){M.err={npwp:'Use 15 or 16 digits.'};M.vals=o;render();return}
   const rest=()=>{const L=(xp(XED).cur||{}),changed=[['PTKP','ptkp'],['PPH_TEMPLATE','pph_template']].some(([k,f])=>{const x=(L[k]||{})[e.nik];return !(x&&x.code===o[f])})||(((L.PPH_TEMPLATE||{})[e.nik]||{}).effective_to||'')!==(o.pph_end||'')||(((L.PPH_TEMPLATE||{})[e.nik]||{}).effective_from||'')!==(o.pph_start||(((L.PPH_TEMPLATE||{})[e.nik]||{}).effective_from||''))||((((L.LINK_PAYROLL||{})[e.nik]||{}).code==='No')?'No':'Yes')!==((o.link===true||o.link==='Yes'||o.link==='true'||o.link==='1')?'Yes':'No');return changed};
   const data={ktp_as_npwp:want};if(npwp!==(M.ctx.npwp0||''))data.tax_number=npwp;
-  srvWork('Saving…',async()=>{try{const d=await sapi('GET','employees/'+e.id);await sapi('PUT','employees/'+e.id,{version:d.employee.version,data})}
+  srvWork('Saving…',async()=>{try{const d=await sapi('GET','employees/'+e.id);M.ctx.warn=((await sapi('PUT','employees/'+e.id,{version:d.employee.version,data}))||{}).warning||''}
    catch(x){const E=x.errors||{},er={};if(E.tax_number)er.npwp=[].concat(E.tax_number)[0];if(E.ktp_as_npwp)er.ktp=[].concat(E.ktp_as_npwp)[0];if(!Object.keys(er).length)er.ktp=x.message;return ()=>{M.err=er;M.vals=o;render()}}
-   return ()=>{if(rest()){M.ctx.ktp0=want;M.ctx.npwp0=npwp;_save.call(this,o,M)}else{S.modal=null;xp(XED).st='';render();toast('Saved: '+(data.tax_number!==undefined?'NPWP, ':'')+'KTP as NPWP. Waiting for approval in Personal Data Change.')}}}).then(f=>f&&f())};
+   return ()=>{if(rest()){M.ctx.ktp0=want;M.ctx.npwp0=npwp;_save.call(this,o,M)}else{S.modal=null;xp(XED).st='';render();toast('Saved: '+(data.tax_number!==undefined?'NPWP, ':'')+'KTP as NPWP. Waiting for approval in Personal Data Change.'+(M.ctx.warn?' Warning: '+M.ctx.warn:''))}}}).then(f=>f&&f())};
  /* KPP is shown, not changed; the NPWP field only with KTP as NPWP = No */
  const xEdNp=()=>{const M=S.modal;if(!M||M.k!=='pmf'||M.act!=='xedsave'||M.ctx.inactive)return;const k=document.getElementById('f_kpp');if(k){k.disabled=true;k.title='The KPP changes only through a PCN, a New Employee or the KPP mapping.'}
   const t=document.getElementById('f_ktp'),n=document.getElementById('f_npwp'),l=n&&n.closest('label');if(!t||!l)return;l.style.display=t.value==='No'?'':'none';
