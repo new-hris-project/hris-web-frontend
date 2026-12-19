@@ -38,7 +38,17 @@ Regulasi dihitung saat dibaca: menambah regulasi grup langsung mengubah jatah pe
 | Mobile: `flutter test` | OK |
 | Data uji dikembalikan | 192 periode cuti sama persis dengan cadangan `~/hris-backup/sebelum-cuti-grup-20261219/` |
 
-Belum diuji: SQL di MySQL 8.4, dan C&B Proposal portal dengan regulasi grup di layar (memakai aturan yang sama).
+### Uji layar lanjutan (19-12-2026 malam)
+
+| Test | Hasil |
+|---|---|
+| Mobile iPhone 17: periode ANISA diperpanjang di HRIS | Leave dashboard menampilkan "until 31 Dec 2027" |
+| Mobile: batalkan cuti yang sudah disetujui, atasan dikosongkan sementara | Ditolak, pengajuan tidak berubah. Pesannya salah konteks ("leave cannot be requested"), **diperbaiki** menjadi "cuti ini belum bisa dibatalkan" (`leave_cancel_superior_missing`). Pesan baru dicek lewat API dan test, belum dilihat lagi di layar |
+| HRIS: Edit regulasi grup FR 14 jadi 16 hari | Tersimpan sebagai versi baru; grup terkunci saat Edit |
+| HRIS: C&B Proposal CAND2026120015 (B01, grup FR, tanpa regulasi sendiri) | Hari Cuti: kosong -> 14 -> 16 hari, kosong lagi sesudah regulasi dihapus |
+| Data uji | Lima tabel cuti sama dengan cadangan `~/hris-backup/sebelum-uji-layar-20261219/`, kecuali jam ubah (`updated_at`) satu periode |
+
+Belum diuji: SQL di MySQL 8.4.
 
 ## Observasi
 

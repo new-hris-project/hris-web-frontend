@@ -43,3 +43,13 @@ Belum diuji: layar mobile ESS (angkanya dari service yang sama), dan Unpost term
 - API v1 `GET report-settings`: tambah `leave_entry_day`, `leave_resign_day`. Scope tetap `settings.report`, key tidak perlu diganti. api-ess memakai 15 / 20 bila field belum ada.
 - api-ess `CutiPlafonService::sampaiKeluar()` + `monthDays()`; hris-backend `ESSTransaksiController::proses_generate_cuti` memakai `entry_day` yang sama.
 - FE `111` (tab Working Month) dan `113` (teks Leave Regulation).
+
+## Uji layar lanjutan (19-12-2026 malam)
+
+| Test | Hasil |
+|---|---|
+| HRIS: terminasi MADE LESTARI UAT 9954656631, efektif 19-12-2026, Approve lalu Post (TRM/2026/0004) | Annual Leave Posting 12 -> 11 hari |
+| HRIS: Unpost terminasi yang sama | Kembali 12 hari. Dokumennya lalu dibatalkan |
+| Mobile iPhone 17: ANISA, tanggal keluar 19-12-2026 diisi sementara langsung di database lokal | 15 -> 14 hari; tanggal keluar sudah dikosongkan lagi |
+
+Observasi: bila cuti yang sudah dipakai melebihi jatah sesudah dipotong, kartu periode di mobile menampilkan minus (ANISA: "-1 / 14 days"), sedangkan Available di atasnya 0. Tidak diubah.
