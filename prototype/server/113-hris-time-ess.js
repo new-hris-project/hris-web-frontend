@@ -19,6 +19,8 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
     is enough). User Group lists it; the sidebar does not. */
  const UA='/unpaid_leave_approval';
  L(UA,{ti:'Unpaid Leave Approval',c:'',f:''});navAdd30('lv-s',Object.assign(N('Unpaid Leave Approval (right)',UA),{sbHide:1}));LIVE.add(UA);if(IDX_R[UA])IDX_R[UA].hid=0;
+ /* Debt Leave (A5-54, 19-12-2026): may employees of a company borrow leave of the next period, and how many days at most */
+ const DL='/debt_leave';L(DL,{t:'xml',ti:'Debt Leave',c:'',f:''});navAdd30('lv-s',N('Debt Leave',DL),1);XNEW.push(DL);MINE.push(DL);
  MINE.forEach(r=>{LIVE.add(r);if(IDX_R[r])IDX_R[r].hid=0});
  if(IDX_R[SH])IDX_R[SH].l='Shift Setting';
  const load=r=>{xp(r).st='';render()};
@@ -126,6 +128,25 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
   srvWork('Saving…',async()=>{try{await timeApi('PUT','perusahaan_backdate_absen',{kode:M.x.kode,maks_hari_kerja_backdate_absen:+b});
     await timeApi('PUT','perusahaan_maks_koreksi_absen',{kode:M.x.kode,maks_koreksi_absen_per_bulan:c===''?null:+c});
     S.modal=null;toast('Attendance correction setting saved');load(AC)}catch(x){M.err=x.message;render()}})};
+
+ /* ---------- Debt Leave ---------- */
+ const dlView=r=>{const P=xp(r);init(P);
+  if(!xLoad(r,async p=>{p.res=await sapi('GET','leave-debt?page='+p.pg+'&limit='+p.per+(p.q?'&search='+encodeURIComponent(p.q):''))}))return xWait(r,'Debt Leave','');
+  const res=P.res||{},rows=res.rows||[],canEd=xBtn(r,'Edit');
+  return ph('Debt Leave','May employees borrow annual leave of the next period when their balance is used up, and how many days at most. Mobile ESS and Schedule Leave & Absence follow it at once.')+
+   '<div class="row" style="gap:8px;margin-bottom:10px">'+search(r,P,'Search company...')+'</div>'+
+   '<section class="card" style="overflow:hidden">'+xTable([['Code'],['Company'],['Borrowing'],['Maximum'],['',1]],rows.map((x,i)=>'<tr><td class="mut">'+esc(x.company)+'</td><td>'+esc(x.name)+'</td><td><span class="chip '+(x.allowed?'c-ok':'')+'"><i></i>'+(x.allowed?'Allowed':'Not allowed')+'</span></td><td>'+(x.allowed?esc(x.max_days)+(x.max_days===1?' day':' days'):'-')+'</td><td class="r">'+(canEd?B('Edit','tdled',{sm:1,id:i}):'')+'</td></tr>'),P.q?'No company matches the search.':'No company yet.')+'</section>'+pager(r,P,res)};
+ ACT.tdled=i=>{const x=((xp(DL).res||{}).rows||[])[+i];if(!x)return;openModal({k:'tdl',x,v:{on:x.allowed?'1':'0',n:x.allowed?String(x.max_days):''},err:''})};
+ const dlModal=M=>dlg(560,'Edit Debt Leave',M.x.name+' ('+M.x.company+')',
+  '<div class="fg"><label class="lbl" for="tdl_on"><span>Allow borrowing '+req+'</span><select id="tdl_on" data-chg="tdlon"><option value="1"'+(M.v.on==='1'?' selected':'')+'>Yes</option><option value="0"'+(M.v.on==='0'?' selected':'')+'>No</option></select></label>'+
+  (M.v.on==='1'?'<label class="lbl" for="tdl_n"><span>Maximum days '+req+'</span><input id="tdl_n" data-recinp="tdlv" inputmode="numeric" maxlength="2" placeholder="e.g. 3" value="'+esc(M.v.n)+'"></label>':'')+'</div>'+
+  '<p class="mut small" style="margin:8px 0 0">Borrowed days are taken from the next leave period. Days beyond the balance and this maximum become unpaid leave. Days already borrowed stay.</p>'+err(M),
+  B('Cancel','mclose')+B('Save Changes','tdlsave',{p:1,i:'check'}));
+ RECINP.tdlv=el=>{const M=S.modal;if(M&&M.k==='tdl')M.v.n=el.value};
+ CHG.tdlon=el=>{const M=S.modal;if(M&&M.k==='tdl')M.v.on=el.value};
+ ACT.tdlsave=()=>{const M=S.modal,on=M.v.on==='1',n=String(M.v.n||'').trim();
+  if(on&&(!/^\d+$/.test(n)||+n<1||+n>60)){M.err='Maximum days: a whole number from 1 to 60';render();return}
+  srvWork('Saving…',async()=>{try{await sapi('PUT','leave-debt',Object.assign({company:M.x.company,allowed:on},on?{max_days:+n}:{}));S.modal=null;toast('Debt leave setting saved');load(DL)}catch(x){M.err=x.message;render()}})};
 
  /* ---------- Leave Regulation ---------- */
  let GRADES=null;const grades=async()=>{if(!GRADES){const r=await fetch('/hris-api/time-ess-grade-groups',{credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json().catch(()=>null);GRADES=(j&&j.data)||[]}return GRADES};
@@ -316,14 +337,14 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
    B('Close','mclose',{p:1}))};
 
  /* ---------- pages, dialogs ---------- */
- const VIEW={[SH]:shView,[AC]:acView,[LR]:lrView,[ML]:mlView};
+ const VIEW={[DL]:dlView,[SH]:shView,[AC]:acView,[LR]:lrView,[ML]:mlView};
  const _page113=page;page=function(){const r=S.v;if(VIEW[r]&&SRV.ready&&S.auth&&canMenu(r))return VIEW[r](r);
   if(r===UA&&SRV.ready&&S.auth)return ph('Unpaid Leave Approval','A right of User Group, not a screen')+note('Users whose User Group has the <b>Approve</b> button of this menu give the final approval of a leave with unpaid (salary deduction) days, after the superior, for the employees of their data scope (company, location, …). Any position can hold it; one approver is enough. Employees nobody covers cannot take leave beyond their balance and borrowing limit.');
   const out=_page113.apply(this,arguments);
   // Adjust Leave Entitlement (the user, 11-12-2026): Post adds the days to the ESS entitlement of the year (no balance check)
   if(r===LA&&SRV.ready&&typeof out==='string')return out.replace('Add or reduce annual leave entitlement for a leave period (corrections) — posted adjustments update the balance','Add or reduce the annual leave entitlement of a year in ESS (whole days). Posting changes the balance at once, in HRIS and in the mobile app; Unpost takes it back. The year needs its Annual Leave Posting first.');
   return out};
- const MD={tsh:shModal,tac:acModal,tlr:lrModal,tml:mlModal,tlg:lgModal,tlgres:lgResModal};
+ const MD={tdl:dlModal,tsh:shModal,tac:acModal,tlr:lrModal,tml:mlModal,tlg:lgModal,tlgres:lgResModal};
  const _modal113=modalHtml;modalHtml=function(){const M=S.modal;return M&&MD[M.k]?MD[M.k](M):_modal113()};
  /* PDC tab Leave: the leave periods of ESS of the last three years (the same numbers as the mobile app) */
  const PDCL=new Set();

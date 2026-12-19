@@ -73,7 +73,9 @@ const BTM={
   ['jekel','Jenis Kelamin',{t:'sel',req:1,msg:'Please select Jenis Kelamin',opts:[['L','Laki-laki'],['P','Perempuan'],['P/L','Laki-laki & Perempuan']]}],
   ['kode_agama','Agama',{t:'ref',ref:'agama',show:'nama_agama'}],
   ['is_married','Is Married',{t:'bool'}],['is_plafon_cuti','Is Plafon Cuti',{t:'bool'}],['is_cuti_tidak_dibayar','Is Cuti Tidak Dibayar',{t:'bool'}],['is_claim_dinas','Is Claim Dinas',{t:'bool'}],
-  ['is_late','Is Late',{t:'bool'}],['is_izin_time','Is Izin Time',{t:'bool'}],['is_present','Is Present',{t:'bool'}]]},
+  ['is_late','Is Late',{t:'bool'}],['is_izin_time','Is Izin Time',{t:'bool'}],['is_present','Is Present',{t:'bool'}],
+  /* A5-48 (19-12-2026): ESS refuses a second request since the join date */
+  ['is_only_once','Is Only Once',{t:'bool'}]]},
  /* Mobil Pool (18-12-2026): the company cars of a location that Office Management lends (Mobil Pool Request, 233); location = HRIS location master */
  '/ess_mobil_pool':{l:'Mobil Pool',sub:'Company cars per location. Employees may only choose a location that has an active car',nm:x=>(x.tipe_kendaraan||'')+' '+(x.plat_nomor||''),f:[KODE(10),['tipe_kendaraan','Vehicle Type',{req:1,max:100,hint:'e.g. Toyota Fortuner'}],['plat_nomor','Plate Number',{req:1,max:20}],
   ['kode_lokasi','Location',{t:'ref',ref:'lokasi',req:1,show:'nama_lokasi',msg:'Please select Location'}]]},
