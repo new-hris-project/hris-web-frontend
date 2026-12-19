@@ -23,14 +23,16 @@ ACT.xregtab=id=>{const [r,t]=String(id).split('|'),P=xp(r);P.rt=t;P.pg=1;render(
 
 /* PPh-21 Employee Define: Registered = PTKP, PPh Template and KPP all filled; Not Registered = active employee missing one */
 {const _v=SRVX[XED];
- SRVX[XED]=r=>{const P=xp(r),tab=P.rt||'reg';P.et=tab==='reg'?'all':'nd';if(tab==='not')P.es='Active';
+ SRVX[XED]=r=>{const P=xp(r),tab=P.rt||'reg';P.et=tab==='reg'?'all':tab==='nm'?'nm':'nd';if(tab!=='reg')P.es='Active';
   const cur=P.cur;if(!cur)return _v(r);
   const full=e=>['PTKP','PPH_TEMPLATE','KPP'].every(k=>(cur[k]||{})[e.nik]);
   /* the Registered tab lists only the employees with all three */
+  /* O-11 (19-12-2026): a third tab NPWP Missing (KTP as NPWP = No without an NPWP) */
+  const nmS=new Set((P.nm||[]).map(x=>String(x.employee_no)));
   const all=DB[SRVPDC];let h;if(tab==='reg'){DB[SRVPDC]=(all||[]).filter(full);try{h=_v(r)}finally{DB[SRVPDC]=all}}else h=_v(r);
   const act=(all||[]).filter(e=>e.status==='Active'),reg=act.filter(full).length;
-  return h.replace(/<div class="row" style="gap:6px;margin-bottom:14px">[\s\S]*?data-act="xedrel"[^>]*>[\s\S]*?<\/button><\/div>/,()=>xRegTabs(XED,'xedrt',tab,reg,act.length-reg))
-   .replace(/<label class="row small" style="gap:6px">Employee<select data-chg="xedst">[\s\S]*?<\/select><\/label>/,m=>tab==='not'?'':m)
+  return h.replace(/<div class="row" style="gap:6px;margin-bottom:14px">[\s\S]*?data-act="xedrel"[^>]*>[\s\S]*?<\/button><\/div>/,()=>xRegTabs(XED,'xedrt',tab,reg,act.length-reg).replace(/<\/div>$/,'<button role="tab" aria-selected="'+(tab==='nm')+'" class="'+(tab==='nm'?'on':'')+'" data-act="xedrt" data-id="'+esc(XED+'|nm')+'">NPWP Missing<span class="n">'+act.filter(e=>nmS.has(String(e.nik))).length+'</span></button></div>'))
+   .replace(/<label class="row small" style="gap:6px">Employee<select data-chg="xedst">[\s\S]*?<\/select><\/label>/,m=>tab!=='reg'?'':m)
    .replace('<label class="row small" style="gap:6px">Company<select data-chg="xedco">',m=>B('Add','xedadd',{sm:1,p:1,i:'plus'})+m)}
  ACT.xedrt=id=>{const t=String(id).split('|')[1],P=xp(XED);P.rt=t;P.pg=1;render()};
  /* Add: the employee field lists the active employees who miss the PTKP, PPh Template or KPP; the form of a click on the row follows */
