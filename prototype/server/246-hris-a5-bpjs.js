@@ -1,0 +1,71 @@
+/* ===== BPJS Kesehatan / BPJS TK Membership findings A5-41, A5-43 (the user 19-12-2026) =====
+   A5-41: in Add, the Template and the BU (Provider) / NPP fill themselves from the mapping (Template members and BU members) as
+   soon as the employee is chosen, not only on Save; a value typed by hand is kept.
+   A5-43: the choices of Reason when not a member (BPJS Kesehatan), Template and BU / NPP show "code - description", not the code only. */
+{
+ const XMBK=['xmbadd','xmbsave'];
+ const isMb=Mo=>Mo&&Mo.k==='pmf'&&XMBK.includes(Mo.act)&&Mo.ctx&&XMB[Mo.ctx.r];
+ /* A5-43: every option of the code lists gets its name */
+ const named=Mo=>{const M=XMB[Mo.ctx.r];[['code',M.tpl],['registration_code',M.bu],['reason_code',M.reason]].forEach(([k,c])=>{if(!c)return;const el=document.getElementById('f_'+k);if(!el||el.tagName!=='SELECT')return;
+  [...el.options].forEach(o=>{if(o.value&&o.textContent===o.value)o.textContent=xMbNm(c,o.value)})})};
+ /* A5-41: the mapping of the chosen employee fills an empty (or still automatic) Template and BU */
+ const fill=Mo=>{if(Mo.act!=='xmbadd')return;const el=document.getElementById('f_emp'),nik=el&&el.value;if(!nik||Mo.ctx.mapFor===nik)return;const e=empBy(nik);if(!e)return;
+  Mo.ctx.mapFor=nik;const M=XMB[Mo.ctx.r];
+  xMbMap(M,e).then(m=>{if(S.modal!==Mo||Mo.ctx.mapFor!==nik)return;Mo.ctx.map=m;const auto=Mo.ctx.auto||(Mo.ctx.auto={});
+   [['code',m.code],['registration_code',m.registration_code]].forEach(([k,v])=>{const f=document.getElementById('f_'+k);if(!f)return;const cur=f.value;
+    if(k==='registration_code'){const mem=document.getElementById('f_is_member');if(mem&&mem.value==='No')return}
+    if(v&&(cur===''||cur===auto[k])){f.value=v;auto[k]=v;Mo.vals=Object.assign(Mo.vals||{},{emp:nik,[k]:v});f.dispatchEvent(new Event('change',{bubbles:true}))}});
+   const sub=document.querySelector('#mdt + p');if(sub)sub.innerHTML=xMbSub(M,m)+(m.code||m.registration_code?' Filled from the mapping of '+esc(e.nik)+'; you can change them.':'')})};
+ const _r=render;render=function(){const x=_r.apply(this,arguments);const Mo=S.modal;if(isMb(Mo)){named(Mo);fill(Mo)}return x};
+ document.addEventListener('change',ev=>{const Mo=S.modal,t=ev.target;if(!isMb(Mo)||!t||!t.closest||!t.closest('#pmff'))return;if(t.id==='f_emp'||t.name==='emp')setTimeout(()=>fill(Mo),0)},true);
+}
+/* A5-40: the Excel of BPJS Premium also has, per employee, the BU / NPP and the Template of BPJS TK and BPJS Kesehatan, the job
+   attributes, the BPJS TK and BPJS Kesehatan member numbers and the number of additional family members of BPJS Kesehatan.
+   The memberships are those in force on the last day of the month (the last one also when it ended earlier that month). */
+{
+ const _bpexp=ACT.bpexp;
+ ACT.bpexp=()=>{const p=pst('/bpjs_premium').per;if(!p||typeof SRV==='undefined'||!SRV.ready)return _bpexp();
+  const end=new Date(+p.slice(0,4),+p.slice(5,7),0),day=p+'-'+String(end.getDate()).padStart(2,'0');
+  srvWork('Preparing the Excel…',async()=>{let A={},F={};try{[A,F]=await Promise.all([sapi('GET','employees/assignments?kinds=BPJS_EMPLOYMENT,BPJS_HEALTH&latest=1&date='+day),sapi('GET','employees/bpjs-family-counts').catch(()=>({}))])}
+   catch(x){return ()=>toast(esc(x.message),'err')}
+   const tk=A.BPJS_EMPLOYMENT||{},kes=A.BPJS_HEALTH||{},nm=(c,k)=>k?xMbNm(c,k):'';
+   const H=['Employee ID','Name','Company','Work Location','Payroll Location','Organization','Job Title','Job Level','Employment Type','NPP BPJS TK','BPJS TK Template','No BPJS TK',
+    'BU BPJS Kesehatan','BPJS Kesehatan Template','No BPJS Kesehatan','Additional Family BPJS Kesehatan','Wage Base','JKK','JKM','JHT Company','JHT Employee','JP Company','JP Employee','Kesehatan Company','Kesehatan Employee'];
+   const R=bpjsRows(p).map(x=>{const e=empBy(x.nik)||{},t=tk[x.nik]||{},k=kes[x.nik]||{};
+    return [x.nik,x.nama,e.kode_perusahaan||'',e.kode_lokasi_fisik||'',e.kode_lokasi_payroll||'',e.department||'',e.posisi||'',e.tingkat_jabatan||e.kode_tingkat_jabatan||'',e.tipe_karyawan||'',
+     nm('/npp_bpjs_tk',t.registration_code),nm('/bpjs_tk',t.code),t.member_no||'',nm('/npp_bpjs_kes',k.registration_code),nm('/bpjs_kesehatan',k.code),k.member_no||'',(F||{})[x.nik]||0,
+     x.base,x.jkk,x.jkm,x.jhtC,x.jhtE,x.jpC,x.jpE,x.kesC,x.kesE]});
+   return ()=>offerCsv('Rincian Iuran BPJS '+p,toCsv(H,R),{text:['Employee ID','No BPJS TK','No BPJS Kesehatan','NPP BPJS TK','BU BPJS Kesehatan']})}).then(f=>f&&f())};
+}
+/* A5-46 / A5-41 / A5-13: BPJS TK Template › Members (company + payroll location + employment type) and BPJS Kesehatan Template ›
+   Members (company + job level), as the old mst_bpjs_tk_detail / mst_bpjs_kes_detail. New Employee and the Membership form take the
+   template of the combination that matches (server: BpjsTemplates); an empty list = any. One combination has one template. */
+{
+ const TM={'/bpjs_tk':{key:'bpjsTkTplMem',cols:[['co','Company','/perusahaan'],['loc','Payroll Location','/lokasi'],['typ','Employment Type','/tipe_karyawan']]},
+  '/bpjs_kesehatan':{key:'bpjsKesTplMem',cols:[['co','Company','/perusahaan'],['lvl','Job Level','/tingkat_jabatan']]}};
+ Object.keys(TM).forEach(r=>{XSET[r]=(XSET[r]||[]).concat(TM[r].key)});
+ const rows=k=>DB[k]=Array.isArray(DB[k])?DB[k]:[];
+ const act=c=>refRows(c).filter(x=>(x.aktif||x.status||'Active')==='Active');
+ const nms=(c,L)=>L&&L.length?L.map(k=>esc(k+' · '+(nmOf(c,k)||''))).join(', '):'<span class="mut">any</span>';
+ const card246=r=>{const N=TM[r],P=pst(r),T=act(r);if(!T.length)return '';
+  const sel=T.some(x=>x.kode===P.tm246)?P.tm246:T[0].kode;P.tm246=sel;const ed=canBtn(r,'Edit'),M=rows(N.key),mine=M.map((m,i)=>[m,i]).filter(([m])=>m.tpl===sel);
+  const q=(P.tq246||'').toLowerCase(),pg=Math.max(0,P.tp246||0),hit=mine.filter(([m])=>!q||N.cols.some(([k,,c])=>(m[k]||[]).some(x=>(x+' '+(nmOf(c,x)||'')).toLowerCase().includes(q)))),
+   per=25,top=Math.min(pg,Math.max(0,Math.ceil(hit.length/per)-1)),shown=hit.slice(top*per,top*per+per);
+  const tbl='<div class="tblw"><table class="tbl"><thead><tr>'+N.cols.map(c=>'<th>'+c[1]+'</th>').join('')+(ed?'<th></th>':'')+'</tr></thead><tbody>'+
+   (shown.length?shown.map(([m,i])=>'<tr>'+N.cols.map(([k,,c])=>'<td>'+nms(c,m[k])+'</td>').join('')+(ed?'<td>'+B('Remove','tm246del',{sm:1,i:'trash',id:r+'|'+i})+'</td>':'')+'</tr>').join('')
+    :'<tr><td colspan="'+(N.cols.length+1)+'" class="mut">No combination yet. Without combinations of any template the old default stays.</td></tr>')+'</tbody></table></div>'+
+   (hit.length>per?'<div class="row small" style="gap:8px;margin-top:6px">'+B('Previous','tm246pg',{sm:1,id:r+'|'+(top-1)})+'<span>Page '+(top+1)+' of '+Math.ceil(hit.length/per)+' · '+hit.length+' combination(s)</span>'+B('Next','tm246pg',{sm:1,id:r+'|'+(top+1)})+'</div>':'');
+  const add=ed?'<div class="card" style="padding:12px 16px;display:grid;gap:10px"><b>Add combination</b>'+N.cols.map(([k,l,c])=>'<label class="lbl"><span>'+l+' <span class="mut small">(none chosen = any; Ctrl+click for several)</span></span><select multiple size="5" id="tm246_'+k+'">'+
+    act(c).map(x=>'<option value="'+esc(x.kode)+'">'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>').join('')+'<div>'+B('Add and save','tm246add',{sm:1,i:'plus',id:r})+'</div></div>':'';
+  const pick='<label class="row small" style="gap:6px"><b>Template</b><select data-chg="tm246sel" data-r="'+r+'" data-keep>'+T.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>';
+  return '<div style="margin-top:16px">'+card('Members of '+esc(nmOf(r,sel)||sel),mine.length+' combination(s) · the template of an employee is the one whose combination matches '+N.cols.map(c=>c[1].toLowerCase()).join(', '),
+   '<div style="padding:12px 16px;display:grid;gap:12px"><input type="search" placeholder="Search code or name" value="'+esc(P.tq246||'')+'" data-chg="tm246q" data-r="'+r+'" style="max-width:280px">'+tbl+add+'</div>',pick)+'</div>'};
+ CHG.tm246sel=el=>{const P=pst(el.dataset.r);P.tm246=el.value;P.tp246=0;render()};
+ CHG.tm246q=el=>{const P=pst(el.dataset.r);P.tq246=el.value;P.tp246=0;render()};
+ ACT.tm246pg=id=>{const [r,n]=String(id).split('|');pst(r).tp246=Math.max(0,+n||0);render()};
+ ACT.tm246del=id=>{const [r,i]=String(id).split('|');if(!TM[r])return;rows(TM[r].key).splice(+i,1);save();render()};
+ ACT.tm246add=r=>{const N=TM[r],m={tpl:pst(r).tm246};N.cols.forEach(([k])=>{const s=document.getElementById('tm246_'+k);m[k]=s?[...s.selectedOptions].map(o=>o.value):[]});
+  if(N.cols.every(([k])=>!m[k].length)){toast('Choose at least one code.');return}rows(N.key).push(m);save();render()};
+ Object.keys(TM).forEach(r=>{const own=SRVX[r];const me=p=>{const st=xSetLoad(p);if(st==='wait')return srvWait(p);if(st==='err')return ph(srvName(p),'')+'<div class="banner" role="alert">'+esc(XSETV.err||'')+'</div>';
+  let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+card246(p)};SRVX[r]=me});
+}

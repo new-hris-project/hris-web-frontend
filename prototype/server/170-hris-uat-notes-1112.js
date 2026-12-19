@@ -23,7 +23,7 @@ addF('/__terminasi','Employment Types (codes, comma separated; empty = all types
 {const T=TRX['/employee_termination'];if(T){T.clearance=0;T.sum=r=>'Last working day '+dfmt(r.tanggal_kerja_terakhir||r.tanggal_efektif)+(r.status==='Posted'?' · clearance in Offboarding Clearance':'')}}
 
 /* New Hire II · the BPJS TK template follows the location (the JKK rate of the place): set on the Location master */
-addF('/lokasi','BPJS TK Template#kode_bpjs_tk:ref=/bpjs_tk','kode_kota');
+/* A5-13 (19-12-2026): no longer on Location; the template comes from BPJS TK Template › Members (company + payroll location + type) */
 
 /* New Hire II · Family Members (UAT 11-12-2026): no Marriage Date; Employee ID (a member who also works here fills name, gender
  * and date of birth), Marital Status from the master, Alive; Father is male, Mother female and Spouse the other gender of the
