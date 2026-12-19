@@ -154,6 +154,6 @@ const MPICK=(()=>{
   if(M.ctx.locked){const k={};if((cur.PTKP||{})[nik])k.ptkp=cur.PTKP[nik].code;if((cur.PPH_TEMPLATE||{})[nik])k.pph_template=cur.PPH_TEMPLATE[nik].code;o=Object.assign({},o,k)}
   const r=_ok.call(this,o,M);
   /* the KPP of the mapping for an employee without KPP (A5-33): its own change, after the form passed its checks */
-  if(M.ctx.kpp&&!M.err&&!(cur.KPP||{})[nik]){const e=empBy(nik);sapi('POST','employees/'+e.id+'/records/KPP',{data:{code:M.ctx.kpp,effective_from:o.start||TODAY}}).then(()=>toast('KPP '+M.ctx.kpp+' registered: waiting for approval in Personal Data Change.'),x=>toast(esc(x.message||'The KPP was not saved.'),'err'))}
+  if(M.ctx.kpp&&!M.err&&!(cur.KPP||{})[nik]){const e=empBy(nik);sapi('POST','employees/'+e.id+'/records/KPP',{data:{code:M.ctx.kpp,effective_from:o.pph_start||o.start||TODAY}}).then(()=>toast('KPP '+M.ctx.kpp+' registered: waiting for approval in Personal Data Change.'),x=>toast(esc(x.message||'The KPP was not saved.'),'err'))}
   return r};
 }
