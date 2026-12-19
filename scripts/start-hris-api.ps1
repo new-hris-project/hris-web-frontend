@@ -10,7 +10,21 @@ if (Get-NetTCPConnection -State Listen -LocalPort (@(3388) + (3375..3380)) -Erro
 & "$tools\start-db.ps1"
 $env:APP_ENV = 'hrisapi'
 Push-Location $app
-try { & $php artisan hris:migrate; if ($LASTEXITCODE) { throw 'The database tables could not be prepared.' } }
+try {
+  & $php artisan hris:migrate; if ($LASTEXITCODE) { throw 'The database tables could not be prepared.' }
+  # O-39: the settings and the routes are read once here (faster answers), made again at every start, so a change of the code
+  # or of .env.hrisapi takes effect after a restart. Own file names: tests and artisan commands without these variables do not use them.
+  # The values serve-hris.mjs gives the PHP processes are set first, because a cached configuration keeps them.
+  $env:HRIS_LOCAL_ONLY = 'true'; $env:HRIS_ORIGIN = 'http://127.0.0.1:3388'; $env:HRIS_COOKIE_SECURE = 'false'; $env:HRIS_UAT_MODE = 'false'
+  $env:APP_CONFIG_CACHE = 'bootstrap/cache/hrisapi-config.php'; $env:APP_ROUTES_CACHE = 'bootstrap/cache/hrisapi-routes.php'
+  & $php artisan config:cache
+  if (-not $LASTEXITCODE) { & $php artisan route:cache }
+  if ($LASTEXITCODE) {
+    Write-Warning 'The settings or routes could not be cached: HRIS starts without the cache (slower).'
+    Remove-Item -Force -ErrorAction SilentlyContinue "$app\bootstrap\cache\hrisapi-config.php", "$app\bootstrap\cache\hrisapi-routes.php"
+    Remove-Item Env:APP_CONFIG_CACHE, Env:APP_ROUTES_CACHE
+  }
+}
 finally { Pop-Location }
 & node (Join-Path $PSScriptRoot 'build-hris-server.mjs')
 if ($LASTEXITCODE) { throw 'The HRIS screens could not be prepared.' }

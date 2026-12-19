@@ -72,7 +72,9 @@ async function srvLists(){const B_=await sapi('GET','masters/bundle');
  Object.keys(B_).forEach(k=>{DB[dsOf(k)]=B_[k].rows.map((x,i)=>srvMaster(k,x,i)).sort((a,b)=>(a.id>0&&b.id>0)?a.id-b.id:0)});Object.keys(B_).forEach(k=>DB[dsOf(k)].forEach(r=>srvNames(k,r)));srvLink()}
 /* Organization - Job Title: the form uses the row of Organization - Location */
 function srvLink(){const A=DB['/trn_department']||[],M=new Map();A.forEach(r=>{r.id_trn_department=r.id;const c=r.kode_department+''+r.kode_lokasi;if(!M.has(c))M.set(c,r)});(DB['/trn_posisi']||[]).forEach(r=>{const d=M.get(r.kode_department+''+r.kode_lokasi);if(d)r.id_trn_department=d.id})}
-async function srvEmps(){DB[SRVPDC]=(await sapi('GET','employees/options')).map(srvEmp);SRV.emp={};SRV.xs={};DB.__x={}}
+/* O-35: the employees come as column names and one list of values each (smaller, compressed) */
+const srvOpts=d=>Array.isArray(d)?d:d.rows.map(v=>{const o={};d.cols.forEach((c,i)=>{o[c]=v[i]});return o});
+async function srvEmps(){DB[SRVPDC]=srvOpts(await sapi('GET','employees/options?compact=1')).map(srvEmp);SRV.emp={};SRV.xs={};DB.__x={}}
 async function srvLoad(route){if(SRV.wait[route])return SRV.wait[route];
  return SRV.wait[route]=(async()=>{try{let rows;if(route===SRVPDC){await srvEmps();rows=DB[SRVPDC]}/* the employees come from employees/options, not from masters (404 on PTKP, 11-12-2026) */
    else if(SRV.types[route])rows=(await srvAll('transactions?with_data=1&type='+encodeURIComponent(route))).map(x=>srvTrx(route,x));
@@ -222,7 +224,7 @@ sapi=function(m,u,b){const p=m==='GET'&&b===undefined&&SRVPRE.p[u];if(p){delete 
 async function srvBoot(){const root=document.getElementById('root');root.innerHTML='<p role="status" style="padding:40px;font:15px system-ui,sans-serif">Loading data from the HRIS server…</p>';
  try{const me=await sapi('GET','auth/me');if(me.must_change_password){location.replace('/');return}
   /* Speed: the lists of the start are asked at once, side by side; each is used once, during this start only */
-  SRVPRE.t=Date.now();['transactions/types','masters/bundle','masters/collections','policies','modules','employees/options'].forEach(u=>{const p=_sapiPre('GET',u);p.catch(()=>{});SRVPRE.p[u]=p});
+  SRVPRE.t=Date.now();['transactions/types','masters/bundle','masters/collections','policies','modules','employees/options?compact=1'].forEach(u=>{const p=_sapiPre('GET',u);p.catch(()=>{});SRVPRE.p[u]=p});
   SRV.me=me;SRV.last=SRV.sent=Date.now();try{window.localStorage.setItem(SRVKEY,String(SRV.last))}catch(e){}
   /* an empty start: no sample data and no data of the browser */
   DB={};Object.keys(CFG).forEach(k=>{DB[dsOf(k)]=[]});Object.assign(DB,{perms:{},payruns:[],thr:[],leaveBal:[],medBal:[],att:[],so:[],policy:{},audit:[],__x:{}});srvUser();
