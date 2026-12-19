@@ -299,7 +299,7 @@
  /* the KPP of the record sets every month; a month can then be changed */
  CHG.ximkpp=el=>{const P=xp(XIM);P.kpp=el.value;P.km=P.km||{};MN.forEach((m,i)=>{P.km[String(i+1).padStart(2,'0')]=el.value});P.kbad='';render()};
  CHG.ximkm=el=>{const P=xp(XIM);(P.km=P.km||{})[el.dataset.m]=el.value;if(P.kbad===el.dataset.m)P.kbad='';el.title=el.value?el.value+(nmOf(KPP,el.value)?' · '+nmOf(KPP,el.value):''):''};
- function ximKm(d){const rc=d.record,own=(rc&&rc.kpps)||{},km=d.kpp_months||{},o={};MN.forEach((m,i)=>{const k=String(i+1).padStart(2,'0');o[k]=own[k]||(rc&&rc.kpp)||km[k]||d.kpp_default||''});return o}
+ function ximKm(d){const rc=d.record,own=(rc&&rc.kpps)||{},km=d.kpp_months||{},o={};MN.forEach((m,i)=>{const k=String(i+1).padStart(2,'0');o[k]=own[k]||km[k]||(rc&&rc.kpp)||d.kpp_default||''});return o}
  /* a refusal of the KPP of a month (kpps.MM) marks that month and shows the message itself */
  const ximKErr=(P,e)=>{const k=Object.keys(e.errors||{}).find(x=>/^kpps\.\d\d$/.test(x));if(!k)throw e;P.kbad=k.slice(5);const x=new Error([].concat(e.errors[k])[0]);x.status=e.status;throw x};
  /* Delete of a draft = Cancel of an Open record with a reason (the record is kept as Canceled, the audit keeps who) */
@@ -352,3 +352,15 @@
 /* Display PPh-21 Annual: an A1 whose final month has a payment of Monthly Salary Terminated Employee is a Pembetulan (the user, 17-12-2026) */
 if(typeof xpaA1==='function'){const _xpa1=xpaA1;xpaA1=function(no,name,ms){const R=_xpa1.apply(this,arguments);R.forEach(c=>{const C=(ms||[]).filter(m=>(m.corrections||[]).length&&(m.p===c.m2||+String(m.p).slice(5)===+c.m2)).flatMap(m=>m.corrections);
  if(C.length)c.status=(c.status||'')+' · Pembetulan (paid '+C.map(x=>pfmt(x.processed_in)).join(', ')+')'});return R}}
+/* O-29 (the user, 19-12-2026, option a): e-Bupot A1 Resign / KPP Move — the previous proof number per employee and tax year is kept by the
+ * server (module /bupot_a1_prev, menu /bupot_a1: Add / Edit / Delete rights) and filled in the column Nomor Bukti Potong Sebelumnya */
+const XA1P={};
+const xa1pLoad=y=>{if(XA1P[y])return XA1P[y];const o=XA1P[y]={by:null};
+ (async()=>{const by={};for(let p=1;p<=40;p++){const r=await sapi('GET','modules/records?collection='+encodeURIComponent('/bupot_a1_prev')+'&limit=250&page='+p+'&where[year]='+y);
+   (r&&r.rows||[]).forEach(x=>{by[x.employee_no]=x});if(!r||!r.rows||r.rows.length<250)break}return by})().then(by=>{o.by=by},()=>{o.by={}}).then(()=>{if(S.v==='/bupot_a1'&&!S.modal)render()});return o};
+a1Prev=(nik,y)=>{const o=xa1pLoad(String(y||'2026'));const x=o.by&&o.by[nik];return x&&x.data?String(x.data.nomor||''):''};
+CHG.a1pno=el=>{const y=String(pst('/bupot_a1').yr||'2026'),nik=el.dataset.id,v=el.value.trim(),o=xa1pLoad(y),x=o.by&&o.by[nik];if(!o.by||v===a1Prev(nik,y))return;
+ const done=r=>{XA1P[y]=null;xa1pLoad(y);toast(r)},bad=e=>{toast((e&&e.errors&&[].concat(Object.values(e.errors)[0])[0])||(e&&e.message)||'Not saved.');XA1P[y]=null;xa1pLoad(y)};
+ if(!v&&x)sapi('POST','modules/records/'+x.id+'/delete',{version:x.version}).then(()=>done('Previous proof number removed.'),bad);
+ else if(x)sapi('PUT','modules/records/'+x.id,{version:x.version,data:{year:y,nomor:v}}).then(()=>done('Previous proof number saved.'),bad);
+ else if(v)sapi('POST','modules/records',{collection:'/bupot_a1_prev',request_id:srvId(),employee_no:nik,data:{year:y,nomor:v}}).then(()=>done('Previous proof number saved.'),bad)};
