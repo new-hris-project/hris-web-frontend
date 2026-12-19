@@ -33,7 +33,7 @@ const show5=(route,r)=>{const c=CFG[route];if(!c||!r)return r;(c.F||[]).forEach(
 const _sn5=srvNames;srvNames=function(route,r){const out=_sn5.apply(this,arguments);return ALL5[route]?show5(route,out||r):out};
 const cols5=route=>{const c=CFG[route];if(!c)return;const keep=k=>(c.C||[]).find(x=>x.k===k);const C=[{l:'Code',k:'kode'},{l:'Name',k:'nama'}];
  (c.F||[]).forEach(f=>{if(SKIP5.has(f.k))return;if(route==='/department'&&f.k==='parent_code'){C.push({l:'Parent Code',k:'x5_pc'},{l:'Parent Organization',k:'x5_pn'});return}
-  C.push({l:String(f.l||f.k).replace(/\*$/,''),k:'x5_'+f.k})});
+  C.push({l:String(f.l||f.k).replace(/\*$/,'').replace(/\s*\(.*\)\s*$/,''),k:'x5_'+f.k})});
  {const sk=srvStat(c);C.push(keep(sk)||{l:'Status',k:sk})}
  C.push(keep('created_at')||{l:'Created',k:'created_at'},keep('updated_at')||{l:'Updated',k:'updated_at'});c.C=C;c._D=null};
 /* the server sorts by the field itself (x5_k shows field k) */
@@ -92,10 +92,10 @@ function mapPage5(route,M){const P=ms5(M.key),H=heads5(M);if(!P.h||!H.some(x=>x.
   '<label class="lbl"><span>'+esc5(M.headLbl)+' Code</span><input readonly class="lk" value="'+esc5(h.kode)+'" aria-label="'+esc5(M.headLbl)+' code"></label>'+
   '<label class="lbl"><span>'+esc5(M.headLbl)+' Name</span><input readonly class="lk" value="'+esc5(h.nama)+'" aria-label="'+esc5(M.headLbl)+' name"></label>'+
   '<div class="row" style="gap:6px">'+nav(-1,'Previous '+M.headLbl,i<=0)+nav(1,'Next '+M.headLbl,i>=H.length-1)+'</div></div>'+
-  '<div class="row" style="gap:8px;padding:0 16px 12px;align-items:end">'+pickAdd37('map5h_'+M.key,'Find '+M.headLbl.toLowerCase(),H.map(x=>[x.kode,x.kode+' - '+(x.nama||'')]))+B('Open','map5go',{sm:1,r:M.key,i:'srch'})+'</div></section>';
+  '<div class="row" style="gap:8px;padding:0 16px 12px;align-items:end">'+pickAdd37('map5h_'+M.key,M.headLbl,H.map(x=>[x.kode,x.kode+' - '+(x.nama||'')]))+B('Open','map5go',{sm:1,r:M.key,i:'srch'})+'</div></section>';
  const segB=['Active','Inactive','All'].map(s=>'<button class="'+(st===s?'on':'')+'" data-act="map5st" data-r="'+M.key+'" data-id="'+s+'">'+s+'</button>').join('');
  const bulk=M.map&&sel.size?'<span class="chip">'+sel.size+' selected</span>'+(may('Edit')?B('Make Inactive','map5bulk',{sm:1,r:M.key,id:'Inactive'})+B('Make Active','map5bulk',{sm:1,r:M.key,id:'Active'}):'')+(may('Delete')?B('Delete','map5bulk',{sm:1,d:1,r:M.key,id:'Delete',i:'trash'}):''):'';
- const add=may(M.map?'Add':'Edit')&&h.kode?'<div class="row" style="gap:8px;align-items:end">'+pickAdd37('map5a_'+M.key,M.childLbl+' to add',cand)+B(M.map?'Add':'Move here','map5add',{sm:1,p:1,i:'plus',r:M.key})+'</div>':'';
+ const add=may(M.map?'Add':'Edit')&&h.kode?'<div class="row" style="gap:8px;align-items:end">'+pickAdd37('map5a_'+M.key,M.childLbl,cand)+B(M.map?'Add':'Move here','map5add',{sm:1,p:1,i:'plus',r:M.key})+'</div>':'';
  const rows=L.map(x=>{const c=childOf5(M,x)||{},s=stOf5(M,x),id=String(x.id);
   return '<tr>'+(M.map?'<td style="width:1%"><input type="checkbox" data-act="map5ck" data-r="'+M.key+'" data-id="'+esc5(id)+'"'+(sel.has(id)?' checked':'')+' aria-label="Select '+esc5(c.kode||x[M.ck])+'"></td>':'')+
    '<td class="mut">'+esc5(c.kode||x[M.ck])+'</td><td>'+esc5(c.nama||'')+'</td>'+(M.cols||[]).map(k=>'<td>'+k[1](c,x)+'</td>').join('')+'<td>'+chipFor(s)+'</td><td class="num small">'+esc5(x.created_at||'')+'</td>'+
