@@ -69,3 +69,18 @@
  Object.keys(TM).forEach(r=>{const own=SRVX[r];const me=p=>{const st=xSetLoad(p);if(st==='wait')return srvWait(p);if(st==='err')return ph(srvName(p),'')+'<div class="banner" role="alert">'+esc(XSETV.err||'')+'</div>';
   let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+card246(p)};SRVX[r]=me});
 }
+/* A5-44 (the user 19-12-2026): BPJS Kesehatan Membership: Reason is required when Member = No or when the End of Membership is
+   typed here (a termination ends it with its own reason); Member No may stay empty, with a warning when Member = Yes. The server
+   refuses the same (EmployeeRecordController). */
+{
+ const isMb=Mo=>Mo&&Mo.k==='pmf'&&['xmbadd','xmbsave'].includes(Mo.act)&&Mo.ctx&&XMB[Mo.ctx.r];
+ const note=(id,cls,txt)=>{const f=document.getElementById(id),lab=f&&(f.closest('label')||f.parentElement);if(!lab)return;let n=lab.querySelector('.'+cls);
+  if(!txt){if(n)n.remove();return}if(!n){n=document.createElement('span');n.className=cls+' small';n.style.cssText='display:block;margin-top:4px';lab.appendChild(n)}n.textContent=txt};
+ const hint=Mo=>{const M=XMB[Mo.ctx.r],v=id=>{const f=document.getElementById(id);return f?String(f.value||''):''};
+  if(Mo.ctx.end0===undefined)Mo.ctx.end0=v('f_end');
+  const no=v('f_is_member')==='No',ended=v('f_end')!==''&&v('f_end')!==Mo.ctx.end0;
+  if(M.reason)note('f_reason_code','a544r',no?'Required: why the employee is not registered.':ended?'Required: why the membership ends.':'');
+  note('f_member_no','a544m',!no&&v('f_member_no')===''?'Warning: no Member No yet. It can be filled later.':'')};
+ const _r=render;render=function(){const x=_r.apply(this,arguments);const Mo=S.modal;if(isMb(Mo))hint(Mo);return x};
+ ['change','input'].forEach(ev=>document.addEventListener(ev,e=>{const Mo=S.modal,t=e.target;if(isMb(Mo)&&t&&t.closest&&t.closest('#pmff'))hint(Mo)},true));
+}

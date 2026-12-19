@@ -142,3 +142,18 @@
    try{const v=await sapi('POST','mass-terminations',{request_id:srvId(),number:g.no||null,data:g.d,employees:g.emps});ok.push(v.number)}catch(x){bad.push('Rows '+g.rows.join(', ')+': '+x.message)}}
    return ()=>{again();toast(ok.length+' Mass Termination(s) saved'+(ok.length?': '+esc(ok.join(', ')):'')+'.',bad.length?'err':undefined);if(bad.length)srvInfo('Some Mass Terminations were not saved',bad)}}).then(f=>f&&f())});
 }
+/* A5-39 (the user 19-12-2026): a termination is refused while the salary payroll of its effective month (or a later month) is
+   processed or posted and not yet transferred or paid; the form says so when the effective date is chosen (the server decides). */
+{
+ let runs=null,at=0;
+ const load=async()=>{if(runs&&Date.now()-at<60000)return runs;try{runs=await sapi('GET','payroll/runs?type=Salary');runs=Array.isArray(runs)?runs:(runs&&runs.rows)||[]}catch(e){runs=[]}at=Date.now();return runs};
+ const why=(R,v)=>{const m=String(v||'').slice(0,7);if(!/^\d{4}-\d\d$/.test(m))return '';
+  const open=R.filter(r=>String(r.period)>=m&&['Processed','Posted'].includes(r.status)).sort((a,b)=>String(a.period).localeCompare(String(b.period)));if(!open.length)return '';
+  return 'Payroll '+open.map(r=>r.period+' is '+r.status).join(', ')+' and not transferred or paid yet: the termination is refused until it is transferred or paid'+(open.some(r=>r.period===m)?' (late resignation)':'')+', or unposted and ungenerated.'};
+ const show=async(inp)=>{const R=await load(),t=why(R,inp.value),lab=inp.closest('label')||inp.parentElement;if(!lab)return;let n=lab.querySelector('.a539');
+  if(!t){if(n)n.remove();return}if(!n){n=document.createElement('span');n.className='a539 small';n.style.cssText='color:var(--danger,#b42318);display:block;margin-top:4px';lab.appendChild(n)}n.textContent=t};
+ document.addEventListener('change',e=>{const h=e.target;if(!h||!h.matches)return;
+  const mass=h.matches('input[data-mtf="tanggal_efektif"]');if(!mass&&!(h.name==='tanggal_efektif'&&S.drawer&&S.drawer.r==='/employee_termination'&&h.closest('#frm')))return;
+  // after the form is drawn again
+  setTimeout(()=>{const i=mass?document.querySelector('input[data-mtf="tanggal_efektif"]'):document.querySelector('#frm input[name="tanggal_efektif"]');if(i)show(i)},50)});
+}
