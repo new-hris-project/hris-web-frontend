@@ -32,8 +32,12 @@ SRVX['/mass_termination']=r=>{if(!SRV.types[TRM])return srvLock(r);if(!SRV.loade
 /* ---------- Severance Pay Process: the formulas of port 3100 with the salary, leave and settings of the server ---------- */
 const XSEV={st:'',err:''};
 const _indAll45=indAll37;indAll37=function(nik,p){const x=S.v==='/severance'&&xSalOf(nik,TODAY);return x?Object.assign({},x.items):_indAll45.apply(this,arguments)};
-async function xSevLoad(){const T=(DB[TRM]||[]).filter(r=>r.hitung_pesangon==='Yes'),Y=[...new Set(T.map(r=>String(r.tanggal_efektif||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))],L_=[];
- for(const y of Y)(await sapi('GET','leave/balances?year='+y)).filter(b=>b.leave_type_code==='Annual Leave').forEach(b=>L_.push({nik:b.employee_no,tahun:+y,ent:+b.entitled||0,taken:(+b.entitled||0)-(+b.balance||0)}));
+/* O-42 (the user, 19-12-2026): the leave left = the balance of every leave period still in force on the effective date (not only that year) */
+async function xSevLoad(){const T=(DB[TRM]||[]).filter(r=>r.hitung_pesangon==='Yes'&&/^\d{4}-\d\d-\d\d/.test(String(r.tanggal_efektif||''))),N={},L_=[];
+ T.forEach(r=>{const y=+String(r.tanggal_efektif).slice(0,4);for(let k=y-3;k<=y;k++)(N[k]=N[k]||new Set()).add(String(r.nik))});const B=[];
+ for(const y of Object.keys(N)){const all=[...N[y]];for(let i=0;i<all.length;i+=100)(await sapi('GET','leave/balances?year='+y+'&employee_no='+encodeURIComponent(all.slice(i,i+100).join(',')))).filter(b=>b.leave_type_code==='Annual Leave').forEach(b=>B.push(b))}
+ T.forEach(r=>{const ef=String(r.tanggal_efektif).slice(0,10),P=B.filter(b=>b.employee_no===String(r.nik)&&String(b.period_from)<=ef&&String(b.expires_on)>=ef);if(!P.length)return;
+  const ent=P.reduce((a,b)=>a+(+b.entitled||0),0),bal=P.reduce((a,b)=>a+(+b.balance||0),0);L_.push({nik:String(r.nik),tahun:+ef.slice(0,4),ent,taken:ent-bal})});
  DB.leaveBal=L_;srvKeep('leaveBal');if(SRV.types['/salary_by_schedule']&&!SRV.loaded['/salary_by_schedule'])await srvLoad('/salary_by_schedule')}
 const _sevX=SRVX['/severance'];SRVX['/severance']=r=>{if(!SRV.types[TRM])return srvLock(r);if(!SRV.loaded[TRM]){srvLoad(TRM).then(()=>{if(S.v===r)render()});return srvWait(r)}
  const ok=xSal(TODAY);if(ok!==true)return ok===false?srvWait(r):ph('Severance Pay Process','')+'<div class="banner" role="alert">'+esc(ok)+'</div>';

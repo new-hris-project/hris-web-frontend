@@ -31,6 +31,8 @@ XNEW.push(SI,ST,SE);
 
 const siOf=c=>(DB[SI]||[]).find(x=>String(x.kode)===String(c))||null;
 const isFixed=t=>!!SI_FIXED[t];
+/* O-40 (the user, 19-12-2026): Taxed as Severance per row, only for an income item that is not a PPh 21 item (as the server) */
+const noTax240=it=>!it||!['Income','Fixed Income'].includes(it.tipe)||SI_TAX.includes(it.fixed_item);
 const cur240=()=>typeof drawerCur==='function'?drawerCur():{};
 const up240=v=>String(v==null?'':v).trim().toUpperCase();
 /* the salary items of a salary template (Salary Template Designer) */
@@ -61,9 +63,9 @@ function sevFormulaErr(tpl,item,f){if(!String(f||'').trim())return '';let codes;
  return o}}
 const _inp240=inp;inp=function(f,v,err){const D=S.drawer;if(!D||(D.r!==SI&&D.r!==ST)||!f)return _inp240.apply(this,arguments);
  const c=cur240(),id='f_'+f.k,e=err?'<span class="err" id="'+id+'_e">'+err+'</span>':'';
- if(YN240.includes(f.k)){const it=siOf(c.kode_item)||{},off=(f.k==='editable'&&isFixed(c.tipe))||(f.k==='pakai_faktor'&&isFixed(it.tipe)),on=off?false:(v===''||v==null?f.k==='kena_pajak'||f.k==='thp':v==='Yes');
+ if(YN240.includes(f.k)){const it=siOf(c.kode_item)||{},off=(f.k==='editable'&&isFixed(c.tipe))||(f.k==='pakai_faktor'&&isFixed(it.tipe))||(f.k==='kena_pajak'&&!!c.kode_item&&noTax240(it)),on=off?false:(v===''||v==null?f.k==='kena_pajak'||f.k==='thp':v==='Yes');
   const tip={editable:'Only for an Income or Deduction item: the user may change the amount in Severance Pay Editor.',thp:'Adds to (income) or reduces (deduction) the take-home pay.',pakai_faktor:'Multiply by a factor of the termination reason (Severance Setup).',kena_pajak:'Part of the income taxed as severance (PPh 21 Severance).'}[f.k];
-  return '<div class="lbl"><span>'+esc(en(f.l))+'</span><input type="hidden" id="'+id+'" name="'+f.k+'" value="'+(on?'Yes':'No')+'"><label class="row small" style="gap:8px;padding:6px 0"><input type="checkbox" class="yn240" data-k="'+f.k+'"'+(on?' checked':'')+(off?' disabled':'')+' aria-label="'+esc(en(f.l))+'"><span class="mut">'+esc(off?(f.k==='editable'?'A Fixed item takes its value from another module.':'A Fixed item has no factor.'):tip)+'</span></label>'+e+'</div>'}
+  return '<div class="lbl"><span>'+esc(en(f.l))+'</span><input type="hidden" id="'+id+'" name="'+f.k+'" value="'+(on?'Yes':'No')+'"><label class="row small" style="gap:8px;padding:6px 0"><input type="checkbox" class="yn240" data-k="'+f.k+'"'+(on?' checked':'')+(off?' disabled':'')+' aria-label="'+esc(en(f.l))+'"><span class="mut">'+esc(off?(f.k==='editable'?'A Fixed item takes its value from another module.':f.k==='kena_pajak'?(it.fixed_item==='PPh-21 Severance Allowance'?'The gross-up adds the tax allowance to the taxed income itself.':'Only an income item is taxed as severance.'):'A Fixed item has no factor.'):tip)+'</span></label>'+e+'</div>'}
  if(D.r===SI&&f.k==='fixed_item'&&!isFixed(c.tipe))return '<div class="lbl"><span>'+esc(en(f.l))+'</span><input type="hidden" id="'+id+'" name="fixed_item" value=""><select disabled aria-label="Fixed Item Name"><option>Only for a Fixed Income or Fixed Deduction item</option></select>'+e+'</div>';
  if(D.r===ST&&f.k==='faktor'&&c.pakai_faktor!=='Yes')return '<div class="lbl"><span>'+esc(en(f.l))+'</span><input type="hidden" id="'+id+'" name="faktor" value=""><select disabled aria-label="Factor Type"><option>Tick Factor first</option></select>'+e+'</div>';
  if(D.r===ST&&f.k==='formula'){const it=siOf(c.kode_item)||{},no=SI_TAX.concat(['Loan']).includes(it.fixed_item);
@@ -84,6 +86,7 @@ const _validate240=validate;validate=function(route,vals,id){const E=_validate24
  if(route===ST){const it=siOf(vals.kode_item)||{},fx=isFixed(it.tipe);
   if(fx){vals.service_period=vals.service_period||'None';vals.pakai_faktor='No';vals.faktor='';if(vals.service_period!=='None')E.service_period='A Fixed item has no service period: choose None.';if(SI_TAX.concat(['Loan']).includes(it.fixed_item))vals.formula=''}
   else if(it.kode&&!String(vals.formula||'').trim()&&it.editable!=='Yes')E.formula='Fill the formula, for example I01 or (T11+T12)*0.15. Only an editable item may be without a formula.';
+  if(it.kode&&noTax240(it))vals.kena_pajak='No';
   if(vals.pakai_faktor==='Yes'&&!vals.faktor)E.faktor='Choose the factor: Severance Factor or UPMK Factor.';
   if(vals.pakai_faktor!=='Yes')vals.faktor='';
   const fe=!E.formula&&vals.kode_template&&vals.kode_item?sevFormulaErr(vals.kode_template,vals.kode_item,vals.formula):'';if(fe)E.formula=fe}
@@ -127,7 +130,7 @@ function sevEdHtml(P){const d=P.det;if(!d)return '<div class="card empty" style=
   (d.processed?'<div class="banner" style="margin-bottom:14px">'+ic('info',18)+'<span>Severance Pay Process has processed this termination. Cancel it there to change the amounts.</span></div>':'');
  const tbl=(side,lab)=>{const R=(d.rows||[]).filter(x=>x.side===side);let thp=0,non=0;R.forEach(x=>{if(x.thp)thp+=+x.paid;else non+=+x.paid});
   return '<section class="card" style="overflow:hidden;margin-bottom:14px"><div class="tbar"><b>'+lab+'</b></div>'+xTable([['Severance Item'],['Calculation'],['Curr.'],['Original Amount',1],['Paid Amount',1],['THP']],
-   R.map(x=>'<tr><td><b style="font-weight:600">'+esc(x.code)+'</b> · '+esc(x.name)+'<br><span class="mut small">'+esc(x.type+(x.fixed_item?': '+x.fixed_item:''))+'</span></td><td class="small">'+esc(x.formula||'')+(x.note?'<br><span class="mut">'+esc(x.note)+'</span>':'')+'</td><td>IDR</td><td class="r">'+xAmt(x.original)+'</td><td class="r">'+
+   R.map(x=>'<tr><td><b style="font-weight:600">'+esc(x.code)+'</b> · '+esc(x.name)+'<br><span class="mut small">'+esc(x.type+(x.fixed_item?': '+x.fixed_item:''))+(x.taxed?' · Taxed as Severance':'')+'</span></td><td class="small">'+esc(x.formula||'')+(x.note?'<br><span class="mut">'+esc(x.note)+'</span>':'')+'</td><td>IDR</td><td class="r">'+xAmt(x.original)+'</td><td class="r">'+
     (x.editable&&ed?'<input type="number" min="0" step="1" data-sevv="'+esc(x.code)+'" value="'+esc(x.paid)+'" aria-label="Paid amount of '+esc(x.code)+'" style="width:150px;text-align:right">':xAmt(x.paid))+'</td><td><input type="checkbox" disabled'+(x.thp?' checked':'')+' aria-label="THP"></td></tr>'),'No '+side.toLowerCase()+' item.')+
    '<div class="row" style="justify-content:flex-end;gap:24px;padding:10px 16px;border-top:1px solid var(--line,#e5e7eb)"><span>Total '+lab+' · THP <b class="num">'+rp(thp)+'</b></span><span class="mut">Non THP <span class="num">'+rp(non)+'</span></span></div></section>'};
  const t=d.totals||{},anyEd=(d.rows||[]).some(x=>x.editable);

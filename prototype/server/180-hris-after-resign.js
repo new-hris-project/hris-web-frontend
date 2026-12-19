@@ -94,12 +94,8 @@
  const mpUrl=P=>'payroll/former/list?from='+P.from+'&to='+P.to+(P.q?'&search='+encodeURIComponent(P.q):'');
  SRVX[XMP]=r=>{const P=mpP();
   if(!xLoad(r,async p=>{p.d=await sapi('GET',mpUrl(p))}))return xWait(r,'Mantan Pegawai',MP_SUB);
-  const rows=(P.d&&P.d.rows)||[],can=b=>typeof xBtn!=='function'||xBtn(r,b),id=(x,a)=>x.id+'|'+a+'|'+x.version;
-  const act=x=>[B('Tax','xmptax',{sm:1,id:x.id}),B('PDF','xmppdf',{sm:1,id:x.id,i:'download'}),
-   x.status==='Open'&&can('Edit')?B('Edit','xmpedit',{sm:1,id:x.id,i:'edit'}):'',x.status==='Open'&&can('Delete')?B('Delete','xmpdo',{sm:1,d:1,id:id(x,'delete'),i:'trash'}):'',
-   x.status==='Open'&&can('Approve')?B('Approve','xmpdo',{sm:1,p:1,id:id(x,'approve'),i:'check'}):'',
-   x.status==='Approved'&&can('Approve')?B('Unapprove','xmpdo',{sm:1,id:id(x,'unapprove'),i:'undo'}):'',x.status==='Approved'&&can('Post')?B('Post','xmpdo',{sm:1,p:1,id:id(x,'post'),i:'check'}):'',
-   x.status==='Posted'&&can('Unpost')?B('Unpost','xmpdo',{sm:1,id:id(x,'unpost'),i:'undo'}):''].join(' ');
+  if(P.rec)return mpRecord(r,P.rec);
+  const rows=(P.d&&P.d.rows)||[],can=b=>typeof xBtn!=='function'||xBtn(r,b);
   const head='<div class="card tbar" style="margin-bottom:12px;gap:10px;flex-wrap:wrap"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+
    '<label class="row small" style="gap:6px">Tax Period<input type="month" data-chg="xmpper" data-k="from" value="'+esc(P.from)+'" aria-label="Tax period from" style="width:160px"></label>'+
    '<label class="row small" style="gap:6px">to<input type="month" data-chg="xmpper" data-k="to" value="'+esc(P.to)+'" aria-label="Tax period to" style="width:160px"></label>'+
@@ -107,7 +103,7 @@
    '<div class="row" style="gap:6px">'+B('Refresh','xagain',{sm:1,id:r,i:'refresh'})+(can('Export')?B('Download Excel','xmpxl',{sm:1,i:'download',dis:!rows.length}):'')+(can('Add')?B('New Bukti Potong','xmpnew',{sm:1,p:1,i:'plus'}):'')+'</div></div>';
   const h=xTable([['No. Bukti Potong'],['Tax Period'],['Date'],['Employee ID'],['Employee Name'],['KPP'],['PTKP'],['NPWP'],['Bruto',1],['PPh 21',1],['Status'],['']],
    rows.map(x=>'<tr><td>'+esc(x.number||'-')+'</td><td>'+esc(x.period||'')+'</td><td>'+esc(d10(x.date))+'</td><td class="mut">'+esc(x.employee_no)+'</td><td>'+esc(x.full_name||'')+'</td>'+
-    '<td>'+esc(x.kpp||'')+'</td><td>'+esc(x.ptkp||'')+'</td><td class="nowrap">'+esc(x.npwp||'')+'</td><td class="r">'+money(x.bruto)+'</td><td class="r">'+money(x.pph)+'</td><td>'+chipFor(x.status)+'</td><td style="white-space:nowrap">'+act(x)+'</td></tr>'),
+    '<td>'+esc(x.kpp||'')+'</td><td>'+esc(x.ptkp||'')+'</td><td class="nowrap">'+esc(x.npwp||'')+'</td><td class="r">'+money(x.bruto)+'</td><td class="r">'+money(x.pph)+'</td><td>'+chipFor(x.status)+'</td><td style="white-space:nowrap">'+B('Open','xmpopen',{sm:1,id:x.id,i:'eye'})+'</td></tr>'),
    'No Bukti Potong in this tax period.');
   return ph('Mantan Pegawai',MP_SUB)+head+'<section class="card" style="overflow:hidden">'+h+'</section>'};
  V.xmp=r=>SRVX[XMP](r);
@@ -151,13 +147,36 @@
     ok:'Save',act:'xmpok',i:'check'});S.modal.v=v;S.modal.back=back;render()},e=>mpErr(back,edit,e))};
  ACT.xmpok=()=>{const M=S.modal,v=M&&M.v;if(!v)return;const data={periode:v.periode,tanggal:v.tanggal,upah:v.upah,deskripsi:v.deskripsi},edit=v.edit,back=M.back;
   if(edit&&edit.item)data.kode_komponen_gaji=edit.item;
-  srvWork('Saving…',()=>edit?sapi('PUT','transactions/'+edit.id,{version:edit.version,data}):sapi('POST','transactions',{type:XMP,employee_no:v.nik,request_id:srvId(),data})).then(x=>{S.modal=null;xAgain(XMP);
+  srvWork('Saving…',()=>edit?sapi('PUT','transactions/'+edit.id,{version:edit.version,data}):sapi('POST','transactions',{type:XMP,employee_no:v.nik,request_id:srvId(),data})).then(x=>{S.modal=null;const P=mpP();if(edit&&P.rec){P.rec=null;mpOpen(edit.id)}xAgain(XMP);
    toast(edit?'Saved.':'Saved'+(x&&x.status==='Posted'?' and posted.':': approve and post it, then print the BP 21.'))},e=>mpErr(back,edit,e))};
+ /* O-50 (the user, 19-12-2026): one record page per Bukti Potong with its steps Created / Approved / Posted; the buttons of the status are there */
+ const mpRecord=(r,d)=>{const can=b=>typeof xBtn!=='function'||xBtn(r,b),id=a=>d.id+'|'+a+'|'+d.version,cur=d.status==='Posted'?2:d.status==='Approved'?1:0,dd=d.data||{};
+  const steps='<div class="row" role="list" aria-label="Steps" style="gap:0;align-items:flex-start;margin:4px 0 2px">'+(d.steps||[]).map((s,i)=>{const on=s.done,now=i===cur&&d.status!=='Canceled';
+   return (i?'<span aria-hidden="true" style="flex:1;height:2px;margin-top:14px;background:'+(on?'var(--acc,#2563eb)':'var(--line,#e5e7eb)')+'"></span>':'')+'<div role="listitem" style="text-align:center;min-width:150px"'+(now?' aria-current="step"':'')+'>'+
+    '<span style="display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:600;'+(on?'background:var(--acc,#2563eb);color:#fff':'border:2px solid var(--line,#d1d5db);color:var(--mut,#6b7280)')+'">'+(on?ic('check',16):(i+1))+'</span>'+
+    '<div style="margin-top:6px;font-weight:600">'+esc(s.step)+'</div><div class="mut small">'+(on?esc((s.by||'')+(s.at?' · '+d10(s.at)+' '+String(s.at).slice(11,16):'')):'Not yet')+'</div></div>'}).join('')+'</div>';
+  const f=(l,v)=>'<div><span class="mut small">'+esc(l)+'</span><br><b style="font-weight:600">'+(v===''||v==null?'—':esc(v))+'</b></div>';
+  const btns=[B('PDF','xmppdf',{sm:1,id:d.id,i:'download'}),
+   d.status==='Open'&&can('Edit')?B('Edit','xmpedit',{sm:1,id:d.id,i:'edit'}):'',d.status==='Open'&&can('Delete')?B('Delete','xmpdo',{sm:1,d:1,id:id('delete'),i:'trash'}):'',
+   d.status==='Open'&&can('Approve')?B('Approve','xmpdo',{sm:1,p:1,id:id('approve'),i:'check'}):'',
+   d.status==='Approved'&&can('Approve')?B('Unapprove','xmpdo',{sm:1,id:id('unapprove'),i:'undo'}):'',d.status==='Approved'&&can('Post')?B('Post','xmpdo',{sm:1,p:1,id:id('post'),i:'check'}):'',
+   d.status==='Posted'&&can('Unpost')?B('Unpost','xmpdo',{sm:1,id:id('unpost'),i:'undo'}):''].join(' ');
+  return ph('Bukti Potong '+(d.number||'#'+d.id),'Mantan Pegawai · '+esc(d.employee_no||'')+' '+esc(d.full_name||''),B('Back to the list','xmpback',{sm:1,i:'left'}))+
+   '<section class="card" style="padding:16px 18px;margin-bottom:14px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><b>Status</b>'+chipFor(d.status)+'</div>'+steps+'</section>'+
+   '<section class="card" style="padding:14px 16px;margin-bottom:14px"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">'+
+    f('Employee',(d.employee_no||'')+' · '+(d.full_name||''))+f('Resign Date',d10(d.resign_date))+f('Tax Period',d.periode||dd.periode)+f('Date',d10(d.date))+f('Tax Object Code',d.object_code)+f('Description',d.description)+'</div></section>'+
+   '<section class="card" style="padding:14px 16px;margin-bottom:14px"><div class="tbar" style="padding:0 0 10px"><b>PPh 21</b></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">'+
+    f('Income',money(dd.upah))+f('Income earlier in this tax period',money(d.earlier))+f('Penghasilan Bruto',money(d.bruto))+f('PKP',money(d.pkp))+f('PPh 21',money(d.pph)+' ('+d.rate+'%)')+f('THP',money(d.thp))+'</div></section>'+
+   (d.cancel_reason?'<div class="banner" style="margin-bottom:14px">'+ic('info',18)+'<span>Last reason: '+esc(d.cancel_reason)+'</span></div>':'')+
+   '<div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">'+btns+'</div>'};
+ const mpOpen=id=>srvWork('Loading…',()=>sapi('GET','payroll/former/'+id)).then(d=>{if(!d)return;mpP().rec=d;S.modal=null;render()},e=>srvInfo('Not loaded',[e.message]));
+ ACT.xmpopen=id=>mpOpen(id);
+ ACT.xmpback=()=>{mpP().rec=null;xAgain(XMP)};
  ACT.xmptax=id=>srvWork('Loading…',()=>sapi('GET','payroll/former/'+id)).then(t=>srvInfo('PPh 21 '+(t.number||'#'+id),['Tax period '+t.periode,'Income earlier in this tax period: Rp '+money(t.earlier),'Penghasilan Bruto: Rp '+money(t.bruto),
   'PKP: Rp '+money(t.pkp),'PPh 21: Rp '+money(t.pph)+' ('+t.rate+'%)','THP: Rp '+money(t.thp)]),e=>srvInfo('Not loaded',[e.message]));
  ACT.xmppdf=id=>srvWork('Making the BP 21…',async()=>{const res=await fetch('/hris-api/payroll/former/'+id+'/pdf',{credentials:'same-origin',cache:'no-store',redirect:'error'});
    if(!res.ok){let m='The PDF could not be made.';try{m=(await res.json()).message||m}catch(e){}throw new Error(m)}return res.blob()}).then(b=>{if(!b)return;const u=URL.createObjectURL(b);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)},e=>srvInfo('PDF',[e.message]));
- ACT.xmpdo=id=>{const [x,a,v]=String(id).split('|'),go_=reason=>srvWork('Saving…',()=>sapi('POST','transactions/'+x+'/'+a,Object.assign({version:+v},reason?{reason}:{}))).then(()=>{S.modal=null;xAgain(XMP);toast(a==='delete'?'Deleted.':'Done.')},e=>srvInfo('Not done',[e.message]));
+ ACT.xmpdo=id=>{const [x,a,v]=String(id).split('|'),go_=reason=>srvWork('Saving…',()=>sapi('POST','transactions/'+x+'/'+a,Object.assign({version:+v},reason?{reason}:{}))).then(()=>{S.modal=null;const P=mpP();if(P.rec){P.rec=null;if(a!=='delete')mpOpen(x)}xAgain(XMP);toast(a==='delete'?'Deleted.':'Done.')},e=>srvInfo('Not done',[e.message]));
   const T={unapprove:['Unapprove this Bukti Potong?','Unapprove'],unpost:['Unpost this Bukti Potong?','Unpost'],cancel:['Cancel this Bukti Potong?','Cancel it']}[a];
   if(T){openModal({k:'confirm',t:T[0],b:'Give the reason.',input:'Reason',ok:T[1],act:'xmpdoit',d:1,i:'undo'});S.modal.go=go_;render();return}
   if(a==='delete'){openModal({k:'confirm',t:'Delete this Bukti Potong?',b:'It was never approved. It is removed from the list; its number is free again.',ok:'Delete',act:'xmpdoit2',d:1,i:'trash'});S.modal.go=go_;render();return}go_()};
