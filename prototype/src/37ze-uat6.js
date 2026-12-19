@@ -27,11 +27,14 @@ const MET37=['Individual','Items by Criteria','Items by Schedule','Editable'],SY
 const METWHERE37={'Individual':'Individual Salary Changes','Items by Criteria':'Salary by Criteria','Items by Schedule':'Salary by Schedule','Editable':'Other Income & Deduction'};
 (function(){const c=CFG['/komponen_gaji'];if(!c||c.F.some(f=>f.k==='sistem'))return;const sel=(k,l,o,req)=>{const f=c.F.find(x=>x.k===k);if(f){f.type='sel';f.opts=o;f.l=l;f.req=req}};sel('metode','Method',MET37,true);sel('type','Type',['Upah','Non Upah'],true);
  const i=c.F.findIndex(f=>f.k==='metode');c.F.splice(i,0,...pform('Calculated by another module#sistem:sel='+SYSBY37.join(',')));c._D=null;if(typeof DYN_K!=='undefined')DYN_K.push('sistem')})();
-function sysSync37(){const K=DB['/komponen_gaji']||[];if(!K.some(k=>k.sistem))return;SYS37.length=0;FIX37.length=0;K.forEach(k=>{if(k.sistem){SYS37.push(k.kode);FIX37.push(k.kode)}})}
+function sysSync37(){const K=DB['/komponen_gaji']||[];if(!K.some(k=>k.sistem))return;SYS37.length=0;FIX37.length=0;K.forEach(k=>{if(k.sistem&&k.sistem!==VAR37){SYS37.push(k.kode);FIX37.push(k.kode)}})}
+/* A5-57 (19-12-2026): an item calculated by Variable Allowance Rate keeps the method Individual (its amount comes from the salary decision) */
+const VAR37='Variable Allowance Rate';
 function salItemSeed37(){if(DB.__sysby37)return 0;const M={D01:'Loan',D02:'Loan',I59:'BPJS Kesehatan',D06:'BPJS Kesehatan',D07:'BPJS Kesehatan',I56:'BPJS Ketenagakerjaan',D03:'BPJS Ketenagakerjaan',D05:'BPJS Ketenagakerjaan',D08:'BPJS Ketenagakerjaan',I52:'PPh 21',D04:'PPh 21',T01:'THR',T04:'THR'};
  M[prPol().bpc]='Leave Travel Allowance';(DB['/pinjaman_komponen_gaji']||[]).forEach(x=>{if(x.kode_komponen_gaji)M[x.kode_komponen_gaji]='Loan'});
  (DB['/komponen_gaji']||[]).forEach(k=>{if(M[k.kode]&&!k.sistem)k.sistem=M[k.kode];if(k.sistem)k.metode='System';else if(!MET37.includes(k.metode))k.metode='Editable'});DB.__sysby37=1;return 1}
 const _inp37si=inp;inp=function(f,v,err){if(f.k==='metode'&&S.drawer&&S.drawer.r==='/komponen_gaji'&&!S.modal){const by=drawerCur().sistem;
+  if(by===VAR37)return '<div class="lbl"><span>Method</span><input type="hidden" name="metode" value="Individual"><b style="padding:10px 0">Individual · paid with the Variable Allowance Rate of the month</b></div>';
   if(by)return '<div class="lbl"><span>Method</span><input type="hidden" name="metode" value="System"><b style="padding:10px 0">Calculated by '+esc(by)+'</b></div>';
   return _inp37si.call(this,f,MET37.includes(v)?v:'',err)+'<div class="mut small full">'+MET37.map(m=>'<b>'+m+'</b>: '+METWHERE37[m]).join(' · ')+'</div>'}return _inp37si.apply(this,arguments)};
 /* PDC package: items of other modules stay out, as before (the PPh 21 allowance stays in) */
@@ -51,7 +54,7 @@ const _inp37oi=inp;inp=function(f,v,err){if(f.k!=='periode'||!S.drawer||S.drawer
  return '<label class="lbl" for="f_periode"><span>Payroll Period (mm-yyyy) <span class="req">*</span></span><input type="month" id="f_periode" name="periode" value="'+esc(payPer37(v)||(v?'':PERIOD))+'"'+(err?' aria-invalid="true"':'')+'>'+(err?'<span class="err">'+esc(err)+'</span>':'')+'</label>'};
 const _optsFor37oi=optsFor;optsFor=function(f,cur){const o=_optsFor37oi.apply(this,arguments);if(f.k!=='kode_komponen_gaji'||!S.drawer||S.drawer.r!==OID)return o;return o.filter(x=>oidOk37(refFind('/komponen_gaji',x[0])))};
 const _validate37oi=validate;validate=function(route,vals,id){let bad='';if(route===OID&&vals&&vals.periode){const p=payPer37(vals.periode);if(p)vals.periode=p+'-01';else bad='Use mm-yyyy, e.g. 11-2026'}
- if(route==='/komponen_gaji'&&vals&&vals.sistem)vals.metode='System';
+ if(route==='/komponen_gaji'&&vals&&vals.sistem)vals.metode=vals.sistem===VAR37?'Individual':'System';
  if(route==='/new_employee'&&vals&&vals.allow){let A={};try{A=JSON.parse(vals.allow)||{}}catch(x){}Object.keys(A).forEach(k=>{if(!neInd37(k))delete A[k]});vals.allow=JSON.stringify(A)}
  const E=_validate37oi.apply(this,arguments)||{};
  if(route===OID&&vals){if(bad)E.periode=bad;const k=refFind('/komponen_gaji',vals.kode_komponen_gaji);if(k&&!oidOk37(k))E.kode_komponen_gaji=k.kode+' is not an Editable item'+(k.sistem?': it is calculated by '+k.sistem:METWHERE37[k.metode]?': use '+METWHERE37[k.metode]:'')+'.';

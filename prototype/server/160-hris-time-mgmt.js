@@ -177,7 +177,25 @@
   const H=[['Employee ID'],['Name'],['Cut-off period']].concat(its.flatMap(i=>[[esc(i.code)+' days',1],[esc(i.code+' '+i.name),1]])).concat([['Total',1],['Calculated'],['',1]]);
   const tr=(e,k)=>'<tr><td>'+esc(e.employee_no)+'</td><td>'+esc(e.name||'')+'</td><td class="small">'+esc(dfmt(e.from)+' – '+dfmt(e.to))+'</td>'+its.map(i=>{const v=e.items[i.code];return '<td class="r">'+(v?v.days:'')+'</td><td class="r">'+(v?amt(v.amount):'')+'</td>'}).join('')+
    '<td class="r"><b>'+amt(e.total)+'</b></td><td class="small">'+esc(dfmt(srvTime(e.calculated_at)))+'</td><td class="r">'+B('Details','tmdrdet',{sm:1,id:e.employee_no})+'</td></tr>';
-  return ph(title,sub)+filt+'<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">'+mon(P.p)+' · '+x.total+' employee(s)</b></div>'+xTable(H,(x.rows||[]).map(tr),'No result for this period. Run Daily Wages Calculation first.')+'</section>'+pager(r,P)};
+  return ph(title,sub)+filt+'<section class="card" style="overflow:hidden"><div class="tbar"><b style="flex:1">'+mon(P.p)+' · '+x.total+' employee(s)</b>'+(xBtn(r,'Export')&&x.total?B(P.xl?'Saving…':'Save to Excel','tmdrxl',{sm:1,i:'download',dis:P.xl}):'')+'</div>'+xTable(H,(x.rows||[]).map(tr),'No result for this period. Run Daily Wages Calculation first.')+'</section>'+pager(r,P)};
+ /* Save to Excel (A5-49, 19-12-2026): every page of the period and search, 1000 rows a page; the Attendance Payment and Attendance Penalty
+    totals, the employment dates, job, organization, level, location and company, then the days and amount of each item; only with the Export right */
+ ACT.tmdrxl=async()=>{const r=DR,P=xp(r);if(P.xl||!xBtn(r,'Export'))return;P.xl=1;render();
+  try{const base='time/daily-wages?period='+P.p+(P.q?'&search='+enc(P.q):'')+'&limit=1000';
+   const all=[];let its={},pg=1,pages=1;do{const d=await sapi('GET',base+'&page='+pg);pages=Math.max(1,+d.pages||1);all.push(...(d.rows||[]));(d.items||[]).forEach(i=>its[i.code]=i);pg++}while(pg<=pages);
+   its=Object.values(its).sort((a,b)=>a.code<b.code?-1:1);
+   const n=v=>v===''||v==null?'':+v,sum=(e,m)=>its.filter(i=>i.module===m).reduce((s,i)=>s+(+((e.items||{})[i.code]||{}).amount||0),0);
+   const hd=v=>({v,s:XS.hd}),head=['Employee ID','Employee Name','Curr.','Attendance Payment','Attendance Penalty','Emp. Start Date','Emp. End Date','Job Title Code','Job Title Name','Organization Code','Organization Name',
+    'Job Level Code','Job Level Name','Location Code','Location Name','Company Code','Company Name','Cut-off From','Cut-off To'].concat(its.flatMap(i=>[i.code+' days',i.code+' '+i.name])).concat(['Total']);
+   const rows=[[{v:'Daily Wages Report '+mon(P.p)+(P.q?' · '+P.q:''),s:XS.title}],[],head.map(hd)],tot={pay:0,pen:0,all:0};
+   all.forEach(e=>{const pay=sum(e,'Attendance Payment'),pen=sum(e,'Attendance Penalty');tot.pay+=pay;tot.pen+=pen;tot.all+=+e.total||0;
+    rows.push([String(e.employee_no||''),e.name||'','IDR',pay,pen,dfmt(e.join_date),dfmt(e.resign_date),e.job_title_code||'',e.job_title_name||'',String(e.organization_code||''),e.organization_name||'',
+     e.job_level_code||'',e.job_level_name||'',e.location_code||'',e.location_name||'',e.company_code||'',e.company_name||'',dfmt(e.from),dfmt(e.to)]
+     .concat(its.flatMap(i=>{const v=(e.items||{})[i.code];return v?[+v.days,n(v.amount)]:['','']})).concat([n(e.total)]))});
+   rows.push([{v:'Total',s:XS.hd},'','',tot.pay,tot.pen].concat(Array(14+its.length*2).fill('')).concat([tot.all]));
+   await saveXlsx('Daily Wages Report '+P.p,xlsxBook([{name:'Daily Wages',rows,opt:{freezeRow:3,widths:[14,30,6,16,16,12,12,12,26,18,28,12,26,12,24,10,30,12,12].concat(its.flatMap(()=>[9,14])).concat([14])}}]));
+   toast(all.length.toLocaleString('id-ID')+' employee(s) saved to Excel.')}
+  catch(e){toast(err(e),'err')}finally{P.xl=0;render()}};
  ACT.tmdrdet=no=>{const P=xp(DR);srvWork('Loading…',async()=>{try{const d=await sapi('GET','time/daily-wages/'+enc(no)+'?period='+P.p);openModal({k:'tmdrd',d})}catch(e){toast(err(e),'err')}})};
  const detModal=M=>{const d=M.d,paid={};(d.items||[]).forEach(i=>(i.dates||[]).forEach(t=>(paid[t]=paid[t]||[]).push(i.code)));
   return dlg(860,'Daily wages · '+(d.name||'')+' ('+(d.employee_no||'')+')',dfmt(d.from)+' – '+dfmt(d.to),
