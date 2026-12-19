@@ -10,23 +10,28 @@
 const X230={inf:{},pk:{}};
 const x230Item=c=>refFind('/komponen_gaji',String(c||'').split(' - ')[0].trim())||null;
 const x230Meth=c=>{const m=x230Item(c);return m?String(m.metode||''):''};
+/* O-33: the type NPP BPJS Kesehatan is shown as BU BPJS Kesehatan (the saved value stays) */
+const X230LBL={'NPP BPJS Kesehatan':'BU BPJS Kesehatan'},x230TypeName=t=>X230LBL[t]||t||'';
+const x230Lbl=h=>h.replace(/<option( selected)?>NPP BPJS Kesehatan<\/option>/g,'<option value="NPP BPJS Kesehatan"$1>BU BPJS Kesehatan</option>').replace(/(<td[^>]*>)NPP BPJS Kesehatan(<\/td>)/g,'$1BU BPJS Kesehatan$2');
 const x230Chip='<span class="chip" style="margin-left:6px;font-size:11px" title="Data of the C&B Diary in force (instead of the mapped data)">C&amp;B Diary</span>';
 
 /* ---------- 1. the form ---------- */
 {const _f=xFormHtml;xFormHtml=function(){const o=XFM.on;if(!o||o.r!==X140CNB||!o.fields)return _f.apply(this,arguments);
  const A=o._f230=o._f230||Object.assign({},o._f140||o.fields),type=o.v.type||'',ref=X140OV[type];
- const F={};Object.keys(A).forEach(k=>{if(k==='prorate'&&ref)return;if(k==='amount'&&!ref&&type&&type!=='Fixed amount')return;F[k]=A[k]});
+ /* O-33 (the user, 19-12-2026): the type first; the Salary Item, Amount and Prorate only for the types that need them */
+ const F={};['type'].concat(Object.keys(A).filter(k=>k!=='type')).forEach(k=>{if(!(k in A))return;if(!type&&['code','amount','prorate','value'].includes(k))return;if(k==='prorate'&&ref)return;if(k==='amount'&&!ref&&type!=='Fixed amount')return;F[k]=A[k]});
  if(F.prorate)F.prorate=Object.assign({},A.prorate,{label:'Prorate (by the effective date)'});
  if(F.to)F.to=Object.assign({},A.to,{label:'To (last day of a month)'});
  /* the 140 wrapper builds the form of the type from o._f140 */
  const keep=o.fields;o._f140=F;o.fields=F;let h;try{h=_f.apply(this,arguments)}finally{if(o.fields===F)o.fields=keep}
  if(typeof h!=='string')return h;
+ h=x230Lbl(h);
  /* the item list: only the salary items by criteria (the user, 17-12-2026) */
  return h.replace(/(<input[^>]*data-xf="code"[^>]*list="([^"]+)"[^>]*>)<datalist id="\2">[\s\S]*?<\/datalist>/,(m,a,id)=>a+'<datalist id="'+id+'">'+(DB['/komponen_gaji']||[]).filter(x=>x.aktif!=='Inactive'&&String(x.metode||'')==='Items by Criteria').map(x=>'<option value="'+esc(x.kode+' - '+(x.nama||''))+'">').join('')+'</datalist>')}}
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.xf==='code'&&XFM.on&&XFM.on.r===X140CNB){XFM.on.v.code=t.value;render()}},true);
 
 /* ---------- 2. the list: Close / Extend, the Excel with the item name ---------- */
-{const _x=xModule;xModule=function(r){const h=_x.apply(this,arguments);if(r!==X140CNB||typeof h!=='string')return h;const P=xp(r);if(!P.rows||!xBtn(r,'Edit'))return h;let out=h;
+{const _x=xModule;xModule=function(r){const h0=_x.apply(this,arguments);if(r!==X140CNB||typeof h0!=='string')return h0;const h=x230Lbl(h0),P=xp(r);if(!P.rows||!xBtn(r,'Edit'))return h;let out=h;
  P.rows.filter(x=>x.status==='Active').forEach(x=>{const btn=B('Close','x230end',{sm:1,id:'close|'+x.id,r})+(x.data&&x.data.to?B('Extend','x230end',{sm:1,id:'extend|'+x.id,r}):'');
   const re=new RegExp('(<button[^>]*data-id="'+x.id+'\\|(?:Approved|Open|Inactive)"[^>]*>[\\s\\S]*?<\\/button>)');if(re.test(out))out=out.replace(re,'$1'+btn)});
  return out}}
@@ -39,7 +44,7 @@ PMOK.x230end=async(o,M)=>{const {act,x}=M.ctx;try{await sapi('POST','payroll/cnb
  catch(e){M.err={to:e.message||'Not saved.'};M.vals=o;render()}};
 {const _c=ACT.xmcsv;ACT.xmcsv=function(r){if(r!==X140CNB)return _c.apply(this,arguments);const rows=xp(r).rows||[];
  offerCsv('C&B Diary',toCsv(['Employee ID','Name','Code','Item Name','Type','Value','Value Name','Amount','Prorate','From','To','Reason','Status'],rows.map(x=>{const d=x.data||{},vr=X140OV[d.type];
-  return [x.employee_no,x.full_name,d.code||'',d.code?nmOf('/komponen_gaji',d.code):'',d.type||'',d.value||'',d.value&&vr?nmOf(vr,d.value):'',d.amount||'',d.prorate||'',d.from||'',d.to||'',d.reason||'',x.status]})),{text:['Employee ID','Code','Value']})}}
+  return [x.employee_no,x.full_name,d.code||'',d.code?nmOf('/komponen_gaji',d.code):'',x230TypeName(d.type),d.value||'',d.value&&vr?nmOf(vr,d.value):'',d.amount||'',d.prorate||'',d.from||'',d.to||'',d.reason||'',x.status]})),{text:['Employee ID','Code','Value']})}}
 
 /* ---------- 3. PCN: Replace the C&B Diary or not ---------- */
 const X230R={};/* employee no => {diary id: 'Yes'|'No'} */
