@@ -69,7 +69,7 @@
   MPICK.open({t:'Add Member · '+tpl,sub:'Choose the combination step by step; a step left empty means any.',steps:N.cols.map(([k])=>st[k]),
    done:sel=>{const m={tpl};N.cols.forEach(([k])=>m[k]=sel[k]||[]);if(N.cols.every(([k])=>!m[k].length)){toast('Choose at least one code.');return}rows(N.key).push(m);save();render()}})};
  Object.keys(TM).forEach(r=>{const own=SRVX[r];const me=p=>{const st=xSetLoad(p);if(st==='wait')return srvWait(p);if(st==='err')return ph(srvName(p),'')+'<div class="banner" role="alert">'+esc(XSETV.err||'')+'</div>';
-  let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+card246(p)};SRVX[r]=me});
+  let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+card246(p)+(window.wb246?window.wb246(p):'')};SRVX[r]=me});
 }
 /* A5-44 (the user 19-12-2026): BPJS Kesehatan Membership: Reason is required when Member = No or when the End of Membership is
    typed here (a termination ends it with its own reason); Member No may stay empty, with a warning when Member = Yes. The server
@@ -120,4 +120,33 @@
  const _pg=page;page=function(){const h=_pg.apply(this,arguments),r=S.v;if(typeof h!=='string'||!NM[r]||!SRVX[r])return h;
   const at=h.search(/data-act="nm172add"|data-chg="nm172"|data-chg="nmsel"/);if(at<0)return h;const a=h.lastIndexOf('<div style="margin-top:16px">',at);if(a<0)return h;
   const b=h.indexOf('<div style="margin-top:16px">',at);return h.slice(0,a)+list(r)+(b>0?h.slice(b):'')};
+}
+/* A5-46 formula (the user 19-12-2026, option a): BPJS TK Template › Wage Base = per salary template the salary items of the BPJS TK
+   wage base (old mst_bpjs_tk_formula, e.g. I01+I07), from a month after the last processed salary payroll (migrated rows: 2027-01).
+   No row = the BPJS base flags of the salary items, as before. Server: BpjsTemplates::checkFormula, Engine::bpjs. */
+{
+ const R='/bpjs_tk',K='bpjsTkFormula';XSET[R]=(XSET[R]||[]).concat(K);
+ const rows=()=>DB[K]=Array.isArray(DB[K])?DB[K]:[];
+ const act=c=>refRows(c).filter(x=>(x.aktif||x.status||'Active')==='Active');
+ const nm=(c,k)=>esc(k+(nmOf(c,k)?' · '+nmOf(c,k):''));
+ const wbCard=r=>{if(XSETV.st[r]!=='ok')return '';const P=pst(r),tpl=P.tm246;if(!tpl)return '';const ed=canBtn(r,'Edit');
+  const mine=rows().map((m,i)=>[m,i]).filter(([m])=>m.tpl===tpl).sort((a,b)=>(a[0].sal+a[0].from).localeCompare(b[0].sal+b[0].from));
+  const tbl='<div class="tblwrap"><table class="tbl"><thead><tr><th>Salary Template</th><th>Salary Items of the Wage Base</th><th>From</th>'+(ed?'<th></th>':'')+'</tr></thead><tbody>'+
+   (mine.length?mine.map(([m,i])=>'<tr><td>'+nm('/template_gaji',m.sal)+'</td><td>'+(m.items||[]).map(c=>nm('/komponen_gaji',c)).join(', ')+'</td><td>'+esc(m.from||'')+'</td>'+
+    (ed?'<td>'+B('Remove','wb246del',{sm:1,i:'trash',id:i})+'</td>':'')+'</tr>').join(''):'<tr><td colspan="4" class="mut">No row: the wage base takes the salary items whose BPJS Base is Yes.</td></tr>')+'</tbody></table></div>';
+  const inc=act('/komponen_gaji').filter(x=>(x.iod||'Income')==='Income');
+  const add=ed?'<div class="card" style="padding:12px 16px;display:grid;gap:10px"><b>Add row</b><div class="row" style="gap:12px;flex-wrap:wrap">'+
+   '<label class="lbl"><span>Salary Template</span><select id="wb246sal"><option value="">Choose…</option>'+act('/template_gaji').map(x=>'<option value="'+esc(x.kode)+'">'+nm('/template_gaji',x.kode)+'</option>').join('')+'</select></label>'+
+   '<label class="lbl"><span>From (payroll month)</span><input type="month" id="wb246from"></label></div>'+
+   '<div class="lbl"><span>Salary Items</span><div style="max-height:180px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px">'+
+   inc.map(x=>'<label class="small"><input type="checkbox" class="wb246it" value="'+esc(x.kode)+'"'+(x.kode==='I01'?' checked':'')+'> '+nm('/komponen_gaji',x.kode)+'</label>').join('')+'</div></div>'+
+   '<div>'+B('Add and save','wb246add',{sm:1,p:1,i:'plus'})+'</div></div>':'';
+  return '<div style="margin-top:16px">'+card('Wage Base of '+esc(tpl),'BPJS TK (JHT, JKK, JKM, JP) wage base per salary template; a processed or migrated month is not calculated again',
+   '<div style="padding:12px 16px;display:grid;gap:12px">'+tbl+add+'</div>')+'</div>'};
+ ACT.wb246del=i=>{rows().splice(+i,1);save();render()};
+ ACT.wb246add=()=>{const sal=(document.getElementById('wb246sal')||{}).value||'',from=(document.getElementById('wb246from')||{}).value||'',
+   items=[...document.querySelectorAll('.wb246it:checked')].map(x=>x.value);
+  if(!sal){toast('Choose the salary template.');return}if(!from){toast('Choose the From month.');return}if(!items.length){toast('Choose at least one salary item.');return}
+  rows().push({tpl:pst(R).tm246,sal,items,from});save();render()};
+ window.wb246=p=>p===R?wbCard(p):'';
 }
