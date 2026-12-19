@@ -5,7 +5,11 @@
  * period) and a description. */
 const VLM='/vio_level_map';
 /* a link made Inactive (removed on the server port) is not a violation of the level any more (QA, 08-12-2026) */
-const vioOfLevel37=lv=>(DB[VLM]||[]).filter(x=>x.warning_level_code===lv&&x.aktif!=='Inactive').map(x=>x.violation_code);
+/* C-05 (19-12-2026): the migrated links of the old sanction matrix (/tingkat_pelanggaran, per business group) count per level too,
+ * as long as Disciplinary Setup has no link of that level and violation (the server reads the same: ViolationModule::violationsOf) */
+const vioLinks37=()=>{const V=DB[VLM]||[],known=new Set(V.map(x=>x.warning_level_code+'|'+x.violation_code)),out=V.filter(x=>x.aktif!=='Inactive').map(x=>({warning_level_code:x.warning_level_code,violation_code:x.violation_code}));
+ (DB['/tingkat_pelanggaran']||[]).forEach(m=>{const k=m.warning_level_code+'|'+m.violation_code;if(m.aktif!=='Inactive'&&!known.has(k)){known.add(k);out.push({warning_level_code:m.warning_level_code,violation_code:m.violation_code,old:1})}});return out};
+const vioOfLevel37=lv=>vioLinks37().filter(x=>x.warning_level_code===lv).map(x=>x.violation_code);
 (function(){const c=CFG['/tingkat_peringatan'];if(c){c.F=c.F.filter(f=>f.k!=='kode_pelanggaran');c.C=c.C.filter(x=>!/pelanggaran/i.test(x.k||''));c.ti='Violation Level';c._D=null;
   const f=c.F.find(x=>x.k==='period_month');if(f)f.l='Valid for (months, from the issue date)'}
  if(CFG['/pelanggaran'])CFG['/pelanggaran'].ti='Violation Master';
@@ -18,14 +22,14 @@ V.disset=route=>{const P=pst(route),tab=P.dtab||'lvl',seg='<div class="seg" styl
  const left='<div class="oj-l"><div class="row jb" style="margin-bottom:8px"><b>Violation Level</b>'+B('New','dsnewlv37',{sm:1,i:'plus'})+'</div><div class="oj-list">'+Lv.map(l=>'<button class="oj-i'+(l.kode===sel?' on':'')+'" data-act="dslv37" data-id="'+esc(l.kode)+'"><span>'+esc(l.nama)+'</span><span class="mut small">'+vioOfLevel37(l.kode).length+'</span></button>').join('')+'</div></div>';
  const right=sel?'<div class="oj-r"><div class="tbar" style="padding:0 0 10px;flex-wrap:wrap;gap:8px"><div><b>'+esc(L.nama||'')+'</b><div class="mut small">'+esc(L.kode)+' · level '+esc(L.level||'—')+' · valid '+esc(L.period_month||'—')+' month(s)'+(+L.potongan_tp?' · allowance deduction '+L.potongan_tp+'%':'')+'</div></div>'+B('Edit level','bwsedit',{sm:1,i:'edit',id:L.id,r:'/tingkat_peringatan'})+'</div>'+
   '<div class="row" style="gap:8px;margin-bottom:10px">'+pickAdd37('dsadd','Violation to add',cand.map(v=>[v.kode,v.nama+' ('+v.kode+')']))+B('Add','dsadd37',{sm:1,p:1,i:'plus'})+'</div>'+
-  tbl(['Violation','Code','Also in level',''],mine.map(k=>{const also=(DB[VLM]||[]).filter(x=>x.violation_code===k&&x.warning_level_code!==sel&&x.aktif!=='Inactive').map(x=>nmOf('/tingkat_peringatan',x.warning_level_code)||x.warning_level_code);
+  tbl(['Violation','Code','Also in level',''],mine.map(k=>{const also=vioLinks37().filter(x=>x.violation_code===k&&x.warning_level_code!==sel).map(x=>nmOf('/tingkat_peringatan',x.warning_level_code)||x.warning_level_code);
    return '<tr><td><b style="font-weight:600">'+esc(nmOf('/pelanggaran',k)||k)+'</b></td><td class="mut">'+esc(k)+'</td><td class="mut small">'+esc(also.join(', ')||'—')+'</td><td><button class="icb del" data-act="dsdel37" data-id="'+esc(k)+'" aria-label="Remove '+esc(k)+'">'+ic('trash',15)+'</button></td></tr>'}),'No violation in this level yet. Add one above.')+'</div>':'<p class="empty">No violation level yet. Click New.</p>';
  return head+seg+'<section class="card" style="overflow:hidden"><div class="oj">'+left+right+'</div></section>'};
 ACT.dstab37=id=>{pst('/discipline_setup').dtab=id;render()};ACT.dslv37=id=>{pst('/discipline_setup').dlv=id;render()};ACT.dsnewlv37=()=>openDrawer('/tingkat_peringatan');
 ACT.dsadd37=()=>{const P=pst('/discipline_setup'),k=($('#f_dsadd')||{}).value;if(!k){toast('Choose a violation.','err');return}DB[VLM]=DB[VLM]||[];const id=DB[VLM].reduce((a,x)=>Math.max(a,+x.id||0),0)+1;
  /* the same level and violation removed before: made active again (level + violation is the key of the link) */
  const old=DB[VLM].find(x=>x.warning_level_code===P.dlv&&x.violation_code===k);if(old)old.aktif='Active';else DB[VLM].push({id,warning_level_code:P.dlv,violation_code:k,created_at:nowS(),created_by:meName()});audit({action:'Create',route:'/discipline_setup',record:P.dlv+' '+k});save();render();toast((nmOf('/pelanggaran',k)||k)+' added to '+(nmOf('/tingkat_peringatan',P.dlv)||P.dlv)+'.')};
-ACT.dsdel37=k=>{const P=pst('/discipline_setup');DB[VLM]=(DB[VLM]||[]).filter(x=>!(x.warning_level_code===P.dlv&&x.violation_code===k));audit({action:'Delete',route:'/discipline_setup',record:P.dlv+' '+k});save();render();toast('Violation removed from the level.')};
+ACT.dsdel37=k=>{const P=pst('/discipline_setup');DB[VLM]=(DB[VLM]||[]).filter(x=>!(x.warning_level_code===P.dlv&&x.violation_code===k));(DB['/tingkat_pelanggaran']||[]).forEach(m=>{if(m.warning_level_code===P.dlv&&m.violation_code===k)m.aktif='Inactive'});audit({action:'Delete',route:'/discipline_setup',record:P.dlv+' '+k});save();render();toast('Violation removed from the level.')};
 /* Violation transaction: level first, then a violation of that level; dates; description */
 (function(){const c=CFG['/trn_pelanggaran'];if(!c||c.__vio37)return;c.__vio37=1;const by=k=>c.F.find(f=>f.k===k);const order=['nik','kode_peringatan','kode_pelanggaran','tanggal_peringatan','tanggal_mulai','tanggal_akhir','catatan'];
  const L={kode_peringatan:'Violation Level',kode_pelanggaran:'Violation',tanggal_peringatan:'Incident Date',tanggal_mulai:'Issue Date',tanggal_akhir:'End Date (automatic)',catatan:'Description'};

@@ -58,5 +58,7 @@ const _go45=go;go=function(r){if(r==='/severance')XSEV.st='';return _go45.apply(
 /* Disciplinary Setup › remove a violation from a level (QA, 08-12-2026): the server keeps its records, so the link is made
  * Inactive instead of taken out of the list; before, the remove answered "Records on the server are not deleted". */
 const _dsdel45=ACT.dsdel37;ACT.dsdel37=function(k){if(!SRV.ready)return _dsdel45.apply(this,arguments);const P=pst('/discipline_setup');
- const x=(DB[VLM]||[]).find(z=>z.warning_level_code===P.dlv&&z.violation_code===k&&z.aktif!=='Inactive');if(!x)return;x.aktif='Inactive';
+ const x=(DB[VLM]||[]).find(z=>z.warning_level_code===P.dlv&&z.violation_code===k&&z.aktif!=='Inactive');
+ /* a migrated link of the old sanction matrix (C-05): its rows of /tingkat_pelanggaran are made Inactive */
+ const M=(DB['/tingkat_pelanggaran']||[]).filter(m=>m.warning_level_code===P.dlv&&m.violation_code===k&&m.aktif!=='Inactive');if(!x&&!M.length)return;if(x)x.aktif='Inactive';M.forEach(m=>{m.aktif='Inactive'});
  audit({action:'Delete',route:'/discipline_setup',record:P.dlv+' '+k});save();render();toast('Violation removed from the level.')};

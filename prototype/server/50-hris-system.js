@@ -12,10 +12,10 @@
    user has one of them. The server checks the same (audit-logs: tab=cnb needs /trn_cnb_diary and reads only the diary).
    The old route /trn_cnb_diary opens Audit Trail on the C&B Diary tab. */
 const XCNB='/trn_cnb_diary',xAudR=r=>{const M=SRV.me&&SRV.me.menus;return M===null||!!(M||{})[r]};
-const xAudT=()=>SRV.me?[['all','All Activity',XAUD],['cnb','C&B Diary',XCNB]].filter(t=>xAudR(t[2])):[];
+const xAudT=()=>SRV.me?[['all','All Activity',XAUD],['cnb','Payroll Log',XCNB]].filter(t=>xAudR(t[2])):[];
 {const _cm=canMenu;canMenu=function(r){return r===XAUD&&SRV.me?xAudT().length>0:_cm.apply(this,arguments)}}
 SRVX[XAUD]=r=>{const T=xAudT(),P=xp(r);if(!T.length)return ph('Audit Trail','')+'<div class="card empty">You have no access to this.</div>';if(!T.some(t=>t[0]===P.tab))P.tab=T[0][0];
- return ph('Audit Trail',P.tab==='cnb'?'C&B Diary: postings of salary and job changes (PCN, Personal Salary, Salary Adjustment, New Employee), newest first':'Nobody can change or delete the audit. Salaries and passwords are not shown.')+
+ return ph('Audit Trail',P.tab==='cnb'?'Payroll Log: postings of salary and job changes (PCN, Personal Salary, Salary Adjustment, New Employee), newest first':'Nobody can change or delete the audit. Salaries and passwords are not shown.')+
   '<div class="tabs" role="tablist" style="margin:0 0 14px">'+T.map(t=>'<button role="tab" aria-selected="'+(P.tab===t[0])+'" class="'+(P.tab===t[0]?'on':'')+'" data-act="xaudtab" data-id="'+t[0]+'">'+t[1]+'</button>').join('')+'</div>'+
   (P.tab==='cnb'?xDiaryHtml():xAudAll(r))};
 ACT.xaudtab=id=>{xp(XAUD).tab=id==='cnb'?'cnb':'all';render()};
@@ -41,7 +41,7 @@ ACT.xcdpg=id=>{xp(XCNB).pg=Math.max(1,+id||1);render()};
 /* the Excel reads every row of the search when it is clicked, 200 per request */
 ACT.xdxl=()=>{const P0=xp(XCNB),q=(P0.q||'').trim();srvWork('Reading the log…',async()=>{const P={rows:[]};
   try{for(let p=1;p<=500;p++){const d=await sapi('GET',xdQ(q)+'&page='+p+'&limit=200');P.rows=P.rows.concat(d.rows);if(!d.rows.length||P.rows.length>=d.total)break}}catch(e){return ()=>toast(esc(e.message),'err')}
-  return ()=>offerCsv('Audit Trail - C&B Diary',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))}).then(f=>f&&f())};
+  return ()=>offerCsv('Audit Trail - Payroll Log',toCsv(['Date','Model','Action','Record','Detail','By'],(P.rows||[]).map(x=>[String(x.occurred_at||'').slice(0,16),XDIARY[x.route]||x.route,x.action,x.record||'',x.detail||'',x.user_name||''])))}).then(f=>f&&f())};
 
 /* ---------- Performance Allowance, Prorate & Leave Travel Check ---------- */
 const XRC='/payroll_rule_check';
