@@ -4,7 +4,8 @@
    - Shift Setting (/ess_shift): a shift, its 7 days and the locations that use it (old app master/shift, api-hris ShiftController).
    - Activity (/ess_activity): in 98 (BTM, px 'time').
    - Attendance Correction Setting: how far back and how many days per month employees of a company may correct attendance in ESS.
-   - Leave Regulation (/leave_regulation, new): the entitlement per company, grade group and years of service (trn_batas_plafon_cuti);
+   - Leave Regulation (/leave_regulation, new): the entitlement per company or business group (A5-53; a company's own row
+     wins), grade group and years of service (trn_batas_plafon_cuti);
      Annual Leave Posting and the mobile app use it. The old app had no screen for it.
    - Mass Leave (Cuti Bersama) of ESS (old app configuration/mass_leave): Holiday rows give the day off, Record only rows change nothing.
    - Annual Leave Posting: the leave periods of ESS (trn_plafon_cuti), the balances the employees see in the app.
@@ -21,6 +22,8 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  L(UA,{ti:'Unpaid Leave Approval',c:'',f:''});navAdd30('lv-s',Object.assign(N('Unpaid Leave Approval (right)',UA),{sbHide:1}));LIVE.add(UA);if(IDX_R[UA])IDX_R[UA].hid=0;
  /* Debt Leave (A5-54, 19-12-2026): may employees of a company borrow leave of the next period, and how many days at most */
  const DL='/debt_leave';L(DL,{t:'xml',ti:'Debt Leave',c:'',f:''});navAdd30('lv-s',N('Debt Leave',DL),1);XNEW.push(DL);MINE.push(DL);
+ /* Extend Annual Leave (A5-52, 19-12-2026) */
+ const EX='/leave_extend';L(EX,{t:'xml',ti:'Extend Annual Leave',c:'',f:''});navAdd30('lv-a',N('Extend Annual Leave',EX),1);XNEW.push(EX);MINE.push(EX);
  MINE.forEach(r=>{LIVE.add(r);if(IDX_R[r])IDX_R[r].hid=0});
  if(IDX_R[SH])IDX_R[SH].l='Shift Setting';
  const load=r=>{xp(r).st='';render()};
@@ -152,38 +155,44 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  let GRADES=null;const grades=async()=>{if(!GRADES){const r=await fetch('/hris-api/time-ess-grade-groups',{credentials:'same-origin',headers:{Accept:'application/json'}});const j=await r.json().catch(()=>null);GRADES=(j&&j.data)||[]}return GRADES};
  const rules=det=>{const by={};(det||[]).forEach(d=>{(by[d.kode_grup_tingkat_jabatan]=by[d.kode_grup_tingkat_jabatan]||[]).push(d)});
   return Object.keys(by).sort().map(g=>'<b>'+esc(g)+'</b> '+by[g].sort((a,b)=>a.length_of_service-b.length_of_service).map(d=>esc(d.length_of_service+'y+: '+d.batas_plafon+'d')).join(', ')).join('<br>')||'<span class="mut">—</span>'};
+ const lrGroup=x=>!x.kode_perusahaan&&!!x.kode_grup_bisnis,lrName=x=>lrGroup(x)?'business group '+(x.nama_grup_bisnis||x.kode_grup_bisnis):x.nama_perusahaan||x.kode_perusahaan;
  const lrView=r=>{const P=xp(r);init(P);
   if(!xLoad(r,async p=>{const q=['page='+p.pg,'limit='+p.per];if(p.q)q.push('text='+encodeURIComponent(p.q));if(p.h)q.push('history=1');p.res=await timeApi('GET','batas_plafon_cuti?'+q.join('&'))}))return xWait(r,'Leave Regulation','');
   const res=P.res||{},rows=res.data||[],canEd=xBtn(r,'Edit'),canDel=xBtn(r,'Delete');
-  const tr=(x,i)=>'<tr><td>'+esc(x.nama_perusahaan||'')+' <span class="mut small">'+esc(x.kode_perusahaan)+'</span></td><td>'+esc(dmy(x.tanggal_awal))+'</td><td>'+esc(x.durasi_berlaku+' months')+'</td><td class="small">'+rules(x.detail)+'</td><td class="mut small">'+esc(btDT(x.updated_at||x.created_at))+'</td>'+
+  const tr=(x,i)=>'<tr><td>'+(lrGroup(x)?'<span class="mut small">Business group</span><br>'+esc(x.nama_grup_bisnis||'')+' <span class="mut small">'+esc(x.kode_grup_bisnis)+'</span>':esc(x.nama_perusahaan||'')+' <span class="mut small">'+esc(x.kode_perusahaan)+'</span>')+'</td><td>'+esc(dmy(x.tanggal_awal))+'</td><td>'+esc(x.durasi_berlaku+' months')+'</td><td class="small">'+rules(x.detail)+'</td><td class="mut small">'+esc(btDT(x.updated_at||x.created_at))+'</td>'+
    '<td class="r" style="white-space:nowrap">'+(canEd&&!P.h?B('Edit','tlred',{sm:1,id:i}):'')+(canDel?B('Delete','tlrdel',{sm:1,d:1,id:i}):'')+'</td></tr>';
-  return ph('Leave Regulation','Annual leave days per company, grade group and years of service. Annual Leave Posting and the mobile app use the version in force on 1 January.')+
-   note('Days of a grade group: the row with the most years of service that the employee has on 1 January. In the year an employee joins, the days are prorated per month (the join month counts when they join on the 15th or earlier). Valid for: the months a leave period stays usable, from 1 January.')+
-   '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">'+search(r,P,'Search company...')+'<label class="row small" style="gap:6px;align-items:center"><input type="checkbox" data-chg="tlrhist"'+(P.h?' checked':'')+'> Show every version (history)</label><span style="flex:1"></span>'+(xBtn(r,'Add')?B('Add Regulation','tlradd',{p:1,i:'plus'}):'')+'</div>'+
-   '<section class="card" style="overflow:hidden">'+xTable([['Company'],['In force from'],['Valid for'],['Days per grade group (years of service)'],['Saved'],['',1]],rows.map(tr),P.q?'No regulation matches the search.':'No leave regulation yet. Without one, Annual Leave Posting gives no leave to the employees of a company.')+'</section>'+pager(r,P,res)};
+  return ph('Leave Regulation','Annual leave days per company or business group, grade group and years of service. Annual Leave Posting and the mobile app use the version in force on 1 January.')+
+   note('A company uses its own regulation; when it has none in force, the one of its business group applies.')+
+   note('Days of a grade group: the row with the most years of service that the employee has on 1 January. In the year an employee joins, the days are prorated per month (the join month counts when they join on day '+esc(pol('lv').entry_day)+' or earlier). In the year an employee leaves, only the months worked count (the last month when they leave on day '+esc(pol('lv').resign_day)+' or later); both days are set in Leave Policy › Working Month. Valid for: the months a leave period stays usable, from 1 January.')+
+   '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">'+search(r,P,'Search company or group...')+'<label class="row small" style="gap:6px;align-items:center"><input type="checkbox" data-chg="tlrhist"'+(P.h?' checked':'')+'> Show every version (history)</label><span style="flex:1"></span>'+(xBtn(r,'Add')?B('Add Regulation','tlradd',{p:1,i:'plus'}):'')+'</div>'+
+   '<section class="card" style="overflow:hidden">'+xTable([['Company / business group'],['In force from'],['Valid for'],['Days per grade group (years of service)'],['Saved'],['',1]],rows.map(tr),P.q?'No regulation matches the search.':'No leave regulation yet. Without one, Annual Leave Posting gives no leave to the employees of a company.')+'</section>'+pager(r,P,res)};
  CHG.tlrhist=el=>{const P=xp(LR);P.h=el.checked;P.pg=1;load(LR)};
- const lrOpen=x=>{const M={k:'tlr',x,v:{kp:x?x.kode_perusahaan:'',kpn:x?x.nama_perusahaan||'':'',tgl:x?String(x.tanggal_awal).slice(0,10):today(),dur:x?String(x.durasi_berlaku):'18'},
+ const lrOpen=x=>{const M={k:'tlr',x,v:{sc:x&&lrGroup(x)?'g':'c',kg:x?x.kode_grup_bisnis||'':'',kgn:x?x.nama_grup_bisnis||'':'',kp:x?x.kode_perusahaan:'',kpn:x?x.nama_perusahaan||'':'',tgl:x?String(x.tanggal_awal).slice(0,10):today(),dur:x?String(x.durasi_berlaku):'18'},
    det:x?(x.detail||[]).map(d=>({g:d.kode_grup_tingkat_jabatan,y:String(d.length_of_service),d:String(d.batas_plafon)})):[{g:'',y:'0',d:'12'}],err:''};
   openModal(M);grades().then(()=>{if(S.modal===M)render()},()=>{})};
  ACT.tlradd=()=>lrOpen(null);
  ACT.tlred=i=>{const x=((xp(LR).res||{}).data||[])[+i];if(x)lrOpen(x)};
  ACT.tlrdel=i=>{const x=((xp(LR).res||{}).data||[])[+i];if(!x)return;
-  openModal({k:'confirm',t:'Delete Leave Regulation',b:'Delete this version for '+esc(x.nama_perusahaan||x.kode_perusahaan)+' (in force from '+esc(dmy(x.tanggal_awal))+')? The version saved before it applies again; leave periods already posted do not change.',ok:'Delete',act:'tlrdelok',id:String(x.id),d:1,i:'trash'})};
+  openModal({k:'confirm',t:'Delete Leave Regulation',b:'Delete this version for '+esc(lrName(x))+' (in force from '+esc(dmy(x.tanggal_awal))+')? The version saved before it applies again, also for the days of existing leave periods; their expiry date does not change.',ok:'Delete',act:'tlrdelok',id:String(x.id),d:1,i:'trash'})};
  ACT.tlrdelok=id=>{S.modal=null;srvWork('Deleting…',async()=>{try{const j=await timeApi('DELETE','batas_plafon_cuti',{id:+id});toast(j.message||'Deleted');load(LR)}catch(e){toast(e.message,'err');render()}})};
- const lrModal=M=>{const edit=!!M.x,G=GRADES||[];
+ const lrModal=M=>{const edit=!!M.x,gr=M.v.sc==='g',G=GRADES||[];
   const opts=v=>'<option value="">Select</option>'+G.map(g=>'<option value="'+esc(g.kode)+'"'+(g.kode===v?' selected':'')+'>'+esc(g.kode+(g.nama&&g.nama!==g.kode?' · '+g.nama:''))+'</option>').join('');
   const rows=M.det.map((d,i)=>'<tr><td><select data-chg="tlrd" data-id="'+i+'|g" aria-label="Grade group row '+(i+1)+'">'+opts(d.g)+'</select></td>'+
    '<td><input data-recinp="tlrdv" data-id="'+i+'|y" inputmode="numeric" maxlength="2" value="'+esc(d.y)+'" aria-label="Years of service row '+(i+1)+'" style="width:90px"></td>'+
    '<td><input data-recinp="tlrdv" data-id="'+i+'|d" inputmode="numeric" maxlength="3" value="'+esc(d.d)+'" aria-label="Days row '+(i+1)+'" style="width:90px"></td><td>'+B('Remove','tlrdrm',{sm:1,id:i,dis:M.det.length<2})+'</td></tr>').join('');
-  const body='<div class="fg"><div class="lbl"><span>Company '+(edit?'':req)+'</span>'+(edit?'<input value="'+esc(M.v.kpn+' ('+M.v.kp+')')+'" readonly>':
-    '<button type="button" class="btn" style="justify-content:flex-start" data-act="tlrco">'+(M.v.kp?esc(M.v.kpn+' ('+M.v.kp+')'):'<span class="mut">Select company…</span>')+'</button>')+'</div>'+
+  const body='<div class="fg">'+(edit?'':'<label class="lbl" for="tlr_s"><span>Applies to '+req+'</span><select id="tlr_s" data-chg="tlrsc"><option value="c"'+(gr?'':' selected')+'>One company</option><option value="g"'+(gr?' selected':'')+'>All companies of a business group</option></select></label>')+
+   '<div class="lbl"><span>'+(gr?'Business group ':'Company ')+(edit?'':req)+'</span>'+(edit?'<input value="'+esc(gr?M.v.kgn+' ('+M.v.kg+')':M.v.kpn+' ('+M.v.kp+')')+'" readonly>':
+    '<button type="button" class="btn" style="justify-content:flex-start" data-act="'+(gr?'tlrgb':'tlrco')+'">'+(gr?(M.v.kg?esc(M.v.kgn+' ('+M.v.kg+')'):'<span class="mut">Select business group…</span>'):M.v.kp?esc(M.v.kpn+' ('+M.v.kp+')'):'<span class="mut">Select company…</span>')+'</button>')+'</div>'+
    '<label class="lbl" for="tlr_t"><span>In force from '+req+'</span><input id="tlr_t" type="date" data-chg="tlrv" data-k="tgl" value="'+esc(M.v.tgl)+'"></label>'+
    '<label class="lbl" for="tlr_d"><span>Valid for (months) '+req+'</span><input id="tlr_d" data-recinp="tlrvi" data-k="dur" inputmode="numeric" maxlength="3" value="'+esc(M.v.dur)+'"></label></div>'+
    '<h3 style="font-size:14px;margin:14px 0 6px">Days per grade group</h3><div class="tw"><table><thead><tr><th>Grade group</th><th>From years of service</th><th>Days</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
    B('Add Row','tlrdadd',{sm:1,i:'plus'})+(edit?'<p class="mut small" style="margin:8px 0 0">Saving makes a new version; the old one stays in the history.</p>':'')+err(M);
-  return dlg(720,edit?'Edit Leave Regulation':'Add Leave Regulation','Annual leave days of a company',body,B('Cancel','mclose')+B(edit?'Save Changes':'Save','tlrsave',{p:1,i:'check'}))};
+  return dlg(720,edit?'Edit Leave Regulation':'Add Leave Regulation',gr?'Annual leave days of the companies of a business group that have no regulation of their own':'Annual leave days of a company',body,B('Cancel','mclose')+B(edit?'Save Changes':'Save','tlrsave',{p:1,i:'check'}))};
  ACT.tlrco=()=>{const M=S.modal;recPick({t:'Select Company',search:async q=>((await timeApi('GET','perusahaan?page=1&limit=30&aktif=1'+(q?'&text='+encodeURIComponent(q):''))).data||[]).map(c=>[String(c.kode),(c.nama||c.kode)+' ('+c.kode+')']),
   done:(v,l)=>{M.v.kp=v;M.v.kpn=l.replace(/\s*\([^)]*\)$/,'');render()}})};
+ CHG.tlrsc=el=>{S.modal.v.sc=el.value;S.modal.err='';render()};
+ ACT.tlrgb=()=>{const M=S.modal;recPick({t:'Select Business Group',search:async q=>((await sapi('GET','time-ess-business-groups'))||[]).filter(g=>!q||(g.nama+' '+g.kode).toLowerCase().includes(q.toLowerCase())).map(g=>[g.kode,g.nama+' ('+g.kode+')']),
+  done:(v,l)=>{M.v.kg=v;M.v.kgn=l.replace(/\s*\([^)]*\)$/,'');render()}})};
  CHG.tlrv=el=>{S.modal.v[el.dataset.k]=el.value};
  RECINP.tlrvi=el=>{const M=S.modal;if(M&&M.k==='tlr')M.v[el.dataset.k]=el.value};
  CHG.tlrd=el=>{const [i,k]=el.dataset.id.split('|');S.modal.det[+i][k]=el.value};
@@ -192,13 +201,13 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
  ACT.tlrdrm=i=>{S.modal.det.splice(+i,1);render()};
  ACT.tlrsave=()=>{const M=S.modal,edit=!!M.x;document.querySelectorAll('[data-recinp="tlrdv"]').forEach(el=>{const [i,k]=el.dataset.id.split('|');M.det[+i][k]=el.value});
   const dur=document.getElementById('tlr_d');if(dur)M.v.dur=dur.value;let e='';const seen=new Set();
-  if(!M.v.kp)e='Select the company';else if(!/^\d{4}-\d{2}-\d{2}$/.test(M.v.tgl||''))e='Fill in the date it is in force from';else if(!/^\d+$/.test(M.v.dur.trim())||+M.v.dur<1)e='Valid for: a whole number of months, 1 or more';
+  const gr=M.v.sc==='g';if(gr&&!M.v.kg)e='Select the business group';else if(!gr&&!M.v.kp)e='Select the company';else if(!/^\d{4}-\d{2}-\d{2}$/.test(M.v.tgl||''))e='Fill in the date it is in force from';else if(!/^\d+$/.test(M.v.dur.trim())||+M.v.dur<1)e='Valid for: a whole number of months, 1 or more';
   else for(const [i,d] of M.det.entries()){const n='Row '+(i+1)+': ';
    if(!d.g){e=n+'select the grade group';break}if(!/^\d+$/.test(String(d.y).trim())){e=n+'years of service must be a whole number, 0 or more';break}
    if(!/^\d+$/.test(String(d.d).trim())||+d.d<1){e=n+'days must be a whole number, 1 or more';break}
    const key=d.g+'|'+(+d.y);if(seen.has(key)){e=n+'grade group '+d.g+' with '+(+d.y)+' years of service is already listed';break}seen.add(key)}
   if(e){M.err=e;render();return}
-  const body={kode_perusahaan:M.v.kp,tanggal_awal:M.v.tgl,durasi_berlaku:+M.v.dur,detail:M.det.map(d=>({kode_grup_tingkat_jabatan:d.g,length_of_service:+d.y,batas_plafon:+d.d}))};if(edit)body.id=M.x.id;
+  const body={kode_perusahaan:gr?'':M.v.kp,kode_grup_bisnis:gr?M.v.kg:'',tanggal_awal:M.v.tgl,durasi_berlaku:+M.v.dur,detail:M.det.map(d=>({kode_grup_tingkat_jabatan:d.g,length_of_service:+d.y,batas_plafon:+d.d}))};if(edit)body.id=M.x.id;
   srvWork('Saving…',async()=>{try{const j=await timeApi(edit?'PUT':'POST','batas_plafon_cuti',body);S.modal=null;toast(j.message||'Saved');load(LR)}catch(x){M.err=x.message;render()}})};
 
  /* ---------- Mass Leave (Cuti Bersama) of ESS ---------- */
@@ -336,15 +345,73 @@ const timeApi=(m,p,b)=>legacyApi('time-ess',m,p,b);
    sk.length?'<div class="tw" style="max-height:360px;overflow:auto"><table><thead><tr><th>Employee ID</th><th>Not given because</th></tr></thead><tbody>'+sk.map(s=>'<tr><td>'+esc(s.employee_no)+'</td><td>'+esc(s.reason)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="mut">Nobody was left out.</div>',
    B('Close','mclose',{p:1}))};
 
+ /* ---------- Extend Annual Leave (A5-52, 19-12-2026): a later expiry date for the leave period of one year, for chosen employees or
+    everyone of the filter. Saved in ESS at once (leave-extension); Edit / Delete only on the latest extension of a period. ---------- */
+ const exView=r=>{const P=xp(r);init(P);
+  if(!xLoad(r,async p=>{p.res=await sapi('GET','leave-extension?page='+p.pg+'&limit='+p.per+(p.q?'&search='+encodeURIComponent(p.q):''))}))return xWait(r,'Extend Annual Leave','');
+  const res=P.res||{},rows=res.rows||[],canEd=xBtn(r,'Edit'),canDel=xBtn(r,'Delete');
+  const tr=(x,i)=>'<tr><td>'+esc(x.name||x.nik)+'<div class="mut small">'+esc(x.nik)+'</div></td><td>'+esc(String(x.period_from||'').slice(0,4))+'</td><td>'+esc(dmy(x.old_exp_date))+'</td><td><b>'+esc(dmy(x.until))+'</b></td><td class="small">'+esc(x.description)+'</td>'+
+   '<td class="mut small">'+esc(btDT(x.created_at))+(x.created_by_name||x.created_by?'<br>'+esc(x.created_by_name||x.created_by):'')+'</td>'+
+   '<td class="r" style="white-space:nowrap">'+(x.latest?(canEd?B('Edit','txed',{sm:1,id:i}):'')+(canDel?B('Delete','txdel',{sm:1,d:1,id:i}):''):'<span class="mut small">Extended again later</span>')+'</td></tr>';
+  return ph('Extend Annual Leave','Keep the annual leave of a year usable longer than the Leave Regulation gives, for chosen employees.')+
+   note('Saving changes the expiry date at once, in HRIS and in the mobile app. Delete gives the old expiry date back.')+
+   '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">'+search(r,P,'Search employee...')+'<span style="flex:1"></span>'+(xBtn(r,'Add')?B('Extend Leave','txadd',{p:1,i:'plus'}):'')+'</div>'+
+   '<section class="card" style="overflow:hidden">'+xTable([['Employee'],['Leave period'],['Expired before'],['Extended until'],['Description'],['Saved'],['',1]],rows.map(tr),P.q?'No extension matches the search.':'No extension yet.')+'</section>'+pager(r,P,res)};
+ const exMax=y=>(+y+3)+'-12-31';
+ const exRead=M=>{const n=M.n=(M.n||0)+1,F=M.f;M.busy=1;
+  sapi('GET','leave-extension/periods?year='+F.y+'&page='+F.pg+'&limit=10'+(F.co?'&company='+encodeURIComponent(F.co):'')+(F.lo?'&location='+encodeURIComponent(F.lo):'')+(F.q?'&search='+encodeURIComponent(F.q):''))
+   .then(d=>{if(M.n!==n)return;M.res=d;M.busy=0;M.lerr=''},e=>{if(M.n!==n)return;M.res=null;M.busy=0;M.lerr=e.message}).then(()=>{if(S.modal===M&&M.n===n)render()})};
+ ACT.txadd=()=>{const M={k:'txa',f:{y:String(+xToday().slice(0,4)-(+xToday().slice(5,7)<=6?1:0)),co:'',lo:'',q:'',pg:1},all:false,sel:{},v:{until:'',desc:''},res:null,err:''};openModal(M);exRead(M)};
+ const exAdd=M=>{const F=M.f,d=M.res||{},rows=d.rows||[],y0=+xToday().slice(0,4),n=Object.keys(M.sel).length;
+  const opt=(L_,v,all)=>'<option value="">'+all+'</option>'+(L_||[]).map(c=>'<option value="'+esc(c.code)+'"'+(c.code===v?' selected':'')+'>'+esc(c.name+' ('+c.code+')')+'</option>').join('');
+  const pageAll=rows.length&&rows.every(x=>M.sel[x.employee_no]);
+  const tr=x=>'<tr><td><input type="checkbox" data-chg="txsel" data-id="'+esc(x.employee_no)+'" aria-label="Choose '+esc(x.name)+'"'+(M.all||M.sel[x.employee_no]?' checked':'')+(M.all?' disabled':'')+'></td><td>'+esc(x.name)+' <span class="mut small">'+esc(x.employee_no)+'</span></td><td class="small">'+esc(x.company||'-')+' · '+esc(x.location||'-')+'</td><td>'+esc(dmy(x.exp_date))+'</td></tr>';
+  const body='<div class="fg" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="lbl" for="tx_y"><span>Leave period '+req+'</span><select id="tx_y" data-chg="txf" data-k="y">'+[y0,y0-1,y0-2,y0-3].map(y=>'<option'+(String(y)===F.y?' selected':'')+'>'+y+'</option>').join('')+'</select></label>'+
+   '<label class="lbl" for="tx_c"><span>Company</span><select id="tx_c" data-chg="txf" data-k="co">'+opt(d.companies,F.co,'All companies')+'</select></label>'+
+   '<label class="lbl" for="tx_l"><span>Location</span><select id="tx_l" data-chg="txf" data-k="lo">'+opt(d.locations,F.lo,'All locations')+'</select></label></div>'+
+   '<div class="row" style="gap:10px;margin:12px 0 8px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search employee..." value="'+esc(F.q)+'" data-recinp="txq" aria-label="Search employee" style="min-width:220px">'+
+   '<label class="row small" style="gap:6px;align-items:center"><input type="checkbox" data-chg="txall"'+(M.all?' checked':'')+'> All employees of this filter</label><span style="flex:1"></span><span class="mut small">'+(M.busy?'Loading…':M.all?(d.total||0)+' employee(s)':n+' chosen of '+(d.total||0))+'</span></div>'+
+   '<div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr><th><input type="checkbox" data-chg="txpage" aria-label="Choose this page"'+(M.all||pageAll?' checked':'')+(M.all||!rows.length?' disabled':'')+'></th><th>Employee</th><th>Company · location</th><th>Expires</th></tr></thead><tbody>'+
+   (rows.map(tr).join('')||'<tr><td colspan="4" class="mut">'+(M.busy?'Loading…':esc(M.lerr||'No active employee of this filter has a leave period of '+F.y+'.'))+'</td></tr>')+'</tbody></table></div>'+
+   ((d.total_page||1)>1?'<div class="row" style="justify-content:flex-end;gap:8px;margin-top:6px;align-items:center">'+B('Previous','txpg',{sm:1,id:-1,dis:d.current_page<2})+'<span class="mut small">Page '+d.current_page+' of '+d.total_page+'</span>'+B('Next','txpg',{sm:1,id:1,dis:d.current_page>=d.total_page})+'</div>':'')+
+   '<div class="fg" style="margin-top:12px"><label class="lbl" for="tx_u"><span>Extended until '+req+'</span><input id="tx_u" type="date" data-chg="txv" data-k="until" value="'+esc(M.v.until)+'" max="'+exMax(F.y)+'"></label>'+
+   '<label class="lbl" for="tx_d"><span>Description '+req+'</span><input id="tx_d" data-recinp="txd" maxlength="255" value="'+esc(M.v.desc)+'" placeholder="Why the leave is extended"></label></div>'+err(M);
+  return dlg(820,'Extend Annual Leave','Choose the employees, then the new expiry date',body,B('Cancel','mclose')+B('Save','txsave',{p:1,i:'check',dis:!!M.busy}))};
+ CHG.txf=el=>{const M=S.modal;M.f[el.dataset.k]=el.value;M.f.pg=1;if(el.dataset.k==='y')M.sel={};exRead(M);render()};
+ RECINP.txq=el=>{const M=S.modal;clearTimeout(M.tq);M.tq=setTimeout(()=>{if(S.modal!==M)return;M.f.q=el.value.trim();M.f.pg=1;exRead(M);render()},400)};
+ CHG.txall=el=>{S.modal.all=el.checked;render()};
+ CHG.txsel=el=>{const M=S.modal;if(el.checked)M.sel[el.dataset.id]=1;else delete M.sel[el.dataset.id];render()};
+ CHG.txpage=el=>{const M=S.modal;((M.res||{}).rows||[]).forEach(x=>{if(el.checked)M.sel[x.employee_no]=1;else delete M.sel[x.employee_no]});render()};
+ ACT.txpg=n=>{const M=S.modal;M.f.pg=(+(M.res||{}).current_page||1)+(+n);exRead(M);render()};
+ CHG.txv=el=>{S.modal.v[el.dataset.k]=el.value};
+ RECINP.txd=el=>{const M=S.modal;if(M&&M.v)M.v.desc=el.value};
+ const exCheck=(v,y)=>!/^\d{4}-\d{2}-\d{2}$/.test(v.until||'')?'Fill in Extended until':v.until>exMax(y)?'Extended until can be at most '+dmy(exMax(y)):!v.desc.trim()?'Fill in the description':'';
+ ACT.txsave=()=>{const M=S.modal,F=M.f,niks=Object.keys(M.sel);const u=document.getElementById('tx_u'),d=document.getElementById('tx_d');if(u)M.v.until=u.value;if(d)M.v.desc=d.value;
+  const e=!M.all&&!niks.length?'Choose at least one employee':M.all&&!((M.res||{}).total)?'No employee matches this filter':exCheck(M.v,F.y);if(e){M.err=e;render();return}M.err='';
+  const body={year:+F.y,all:M.all,until:M.v.until,description:M.v.desc.trim()};if(M.all){if(F.co)body.company=F.co;if(F.lo)body.location=F.lo;if(F.q)body.search=F.q}else body.employee_no=niks;
+  recAsk({t:'Extend annual leave?',ok:'Extend',cancel:'Check again',msg:esc('The '+F.y+' annual leave of '+(M.all?(M.res.total||0):niks.length)+' employee(s) stays usable until '+dmy(M.v.until)+'.'),back:M,go:()=>{S.modal=M;srvWork('Saving…',async()=>{
+   try{const x=await sapi('POST','leave-extension',body);toast(x.extended+' leave period(s) extended');if(x.skipped.length)openModal({k:'txres',x});else S.modal=null;load(EX)}catch(z){S.modal=M;M.err=z.message;render()}})}})};
+ const exRes=M=>dlg(640,M.x.extended+' extended, '+M.x.skipped.length+' not extended','These employees keep their expiry date.','<div class="tw" style="max-height:360px;overflow:auto"><table><thead><tr><th>Employee</th><th>Not extended because</th></tr></thead><tbody>'+
+   M.x.skipped.map(s=>'<tr><td>'+esc(s.name||s.employee_no)+' <span class="mut small">'+esc(s.employee_no)+'</span></td><td>'+esc(s.reason)+'</td></tr>').join('')+'</tbody></table></div>',B('Close','mclose',{p:1}));
+ ACT.txed=i=>{const x=((xp(EX).res||{}).rows||[])[+i];if(x)openModal({k:'txe',x,v:{until:x.until,desc:x.description},err:''})};
+ const exEdit=M=>dlg(560,'Edit Extension',(M.x.name||M.x.nik)+' · leave period '+String(M.x.period_from).slice(0,4)+' · expired before on '+dmy(M.x.old_exp_date),
+   '<div class="fg"><label class="lbl" for="tx_u"><span>Extended until '+req+'</span><input id="tx_u" type="date" data-chg="txv" data-k="until" value="'+esc(M.v.until)+'" max="'+exMax(String(M.x.period_from).slice(0,4))+'"></label>'+
+   '<label class="lbl" for="tx_d"><span>Description '+req+'</span><input id="tx_d" data-recinp="txd" maxlength="255" value="'+esc(M.v.desc)+'"></label></div>'+err(M),B('Cancel','mclose')+B('Save Changes','txesave',{p:1,i:'check'}));
+ ACT.txesave=()=>{const M=S.modal,u=document.getElementById('tx_u'),d=document.getElementById('tx_d');if(u)M.v.until=u.value;if(d)M.v.desc=d.value;const e=exCheck(M.v,String(M.x.period_from).slice(0,4));if(e){M.err=e;render();return}
+  srvWork('Saving…',async()=>{try{await sapi('PUT','leave-extension/'+M.x.id,{until:M.v.until,description:M.v.desc.trim()});S.modal=null;toast('Extension saved');load(EX)}catch(z){M.err=z.message;render()}})};
+ ACT.txdel=i=>{const x=((xp(EX).res||{}).rows||[])[+i];if(!x)return;
+  openModal({k:'confirm',t:'Delete Extension',b:'Delete this extension of '+esc(x.name||x.nik)+'? The '+esc(String(x.period_from).slice(0,4))+' annual leave expires on '+esc(dmy(x.old_exp_date))+' again.',ok:'Delete',act:'txdelok',id:String(x.id),d:1,i:'trash'})};
+ ACT.txdelok=id=>{S.modal=null;srvWork('Deleting…',async()=>{try{await sapi('DELETE','leave-extension/'+id);toast('Extension deleted');load(EX)}catch(e){toast(e.message,'err');render()}})};
+
  /* ---------- pages, dialogs ---------- */
- const VIEW={[DL]:dlView,[SH]:shView,[AC]:acView,[LR]:lrView,[ML]:mlView};
+ const VIEW={[EX]:exView,[DL]:dlView,[SH]:shView,[AC]:acView,[LR]:lrView,[ML]:mlView};
  const _page113=page;page=function(){const r=S.v;if(VIEW[r]&&SRV.ready&&S.auth&&canMenu(r))return VIEW[r](r);
   if(r===UA&&SRV.ready&&S.auth)return ph('Unpaid Leave Approval','A right of User Group, not a screen')+note('Users whose User Group has the <b>Approve</b> button of this menu give the final approval of a leave with unpaid (salary deduction) days, after the superior, for the employees of their data scope (company, location, …). Any position can hold it; one approver is enough. Employees nobody covers cannot take leave beyond their balance and borrowing limit.');
   const out=_page113.apply(this,arguments);
   // Adjust Leave Entitlement (the user, 11-12-2026): Post adds the days to the ESS entitlement of the year (no balance check)
   if(r===LA&&SRV.ready&&typeof out==='string')return out.replace('Add or reduce annual leave entitlement for a leave period (corrections) — posted adjustments update the balance','Add or reduce the annual leave entitlement of a year in ESS (whole days). Posting changes the balance at once, in HRIS and in the mobile app; Unpost takes it back. The year needs its Annual Leave Posting first.');
   return out};
- const MD={tdl:dlModal,tsh:shModal,tac:acModal,tlr:lrModal,tml:mlModal,tlg:lgModal,tlgres:lgResModal};
+ const MD={txa:exAdd,txe:exEdit,txres:exRes,tdl:dlModal,tsh:shModal,tac:acModal,tlr:lrModal,tml:mlModal,tlg:lgModal,tlgres:lgResModal};
  const _modal113=modalHtml;modalHtml=function(){const M=S.modal;return M&&MD[M.k]?MD[M.k](M):_modal113()};
  /* PDC tab Leave: the leave periods of ESS of the last three years (the same numbers as the mobile app) */
  const PDCL=new Set();

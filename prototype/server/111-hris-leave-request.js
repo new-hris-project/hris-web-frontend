@@ -55,7 +55,10 @@
  /* ---------- the list: the leave requests of all employees (ScreenLeaveHistory, for many employees) ---------- */
  /* the first period (U-19, 18-12-2026): days back to days ahead of today, set in Leave Policy › Leave Requests (14 and 30 when never saved) */
  POLDEF.lv.lr_back=14;POLDEF.lv.lr_ahead=30;
- {const t=POLPAGES.find(x=>x.k==='lv').tabs;t.splice(1,0,{l:'Leave Requests',f:'Days back (first period shown)#lr_back:num|Days ahead (first period shown)#lr_ahead:num',use:'Schedule Leave & Absence › Leave requests'})}
+ /* A5-55: the days that decide whether the month of joining and of leaving counts for the annual leave days (read by Annual Leave Posting and ESS) */
+ POLDEF.lv.entry_day=15;POLDEF.lv.resign_day=20;
+ {const t=POLPAGES.find(x=>x.k==='lv').tabs;t.splice(1,0,{l:'Leave Requests',f:'Days back (first period shown)#lr_back:num|Days ahead (first period shown)#lr_ahead:num',use:'Schedule Leave & Absence › Leave requests'},
+  {l:'Working Month',f:'Entry Date (join month counts up to this day)#entry_day:num|Resignation Date (last month counts from this day)#resign_day:num',use:'Annual Leave Posting, leave balance in mobile ESS'})}
  const firstPeriod=()=>{const t=day0(),p=pol('lv'),n=(v,d)=>v==null||v===''||isNaN(+v)?d:Math.round(+v),at=k=>iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()+k));return [at(-n(p.lr_back,14)),at(n(p.lr_ahead,30))]};
  const load=async()=>{const R=L();if(!R.d1||!R.d2){/* not pst(LS): the records tab fills that with its own month */const [a,b]=firstPeriod();R.d1=R.d1||a;R.d2=R.d2||b}
   R.busy=1;R.err='';if(S.v===LS&&!S.drawer)render();
@@ -147,7 +150,7 @@
  let FM=null;
  const types=()=>((FM&&FM.data||{}).types||[]).map(t=>({id:String(t.kode??t.id??''),name:String(t.nama||'').trim(),maxDay:int(t.max_day),needTime:yes(t.is_izin_time),usesBalance:yes(t.is_plafon_cuti),
   maxBorrow:int(t.max_cuti_pinjam)||0,needsAttachment:t.is_attachment==null?String(t.nama||'').trim().toLowerCase()==='sakit':yes(t.is_attachment),
-  isUnpaid:yes(t.is_cuti_tidak_dibayar),canUnpaid:t.can_unpaid_leave!==false,ahead:int(t.days_ahead)}));
+  isUnpaid:yes(t.is_cuti_tidak_dibayar),canUnpaid:t.can_unpaid_leave!==false,noLeader:t.superior_missing===true,ahead:int(t.days_ahead)}));
  const curType=()=>FM&&types().find(t=>t.id===FM.type)||null;
  /* DashboardLeave: available = the remainder of the active periods (never below 0); a year = the newest period */
  const summ=()=>{const s=(FM&&FM.data||{}).summary;if(!s)return null;const per=s.periods||[];
@@ -224,6 +227,7 @@
    (FM.err?'<span class="lr-e">'+esc(FM.err)+'</span>':''),1);
   if(!FM.data)return '<div class="lr-card">'+app+'<p class="mut small" style="margin:0">Pick the employee first. The leave types, balance and approver are those of the employee in ESS, as in mobile ESS.</p></div>';
   const errs=(FM.data.errors||{}),warn=Object.keys(errs).map(k=>'<div class="err" role="alert" style="margin-bottom:10px">'+esc((k==='approver'?'Approver: ':'')+errs[k])+'</div>').join('');
+  if(noLeader())return '<div class="lr-card">'+app+warn+'<div class="err" role="alert">'+esc(NOLEAD)+'</div></div>';
   const typeSel='<select data-chg="lrtype" aria-label="Leave type"><option value="">Select leave type</option>'+T.map(x=>'<option value="'+esc(x.id)+'"'+(FM.type===x.id?' selected':'')+'>'+esc(x.name+(caption(x)?' — '+caption(x):''))+'</option>').join('')+'</select>'+
    (t&&caption(t)?'<span class="mut small">'+esc(caption(t))+'</span>':'');
   const time=t&&t.needTime?fld('time','Start time and end time','<div class="row" style="gap:10px"><input type="time" data-chg="lrtime" data-k="start" value="'+esc(FM.start)+'" aria-label="Start time"><input type="time" data-chg="lrtime" data-k="end" value="'+esc(FM.end)+'" aria-label="End time"></div><span class="mut small">Hourly permission</span>',1)
@@ -245,7 +249,7 @@
   const can=xBtn(LS,'Add');
   return FCSS+'<div class="ov r" data-close="1"><aside class="drw lrf" role="dialog" aria-modal="true" aria-labelledby="dwt"><div class="dh"><div><div class="mut small">Schedule Leave &amp; Absence</div><h2 id="dwt" style="font-size:20px;font-weight:700;margin-top:2px">New Leave / Absence</h2></div><button class="icb" data-act="close" aria-label="Close">'+ic('x',18)+'</button></div>'+
    '<div class="db">'+(can?formBody():'<div class="err" role="alert">Your user group has no Add in Schedule Leave &amp; Absence.</div>')+'</div>'+
-   '<div class="df"><span class="mut small" style="flex:1">The leader approves it in ESS; then it becomes a leave and absence record.</span>'+B('Cancel','close')+(can?B('Submit leave','lrsub',{p:1,i:'check',dis:!FM.data||FM.busy}):'')+'</div></aside></div>'};
+   '<div class="df"><span class="mut small" style="flex:1">The leader approves it in ESS; then it becomes a leave and absence record.</span>'+B('Cancel','close')+(can?B('Submit leave','lrsub',{p:1,i:'check',dis:!FM.data||FM.busy||noLeader()}):'')+'</div></aside></div>'};
 
  /* _validate */
  const validate=()=>{const t=curType(),E={};
@@ -263,6 +267,8 @@
   if(short<=maxB)return recAsk({t:'Borrow leave from next year?',ok:'Continue',cancel:'Change dates',msg:esc('This request is '+nd(req)+' but '+e+' has '+nd(left)+' left. '+nd(short)+" will be borrowed from next year's leave."),go});
   const ded=short-maxB;if(!t.canUnpaid)return unpaidNotSet();
   recAsk({t:nd(ded)+' will be deducted from salary',ok:'Continue',cancel:'Change dates',d:1,msg:esc('The leave exceeds the available balance, including what can be borrowed. '+(ded===1?'1 day is unpaid.':ded+' days are unpaid.')),go})};
+ /* U-22 (the user, 19-12-2026): without a superior nobody can approve, so ESS refuses; say it before the form is filled in */
+ const noLeader=()=>types().some(t=>t.noLeader),NOLEAD='This employee has no superior yet, so leave cannot be requested. Contact HRD to complete the employee data (superior).';
  /* unpaid (potong gaji) days: Cuti Potong Gaji, or annual leave beyond balance + borrowing; the approval note of the form follows the dates */
  const hasUnpaid=()=>{const t=curType();return !!t&&(t.isUnpaid||(t.usesBalance&&FM.dates.length>(t.maxDay||0)+t.maxBorrow))};
  const summary=()=>{const t=curType();return [((FM.data||{}).employee||{}).nama,t&&t.name,FM.dates.length?range(FM.dates):'',t&&t.needTime&&FM.start&&FM.end?FM.start+' – '+FM.end:nd(FM.dates.length)].filter(Boolean).join(' · ')};
