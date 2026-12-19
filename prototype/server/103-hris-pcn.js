@@ -17,7 +17,7 @@ const cn103=(c,k)=>{k=k==null?'':String(k);if(!k)return '';const n=nmOf(c,k);ret
 
 /* ---------- 1. choices follow the masters; a master without rows does not limit (as the server) ---------- */
 posOptsForDept=function(cur){const all=()=>(DB['/posisi']||[]).filter(p=>p.aktif!=='Inactive').map(p=>[p.kode,p.nama]);if(!pcnFollow103())return all();
- const T=(DB['/trn_posisi']||[]).filter(x=>String(x.kode_department)===String(cur.kode_department||''));if(!T.length)return all();
+ const T=(DB['/trn_posisi']||[]).filter(x=>x.aktif!=='Inactive'&&String(x.kode_department)===String(cur.kode_department||''));if(!T.length)return all();
  return [...new Set(T.map(x=>x.kode_posisi))].map(c=>{const p=refFind('/posisi',c);return p&&p.aktif==='Inactive'?null:[c,p?p.nama:c]}).filter(Boolean)};
 const _optsFor103=optsFor;optsFor=function(f,v){const O=_optsFor103.apply(this,arguments);if(!f||!isPCN()||!pcnFollow103()||!Array.isArray(O))return O;
  const cur=drawerCur(),e=cur.nik?empBy(cur.nik):null,keep=S_=>S_.size?O.filter(o=>S_.has(String(o[0]))||String(o[0])===String(v||'')):O;
@@ -55,7 +55,7 @@ const _validate103=validate;validate=function(route,vals){const E=_validate103.a
  const e=vals.nik?empBy(vals.nik):null,s=k=>String(vals[k]==null?'':vals[k]);
  if(e&&pcnFollow103()){const co=s('after_company')||String(e.kode_perusahaan||''),loc=s('after_location')||String(e.kode_lokasi_fisik||''),dep=s('after_department')||String(e.kode_department||''),job=s('after')||String(e.kode_posisi||'');
   if((s('after_company')||s('after_location'))&&!E.after_location){const L=locsOfCompany(co).map(x=>String(x[0]));if(L.length&&!L.includes(loc))E.after_location='The work location '+cn103('/lokasi',loc)+' is not a location of '+cn103('/perusahaan',co)+' (Company Detail).'}
-  if((s('after_department')||s('after'))&&!E.after){const T=(DB['/trn_posisi']||[]).filter(x=>String(x.kode_department)===dep).map(x=>String(x.kode_posisi));if(T.length&&!T.includes(job))E.after='The job title '+cn103('/posisi',job)+' is not a job title of '+cn103('/department',dep)+' (Job Titles per Organization).'}}
+  if((s('after_department')||s('after'))&&!E.after){const T=(DB['/trn_posisi']||[]).filter(x=>x.aktif!=='Inactive'&&String(x.kode_department)===dep).map(x=>String(x.kode_posisi));if(T.length&&!T.includes(job))E.after='The job title '+cn103('/posisi',job)+' is not a job title of '+cn103('/department',dep)+' (Job Titles per Organization).'}}
  /* Re-UAT 13-12-2026: the organization is one of the work location (Department by Location), as the server */
  if(e&&(s('after_department')||s('after_location'))&&!E.after_department){const loc=s('after_location')||String(e.kode_lokasi_fisik||''),dep=s('after_department')||String(e.kode_department||''),D_=deptsAt103(loc);
   if(D_.size&&!D_.has(dep))E.after_department='The organization '+cn103('/department',dep)+' is not an organization of work location '+cn103('/lokasi',loc)+' (Department by Location)'+(s('after_department')?'.':': choose the organization at the new work location.')}
