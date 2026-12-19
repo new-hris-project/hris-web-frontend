@@ -55,17 +55,19 @@
    (shown.length?shown.map(([m,i])=>'<tr>'+N.cols.map(([k,,c])=>'<td>'+nms(c,m[k])+'</td>').join('')+(ed?'<td>'+B('Remove','tm246del',{sm:1,i:'trash',id:r+'|'+i})+'</td>':'')+'</tr>').join('')
     :'<tr><td colspan="'+(N.cols.length+1)+'" class="mut">No combination yet. Without combinations of any template the old default stays.</td></tr>')+'</tbody></table></div>'+
    (hit.length>per?'<div class="row small" style="gap:8px;margin-top:6px">'+B('Previous','tm246pg',{sm:1,id:r+'|'+(top-1)})+'<span>Page '+(top+1)+' of '+Math.ceil(hit.length/per)+' · '+hit.length+' combination(s)</span>'+B('Next','tm246pg',{sm:1,id:r+'|'+(top+1)})+'</div>':'');
-  const add=ed?'<div class="card" style="padding:12px 16px;display:grid;gap:10px"><b>Add combination</b>'+N.cols.map(([k,l,c])=>'<label class="lbl"><span>'+l+' <span class="mut small">(none chosen = any; Ctrl+click for several)</span></span><select multiple size="5" id="tm246_'+k+'">'+
-    act(c).map(x=>'<option value="'+esc(x.kode)+'">'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>').join('')+'<div>'+B('Add and save','tm246add',{sm:1,i:'plus',id:r})+'</div></div>':'';
-  const pick='<label class="row small" style="gap:6px"><b>Template</b><select data-chg="tm246sel" data-r="'+r+'" data-keep>'+T.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||''))+'</option>').join('')+'</select></label>';
+  const add=ed?'<div>'+B('Add Member','tm246add',{sm:1,p:1,i:'plus',id:r})+'</div>':'';
+  const pick='<label class="row small" style="gap:6px"><b>Template</b><select data-chg="tm246sel" data-r="'+r+'" data-keep>'+T.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+(x.nama?' · '+x.nama:''))+'</option>').join('')+'</select></label>';
   return '<div style="margin-top:16px">'+card('Members of '+esc(nmOf(r,sel)||sel),mine.length+' combination(s) · the template of an employee is the one whose combination matches '+N.cols.map(c=>c[1].toLowerCase()).join(', '),
    '<div style="padding:12px 16px;display:grid;gap:12px"><input type="search" placeholder="Search code or name" value="'+esc(P.tq246||'')+'" data-chg="tm246q" data-r="'+r+'" style="max-width:280px">'+tbl+add+'</div>',pick)+'</div>'};
  CHG.tm246sel=el=>{const P=pst(el.dataset.r);P.tm246=el.value;P.tp246=0;render()};
  CHG.tm246q=el=>{const P=pst(el.dataset.r);P.tq246=el.value;P.tp246=0;render()};
  ACT.tm246pg=id=>{const [r,n]=String(id).split('|');pst(r).tp246=Math.max(0,+n||0);render()};
  ACT.tm246del=id=>{const [r,i]=String(id).split('|');if(!TM[r])return;rows(TM[r].key).splice(+i,1);save();render()};
- ACT.tm246add=r=>{const N=TM[r],m={tpl:pst(r).tm246};N.cols.forEach(([k])=>{const s=document.getElementById('tm246_'+k);m[k]=s?[...s.selectedOptions].map(o=>o.value):[]});
-  if(N.cols.every(([k])=>!m[k].length)){toast('Choose at least one code.');return}rows(N.key).push(m);save();render()};
+ /* A5-46: Add Member with the shared 3-step picker (MPICK, A5-22) */
+ ACT.tm246add=r=>{const N=TM[r],tpl=pst(r).tm246;if(typeof MPICK==='undefined'){toast('The member picker is not loaded.');return}
+  const st={co:{k:'co',l:'Company',rows:()=>MPICK.co(),any:true},loc:{k:'loc',l:'Payroll Location',rows:s=>MPICK.loc(s.co),any:true},typ:{k:'typ',l:'Employment Type',rows:()=>MPICK.typ(),any:true},lvl:{k:'lvl',l:'Job Level',rows:()=>MPICK.lvl(),any:true}};
+  MPICK.open({t:'Add Member · '+tpl,sub:'Choose the combination step by step; a step left empty means any.',steps:N.cols.map(([k])=>st[k]),
+   done:sel=>{const m={tpl};N.cols.forEach(([k])=>m[k]=sel[k]||[]);if(N.cols.every(([k])=>!m[k].length)){toast('Choose at least one code.');return}rows(N.key).push(m);save();render()}})};
  Object.keys(TM).forEach(r=>{const own=SRVX[r];const me=p=>{const st=xSetLoad(p);if(st==='wait')return srvWait(p);if(st==='err')return ph(srvName(p),'')+'<div class="banner" role="alert">'+esc(XSETV.err||'')+'</div>';
   let h;if(own)h=own(p);else{delete SRVX[p];try{h=page(p)}finally{SRVX[p]=me}}return h+card246(p)};SRVX[r]=me});
 }
@@ -83,4 +85,39 @@
   note('f_member_no','a544m',!no&&v('f_member_no')===''?'Warning: no Member No yet. It can be filled later.':'')};
  const _r=render;render=function(){const x=_r.apply(this,arguments);const Mo=S.modal;if(isMb(Mo))hint(Mo);return x};
  ['change','input'].forEach(ev=>document.addEventListener(ev,e=>{const Mo=S.modal,t=e.target;if(isMb(Mo)&&t&&t.closest&&t.closest('#pmff'))hint(Mo)},true));
+}
+/* A5-42 / A5-47 (the user 19-12-2026): BU BPJS Kesehatan / BU BPJS TK › Members as a list per BU (as A5-22/23): one row per
+   combination with Company, Work Location, Payroll Location and Job Level as "code - name" (empty = any), a search, pages of
+   25, Remove, and Add Member with the shared 3-step picker (MPICK). Replaces the card of check boxes of 172. The settings
+   nppKesMem / nppTkMem and the server checks do not change. */
+{
+ const NM={'/npp_bpjs_tk':{key:'nppTkMem',steps:()=>[{k:'co',l:'Company',rows:()=>MPICK.co(),any:true},{k:'loc',l:'Work Location',rows:s=>MPICK.loc(s.co),any:true},{k:'lvl',l:'Job Level',rows:()=>MPICK.lvl(),any:true}]},
+  '/npp_bpjs_kes':{key:'nppKesMem',steps:()=>[{k:'co',l:'Company',rows:()=>MPICK.co(),any:true},{k:'lvl',l:'Job Level',rows:()=>MPICK.lvl(),any:true}]}};
+ const rows=k=>DB[k]=Array.isArray(DB[k])?DB[k]:[];
+ const COLS=[['co','Company','/perusahaan'],['loc','Work Location','/lokasi'],['ploc','Payroll Location','/lokasi'],['lvl','Job Level','/tingkat_jabatan']];
+ const txt=(c,L)=>!L||!L.length?'<span class="mut">any</span>':L.slice(0,6).map(k=>esc(k+' - '+(nmOf(c,k)||''))).join('<br>')+(L.length>6?'<br><span class="mut small">+'+(L.length-6)+' more</span>':'');
+ const list=r=>{const N=NM[r],P=pst(r),q0=(P.bq246||'').toLowerCase(),B_=refRows(r).filter(x=>(x.aktif||x.status||'Active')==='Active').filter(x=>!q0||(x.kode+' '+(x.nama||'')+' '+(x.kode_perusahaan||'')).toLowerCase().includes(q0));
+  const sel=B_.some(x=>x.kode===P.nmk)?P.nmk:(B_[0]||{}).kode;P.nmk=sel;const bu=B_.find(x=>x.kode===sel)||{},ed=canBtn(r,'Edit'),M=rows(N.key);
+  const mine=M.map((m,i)=>[m,i]).filter(([m])=>sel&&m.npp===sel),q=(P.mq246||'').toLowerCase(),hit=mine.filter(([m])=>!q||COLS.some(([k,,c])=>(m[k]||[]).some(x=>(x+' '+(nmOf(c,x)||'')).toLowerCase().includes(q))));
+  const per=25,pages=Math.max(1,Math.ceil(hit.length/per)),pg=Math.min(Math.max(1,+P.mp246||1),pages),shown=hit.slice((pg-1)*per,pg*per);
+  const head='<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="search" placeholder="Search BU or company" value="'+esc(P.bq246||'')+'" data-chg="bq246" data-r="'+r+'" style="max-width:220px">'+
+   '<select data-chg="nmsel" data-r="'+r+'" data-keep>'+B_.map(x=>'<option value="'+esc(x.kode)+'"'+(x.kode===sel?' selected':'')+'>'+esc(x.kode+' · '+(x.nama||'')+' · '+(x.kode_perusahaan||''))+'</option>').join('')+'</select>'+
+   '<input type="search" placeholder="Search in the members" value="'+esc(P.mq246||'')+'" data-chg="mq246" data-r="'+r+'" style="max-width:220px">'+(ed&&sel?B('Add Member','mb246add',{sm:1,p:1,i:'plus',id:r}):'')+'</div>';
+  const tbl='<div class="tblw"><table class="tbl"><thead><tr><th>#</th>'+COLS.map(c=>'<th>'+c[1]+'</th>').join('')+(ed?'<th></th>':'')+'</tr></thead><tbody>'+
+   (shown.length?shown.map(([m,i],n)=>'<tr><td>'+((pg-1)*per+n+1)+'</td>'+COLS.map(([k,,c])=>'<td>'+txt(c,m[k])+'</td>').join('')+(ed?'<td>'+B('Remove','mb246del',{sm:1,i:'trash',id:r+'|'+i})+'</td>':'')+'</tr>').join('')
+    :'<tr><td colspan="6" class="mut">'+(sel?'No member yet.':'No BU found.')+'</td></tr>')+'</tbody></table></div>';
+  const pgr=pages>1?'<div class="row small" style="gap:8px;align-items:center">'+B('Previous','mp246',{sm:1,id:r+'|'+(pg-1),dis:pg<=1})+'<span>Page '+pg+' of '+pages+' · '+hit.length+' row(s)</span>'+B('Next','mp246',{sm:1,id:r+'|'+(pg+1),dis:pg>=pages})+'</div>':'';
+  return '<div style="margin-top:16px">'+card('Members of '+esc(bu.nama||sel||'—'),mine.length+' combination(s) · company of the BU: '+esc(bu.kode_perusahaan||'—')+' · an employee belongs to the BU whose row matches the most filled columns (empty = any)',
+   '<div style="padding:12px 16px;display:grid;gap:12px">'+head+tbl+pgr+'</div>')+'</div>'};
+ CHG.bq246=el=>{const P=pst(el.dataset.r);P.bq246=el.value;P.mp246=1;render()};
+ CHG.mq246=el=>{const P=pst(el.dataset.r);P.mq246=el.value;P.mp246=1;render()};
+ ACT.mp246=id=>{const [r,n]=String(id).split('|');pst(r).mp246=+n||1;render()};
+ ACT.mb246del=id=>{const [r,i]=String(id).split('|');if(!NM[r])return;rows(NM[r].key).splice(+i,1);save();render()};
+ ACT.mb246add=r=>{const N=NM[r],npp=pst(r).nmk,bu=refRows(r).find(x=>x.kode===npp)||{};if(typeof MPICK==='undefined'){toast('The member picker is not loaded.');return}
+  MPICK.open({t:'Add Member · '+(bu.nama||npp),sub:'Choose the combination step by step; a step left empty means any.',steps:N.steps(),pre:{co:bu.kode_perusahaan?[bu.kode_perusahaan]:[]},
+   done:s=>{const m={npp,co:s.co||[],loc:s.loc||[],ploc:[],lvl:s.lvl||[]};if(r==='/npp_bpjs_kes')delete m.loc;rows(N.key).push(m);pst(r).mp246=1e6;save();render()}})};
+ /* swap the card of 172 (check boxes) for the list; 172 swaps 59's card inside page() the same way */
+ const _pg=page;page=function(){const h=_pg.apply(this,arguments),r=S.v;if(typeof h!=='string'||!NM[r]||!SRVX[r])return h;
+  const at=h.search(/data-act="nm172add"|data-chg="nm172"|data-chg="nmsel"/);if(at<0)return h;const a=h.lastIndexOf('<div style="margin-top:16px">',at);if(a<0)return h;
+  const b=h.indexOf('<div style="margin-top:16px">',at);return h.slice(0,a)+list(r)+(b>0?h.slice(b):'')};
 }
