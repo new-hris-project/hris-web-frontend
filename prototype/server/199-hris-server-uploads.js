@@ -5,7 +5,8 @@
  * list" with the active codes and names of the masters. The file is read here and all rows are sent at once; the server
  * saves every row through the form (same rules, Personal Data Change or Open for approval) or nothing, and answers each
  * problem with its sheet, row and column. */
-const X199={'/personal_data_center':'pdc','/employee_bpjs_tk':'bpjs-tk','/employee_bpjs_kesehatan':'bpjs-kes','/employee_bank_account':'bank','/cnb_exception':'cnb-diary','/pph_income_master':'pph-income','/tp_ik_rate':'tp-ik-rate'};
+/* U-36 (the user, 19-12-2026): no Template/Upload in Personal Data Center (view + request change only) */
+const X199={'/employee_bpjs_tk':'bpjs-tk','/employee_bpjs_kesehatan':'bpjs-kes','/employee_bank_account':'bank','/cnb_exception':'cnb-diary','/pph_income_master':'pph-income','/tp_ik_rate':'tp-ik-rate'};
 const x199Head=c=>c.title+(c.type==='date'?' (dd-mm-yyyy)':'')+(c.required?' (*)':'');
 const x199Mk=s=>String(s==null?'':s).toLowerCase().replace(/\(dd-mm-yyyy\)/g,'').replace(/\(\*\)|\*/g,'').replace(/\s+/g,' ').trim();
 const x199Can=r=>!!X199[r]&&typeof xBtn==='function'&&xBtn(r,'Upload');

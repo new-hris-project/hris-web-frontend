@@ -21,6 +21,8 @@
   /* after Enter or Search the list shows the result: the suggestions of the typed text are closed */
   if(P.go&&!P.open&&String(P.q||'').trim()===String(P.qa||''))h=cutSugg(h);
   const btn=B('Search','pdcgo',{sm:1,p:1,i:'srch',r:R_});
+  /* U-36 (the user, 19-12-2026): the Search button sits right of the search box, on one line */
+  if(!document.getElementById('pdcst36')){const st=document.createElement('style');st.id='pdcst36';st.textContent='.ph .row:has(>.pdc-s){flex-wrap:nowrap;align-items:center;gap:8px;align-self:flex-end}.ph .row>.pdc-s{order:1;width:360px;margin:0}.ph .row>[data-act=pdcgo]{order:2;flex:none}';document.head.appendChild(st)}
   h=h.replace(/(<button[^>]*data-act="pdcfclr")/,btn+' $1');if(!h.includes('data-act="pdcgo"'))h=h.replace('<div class="sbox pdc-s">',btn+'<div class="sbox pdc-s">');
   if(!P.open&&!P.go)h=h.replace('No employee matches the filters.','Choose the filters, or type an employee ID or name, then click <b>Search</b> (or press Enter). Nothing is read before Search.').replace(/(<b style="color:var\(--ink\)">)0(<\/b> employees?)/,'$1–$2');
   return h}}
