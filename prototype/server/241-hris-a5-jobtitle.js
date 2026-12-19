@@ -4,8 +4,8 @@
  * A5-05 the Add button with nothing chosen opens the list of job titles instead of an error.
  * A5-15 / A5-16 Job Title form without Job Level, Point, MPP, Description, Employee ID and Name; lists show Level Start and End.
  * A5-18 Non-Activate / Re-Activate: the Inactive tab lists the inactive records (it was always empty).
- * A5-20 Non-Activate of a Job Level or a Job Title is saved on the server: the active employees are moved first with one
- *       posted PCN each (PCN type and effective date chosen in the dialog), then the record becomes Inactive. The server
+ * A5-20 Non-Activate of a Job Level or a Job Title is saved on the server, only when no active employee has it (the user:
+ *       no automatic move; HR moves them by PCN first). A5-19 one Order per job level instead of the points. The server
  *       refuses Inactive while an active employee still has it (MasterInactive). */
 {const A5R=['/posisi','/tingkat_jabatan'],A5F={'/posisi':['kode_posisi','after','Job Title'],'/tingkat_jabatan':['kode_tingkat_jabatan','after_level','Job Level']};
  const a5Err=e=>{const k=Object.keys((e&&e.errors)||{})[0];return k?[].concat(e.errors[k])[0]:(e&&e.message)||'Error'};
@@ -55,41 +55,39 @@
   const R=(DB[src]||[]).filter(x=>x&&x.kode&&(on?x.aktif!=='Inactive':x.aktif==='Inactive')&&(!q||(x.kode+' '+x.nama).toLowerCase().includes(q)));
   const seg='<div class="seg sm"><button class="'+(on?'on':'')+'" data-act="actab" data-r="'+route+'" data-id="Active">Active</button><button class="'+(!on?'on':'')+'" data-act="actab" data-r="'+route+'" data-id="Inactive">Inactive</button></div>';
   const hist=(DB.statusHist||[]).filter(h=>h.r===src).slice(0,10);
-  return card(on?'Non-Activate '+label:'Re-Activate '+label,on?'Active employees of a '+label.toLowerCase()+' are moved first with a posted PCN each; then it becomes Inactive. '+R.length+' active.':R.length+' inactive '+label.toLowerCase()+'(s). Choose one to activate again.',
+  return card(on?'Non-Activate '+label:'Re-Activate '+label,on?'A '+label.toLowerCase()+' can be deactivated only when no active employee has it: move them by PCN first. '+R.length+' active.':R.length+' inactive '+label.toLowerCase()+'(s). Choose one to activate again.',
    '<div class="tbar" style="border-top:1px solid var(--line)">'+seg+bq(route,src,'Search '+label.toLowerCase()+'...')+'</div>'+tbl(['Code',label,['Active employees',1],''],lim(R).map(x=>'<tr><td class="mut">'+esc(x.kode)+'</td><td>'+esc(x.nama)+'</td><td class="r num">'+(M[cntKey+x.kode]||0)+'</td><td style="width:1%;white-space:nowrap">'+(on?B('Non-Activate','deact',{sm:1,d:1,r:src,id:x.kode}):B('Re-Activate','react',{sm:1,p:1,r:src,id:x.kode}))+'</td></tr>'),'Nothing to show.'))+
    card('Status history','Changes made on this computer; every change is also in the Audit Trail',tbl(['Date','Code','Name','Change','By','Note'],hist.map(h=>'<tr><td class="num">'+esc(h.at)+'</td><td class="mut">'+esc(h.kode)+'</td><td>'+esc(h.nama)+'</td><td>'+chipFor(h.to)+'</td><td>'+esc(h.by)+'</td><td class="small">'+esc(h.note||'')+'</td></tr>'),'No status change yet.'))};
- /* the PCN types that may change the field: active, not a system type, the company stays */
- const a5Types=r=>refRows('/pcn_type').filter(t=>t.aktif!=='Inactive'&&t.r_system!=='Yes'&&t.r_company!=='Must change'&&String(t.may_change||'').split(',').includes(A5F[r][1]));
- const a5Date=t=>{if(t&&t.r_day==='First day of the month'){const d=new Date(TODAY+'T00:00:00');d.setMonth(d.getMonth()+1,1);return d.getFullYear()+'-'+pad(d.getMonth()+1,2)+'-01'}return TODAY};
- const _deact=ACT.deact,_react=ACT.react;
+ /* A5-20 (the user, 19-12-2026): no automatic move. Non-Activate only when no active employee has it; else move them by PCN first */
+ const _deact=ACT.deact,_react=ACT.react,_deactok=ACT.deactok,a5Status=async(r,x,st)=>{await srvSend(r,Object.assign({},x,{aktif:st,status:st}),x)};
+ const a5Act=(r,id)=>EMP().filter(e=>e&&e[A5F[r][0]]===id&&e.status==='Active').length;
  ACT.deact=function(id,b){const r=b.dataset.r;if(!A5R.includes(r)||typeof SRV==='undefined'||!SRV.ready)return _deact.apply(this,arguments);
-  const x=refFind(r,id)||(DB[r]||[]).find(y=>y.kode===id);if(!x)return;const f=A5F[r],act=EMP().filter(e=>e&&e[f[0]]===id&&e.status==='Active');
-  if(!act.length){openModal({k:'confirm',t:'Non-Activate '+esc(x.nama)+'?',b:'No active employee has this '+f[2].toLowerCase()+'. It becomes Inactive and is no choice any more.',ok:'Non-Activate',act:'deactok',d:1,i:'key',id,r});return}
-  const opts=(DB[r]||[]).filter(y=>y.aktif!=='Inactive'&&y.kode!==id).sort((a,c)=>String(a.nama).localeCompare(String(c.nama))).map(y=>[y.kode,y.nama+' · '+y.kode]),T=a5Types(r);
-  const body='<b>'+act.length+' active employee(s)</b> have this '+f[2].toLowerCase()+'. Each gets a posted PCN to the '+f[2].toLowerCase()+' you choose; then '+esc(x.nama)+' becomes Inactive. A PCN that breaks a rule (for example the job title is not a job title of the organization) is listed and nothing more is changed for that employee.'+
-   '<div style="display:grid;gap:10px;margin-top:12px">'+rpPick({k:'a5to',l:'Move active employees to',req:1},'',opts)+
-   '<label class="lbl" for="a5type"><span>PCN Type <span class="req">*</span></span><select id="a5type" data-chg="a5type">'+(T.length?'':'<option value="">No PCN type may change the '+f[2].toLowerCase()+'</option>')+T.map(t=>'<option value="'+esc(t.kode)+'">'+esc(t.nama+' · '+t.kode)+'</option>').join('')+'</select></label>'+
-   '<label class="lbl" for="a5date"><span>Effective Date <span class="req">*</span></span><input type="date" id="a5date" value="'+a5Date(T[0])+'"></label></div>';
-  openModal({k:'confirm',t:'Non-Activate '+esc(x.nama)+'?',b:body,ok:'Move and Non-Activate',act:'deactok',d:1,i:'key',id,r})};
- CHG.a5type=el=>{const t=refFind('/pcn_type',el.value),d=document.getElementById('a5date');if(d)d.value=a5Date(t)};
- const _deactok=ACT.deactok,a5Status=async(r,x,st)=>{await srvSend(r,Object.assign({},x,{aktif:st,status:st}),x)};
+  const x=refFind(r,id)||(DB[r]||[]).find(y=>y.kode===id);if(!x)return;const n=a5Act(r,id),l=A5F[r][2].toLowerCase();
+  if(n){srvInfo('Cannot Non-Activate '+x.nama,[n+' active employee(s) still have this '+l+'. Move them by PCN first, then deactivate it.']);return}
+  openModal({k:'confirm',t:'Non-Activate '+esc(x.nama)+'?',b:'No active employee has this '+l+'. It becomes Inactive and is no choice any more.',ok:'Non-Activate',act:'deactok',d:1,i:'key',id,r})};
  ACT.deactok=function(id,b){const r=b.dataset.r;if(!A5R.includes(r)||typeof SRV==='undefined'||!SRV.ready)return _deactok.apply(this,arguments);
-  const x=refFind(r,id)||(DB[r]||[]).find(y=>y.kode===id),f=A5F[r],act=EMP().filter(e=>e&&e[f[0]]===id&&e.status==='Active');if(!x)return;
-  const to=(document.getElementById('f_a5to')||{}).value,tp=(document.getElementById('a5type')||{}).value,dt=(document.getElementById('a5date')||{}).value;
-  if(act.length&&(!to||!tp||!dt)){toast(!to?'Choose where the active employees move to.':!tp?'Choose the PCN type.':'Choose the effective date.','err');return}
-  const tgt=to?(DB[r]||[]).find(y=>y.kode===to):null,flds=Object.keys(((SRV.types||{})['/employee_movement']||{}).fields||{});S.modal=null;
-  srvWork('Moving '+act.length+' employee(s)…',async()=>{const bad=[];let moved=0;
-   for(const e of act){try{const data={};flds.forEach(k=>{data[k]=''});Object.assign(data,{tipe_pcn:tp,tanggal_efektif:dt,[f[1]]:to,deskripsi:'Non-Activate of '+f[2]+' '+x.kode+' '+x.nama});
-     let t=await sapi('POST','transactions',{type:'/employee_movement',employee_no:String(e.nik),request_id:srvId(),data});
-     if(t.status==='Open')t=await a5Step(t,'approve');if(t.status==='Approved')t=await a5Step(t,'post');moved++}
-    catch(er){bad.push(e.nik+': '+a5Err(er))}
-    srvBusy('Moving employees… '+(moved+bad.length)+' of '+act.length)}
-   let done=false;if(!bad.length){try{await a5Status(r,x,'Inactive');done=true}catch(er){bad.push(a5Err(er))}}
-   await srvLoad(r);try{await srvEmps();srvKeep(SRVPDC)}catch(er){}
-   if(done)stHist(r,x,'Inactive',act.length?moved+' employee(s) moved to '+(tgt?tgt.nama:to)+' with PCN '+tp+' effective '+dt:'');
-   return ()=>{render();if(bad.length)srvInfo(moved+' of '+act.length+' employee(s) moved; '+x.nama+(done?' is Inactive.':' stays Active.'),bad);else toast(x.nama+' is Inactive'+(moved?', '+moved+' employee(s) moved with a PCN':'')+'.')}}).then(g=>g&&g())};
+  const x=refFind(r,id)||(DB[r]||[]).find(y=>y.kode===id);if(!x)return;S.modal=null;
+  srvWork('Saving on the server…',async()=>{let err='';try{await a5Status(r,x,'Inactive')}catch(e){err=a5Err(e)}await srvLoad(r);if(!err)stHist(r,x,'Inactive','');
+   return ()=>{render();if(err)srvInfo('Not saved',[err]);else toast(x.nama+' is Inactive.')}}).then(g=>g&&g())};
  ACT.react=function(id,b){const r=b.dataset.r;if(!A5R.includes(r)||typeof SRV==='undefined'||!SRV.ready)return _react.apply(this,arguments);
   const x=(DB[r]||[]).find(y=>y.kode===id);if(!x)return;
   srvWork('Saving on the server…',async()=>{let err='';try{await a5Status(r,x,'Active')}catch(e){err=a5Err(e)}await srvLoad(r);if(!err)stHist(r,x,'Active','');
    return ()=>{render();if(err)srvInfo('Not saved',[err]);else toast(x.nama+' is active again.')}}).then(g=>g&&g())};
+
+ /* ---------- A5-19 (the user, 19-12-2026): one Order per job level replaces Lower / Upper / Mid point ---------- */
+ (function(){const c=CFG['/tingkat_jabatan'];if(!c)return;const OUT=['lower_point','upper_point','mid_point'];
+  c.F=(c.F||[]).filter(f=>!OUT.includes(f.k));if(!c.F.some(f=>f.k==='urutan'))c.F=c.F.concat(pform('Order (1 = lowest level)#urutan:num'));
+  if(c.C){c.C=c.C.filter(x=>!OUT.includes(x.k));if(!c.C.some(x=>x.k==='urutan'))c.C.push({l:'Order',k:'urutan'})}if(c.dk)c.dk=c.dk.filter(k=>!OUT.includes(k));c._D=null})();
+ const _val241=validate;validate=function(route,vals){const E=_val241.apply(this,arguments)||{};
+  if(route==='/tingkat_jabatan'&&vals&&vals.urutan!==''&&vals.urutan!=null){const v=+vals.urutan;if(!Number.isInteger(v)||v<1)E.urutan='The Order is a whole number from 1 (1 = lowest level).'}return E};
+ /* the PTK order and the groups of a job title as JobLevelRange: by the Order; the old points only while no level has an Order */
+ {const num=v=>v!==''&&v!=null&&!isNaN(+v);
+  const lv=()=>{const o={},R=refRows('/tingkat_jabatan').filter(x=>x.aktif!=='Inactive'&&x.status!=='Inactive'&&x.kode_jl_group),ord=R.some(x=>num(x.urutan)),pts=!ord&&R.some(x=>num(x.lower_point));
+   R.slice().sort((a,b)=>String(a.kode).localeCompare(String(b.kode),undefined,{numeric:true,sensitivity:'base'})).forEach((x,i)=>{const lo=ord?(num(x.urutan)?+x.urutan:null):pts?(num(x.lower_point)?+x.lower_point:null):i;o[x.kode]={g:x.kode_jl_group,lo,hi:lo!==null&&pts&&num(x.upper_point)?+x.upper_point:lo}});return o};
+  window.ptkOrder173=()=>{const m={},loose=new Set();Object.values(lv()).forEach(l=>{if(l.lo===null)loose.add(l.g);else m[l.g]=Math.min(m[l.g]??Infinity,l.lo)});
+   return Object.keys(m).sort((a,b)=>m[a]-m[b]).concat([...loose].filter(g=>!(g in m)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})))};
+  window.titleGroups173=(s,e)=>{const L=lv(),a=L[s],b=L[e||s],ord=ptkOrder173();let g=[a,b].filter(Boolean).map(l=>l.g);
+   if(a&&b&&a.lo!==null&&b.lo!==null){const lo=Math.min(a.lo,b.lo),hi=Math.max(a.hi,b.hi);g=g.concat(Object.values(L).filter(l=>l.lo!==null&&l.lo>=lo&&l.lo<=hi).map(l=>l.g))}
+   return [...new Set(g)].sort((x,y)=>ord.indexOf(x)-ord.indexOf(y))};
+  if(CFG['/jl_group'])CFG['/jl_group'].su='Groups job levels for reporting. One job level can be in one group only. The PTK order follows the job levels: a group ranks by the lowest Order of its job levels, and a job title takes the groups between its level start and level end.'}
 }
