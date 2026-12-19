@@ -1,5 +1,5 @@
 /* ===== UAT 11-12-2026: combination mapping and PPh 21 template members (the user) =====
-   1. KPP, BU BPJS TK and BU BPJS Kesehatan: every combination row may tick Company, Work Location, Payroll Location and
+   1. KPP, NPP BPJS TK and BU BPJS Kesehatan: every combination row may tick Company, Work Location, Payroll Location and
       Job Level (none ticked = any). The row that matches the most ticked lists wins; a BU BPJS also belongs to its company.
       Settings kppMem / nppTkMem / nppKesMem: {kpp|npp, co, loc (work location), ploc (payroll location), lvl}.
    2. PPh 21 Template › Members: the companies that use the template (one template may serve several companies). New
@@ -18,7 +18,7 @@
   return h.replace(/(<div class="lbl"><span>Job Level <span class="mut small">\(none ticked = any\)<\/span><\/span><div class="cks"[^>]*><label><input type="checkbox" data-chg="kpm59" data-i="(\d+)")/g,
    (all,grp,i)=>ck172('Payroll Location','ploc',i,LOC172(),(M[+i]||{}).ploc||[],ed,'kpm59')+grp)};
 
- /* ---- BU BPJS TK / BU BPJS Kesehatan › Members: several combinations of the four lists per BU ---- */
+ /* ---- NPP BPJS TK / BU BPJS Kesehatan › Members: several combinations of the four lists per BU ---- */
  const NM={'/npp_bpjs_tk':'nppTkMem','/npp_bpjs_kes':'nppKesMem'};
  const rows172=k=>DB[k]=Array.isArray(DB[k])?DB[k]:[];
  const card172=r=>{const key=NM[r],P=pst(r),B_=refRows(r).filter(x=>(x.aktif||x.status||'Active')==='Active');if(!B_.length)return '';

@@ -1,6 +1,6 @@
-/* ===== BU BPJS TK and BU BPJS Kesehatan: the locations and job levels of each BU (the user, 05-12-2026) =====
+/* ===== NPP BPJS TK and BU BPJS Kesehatan: the locations and job levels of each BU (the user, 05-12-2026) =====
    As the KPP (KPP Master › Company · Location · Level): a PCN that changes the company, location or job level moves the
-   employee to the BU that matches. BU BPJS TK: location + job level; BU BPJS Kesehatan: job level. The company is that of the BU. */
+   employee to the BU that matches. NPP BPJS TK: location + job level; BU BPJS Kesehatan: job level. The company is that of the BU. */
 {
  const NM={'/npp_bpjs_tk':{key:'nppTkMem',loc:true,t:'Location · Level'},'/npp_bpjs_kes':{key:'nppKesMem',loc:false,t:'Job Level'}};
  Object.keys(NM).forEach(r=>{XSET[r]=[NM[r].key]});

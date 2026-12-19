@@ -2,7 +2,7 @@
    The settings the C&B proposal of the recruitment portal reads besides the payroll masters of HRIS: which salary items the sheet
    shows and how, the salary templates of a company, the BPJS base formula per template, and which BPJS template a company +
    location + job level / employee type gets. The KPP, the NPP of BPJS TK / Kesehatan and the PPh 21 template are NOT here: the
-   C&B proposal follows the HRIS rules (KPP Master / BU BPJS TK / BU BPJS Kesehatan › Members, PPh 21 Template › Members; the user,
+   C&B proposal follows the HRIS rules (KPP Master / NPP BPJS TK / BU BPJS Kesehatan › Members, PPh 21 Template › Members; the user,
    12-12-2026: "use the colleague's rules, no own setting"), read through API v1 POST payroll/memberships. They were tables of the
    old payroll database (payroll_2026: C&B columns of mst_komponen_gaji, trn_template_gaji_perusahaan, mst_bpjs_*_formula,
    mst_bpjs_*_detail), copied once into the HRIS masters /cnb_setting/* (hris-backend

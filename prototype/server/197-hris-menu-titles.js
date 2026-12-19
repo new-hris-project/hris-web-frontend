@@ -5,7 +5,7 @@
 {const OLD={'/employee_movement':'Personnel Change Notice (PCN)','/department':'Department','/trn_department':'Department by Location','/posisi':'Position',
   '/trn_posisi':'Position by Department','/jl_group':'Job Level Category','/current_salary':'Current Employee Salary','/trn_personal_salary':'Personal Salary',
   '/ScreenSalaryAdjustment':'Upload Other Income & Deduction','/employee_template_gaji':'Salary Template','/employee_template_pph':'PPh-21 Employee Define',
-  '/ptkp':'PTKP','/pph_template':'PPh 21 Template','/npp_bpjs_kes':'BU BPJS Kesehatan','/npp_bpjs_tk':'BU BPJS TK','/employee_loan':'Employee Loan',
+  '/ptkp':'PTKP','/pph_template':'PPh 21 Template','/npp_bpjs_kes':'BU BPJS Kesehatan','/npp_bpjs_tk':'NPP BPJS TK','/employee_loan':'Employee Loan',
   '/tipe_pinjaman':'Loan Type','/upload_attendance':'Attendance','/trn_hari_libur':'Holiday','/ess_shift_detail':'ESS Shift Detail','/ess_activity':'ESS Activity',
   '/ess_medical_claim':'Medical Process','/ess_medical_plafon':'Medical Plafon','/ess_kelas_kamar':'Kelas Kamar','/dinas_target_access':'Dinas Special Access',
   '/recruitment_dashboard':'Recruitment Dashboard','/ptk_rule':'PTK Approval Rule','/idp':'Individual Development Plan','/user_access':'User Manager','/access_role':'User Manager',
