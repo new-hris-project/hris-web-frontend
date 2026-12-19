@@ -1,6 +1,6 @@
 /* ===== Severance per item (findings A4-31..A4-33, the user 17-12-2026; as Pro-Int) =====
  * Severance Item (A4-32): code, name, type Income / Deduction / Fixed Income / Fixed Deduction. A Fixed item takes its amount from
- *   another module: Annual Leave (+) the leave left, PPh-21 Severance Allowance the tax allowance (gross-up PPh template only),
+ *   another module: Annual Leave (+) the leave left, PPh-21 Severance Allowance the tax allowance (Gross Up or Mix PPh template, O-43),
  *   Annual Leave (-) the leave debt, PPh-21 Severance the severance tax, Loan the outstanding loan (employee part).
  *   Editable Value only for Income / Deduction; THP = adds to / reduces the take-home pay.
  * Severance Template (A4-33): per salary template the items with a Formula (Formula Builder: salary items of the template and the
