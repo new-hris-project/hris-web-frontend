@@ -21,8 +21,8 @@
  const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
  const day0=()=>{const d=new Date();d.setHours(0,0,0,0);return d},addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
  const parse=s=>{const [y,m,d]=String(s||'').slice(0,10).split('-').map(Number);return y?new Date(y,m-1,d):null};
- /* ControllerLeaveForm: at most 14 days back and 30 days ahead of today */
- const firstDate=()=>addDays(day0(),-14),lastDate=()=>addDays(day0(),30);
+ /* ControllerLeaveForm: at most 14 days back and 30 days ahead of today; further for a long leave (days_ahead of the type, from ESS: hajj, maternity) */
+ const firstDate=()=>addDays(day0(),-14),lastDate=()=>{const t=curType();return addDays(day0(),t&&t.ahead||30)};
  const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MOL=['January','February','March','April','May','June','July','August','September','October','November','December'];
  const dd=(d,y)=>WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()]+(y?' '+d.getFullYear():'');
  /* Format.dateRange of mobile */
@@ -147,7 +147,7 @@
  let FM=null;
  const types=()=>((FM&&FM.data||{}).types||[]).map(t=>({id:String(t.kode??t.id??''),name:String(t.nama||'').trim(),maxDay:int(t.max_day),needTime:yes(t.is_izin_time),usesBalance:yes(t.is_plafon_cuti),
   maxBorrow:int(t.max_cuti_pinjam)||0,needsAttachment:t.is_attachment==null?String(t.nama||'').trim().toLowerCase()==='sakit':yes(t.is_attachment),
-  isUnpaid:yes(t.is_cuti_tidak_dibayar),canUnpaid:t.can_unpaid_leave!==false}));
+  isUnpaid:yes(t.is_cuti_tidak_dibayar),canUnpaid:t.can_unpaid_leave!==false,ahead:int(t.days_ahead)}));
  const curType=()=>FM&&types().find(t=>t.id===FM.type)||null;
  /* DashboardLeave: available = the remainder of the active periods (never below 0); a year = the newest period */
  const summ=()=>{const s=(FM&&FM.data||{}).summary;if(!s)return null;const per=s.periods||[];
@@ -177,7 +177,9 @@
   const s=summ(),maxD=n=>n===1?'Max 1 day':'Max '+n+' days';
   if(t.usesBalance)return [s?'Max '+s.yearly+' days a year':t.maxDay!=null?maxD(t.maxDay):null,s?s.available+' left':null].filter(Boolean).join(' · ');
   return t.maxDay?maxD(t.maxDay):''};
- CHG.lrtype=el=>{const t=types().find(x=>x.id===el.value);FM.type=el.value;FM.E.type=null;if(t&&!t.needTime){FM.start='';FM.end=''}render()};
+ CHG.lrtype=el=>{const t=types().find(x=>x.id===el.value);FM.type=el.value;FM.E.type=null;if(t&&!t.needTime){FM.start='';FM.end=''}
+  // a type with a shorter limit: days beyond it are dropped and the calendar goes back to the last month allowed
+  const b=lastDate();FM.dates=FM.dates.filter(s=>parse(s)<=b);if(parse(FM.month+'-01')>b)FM.month=iso(b).slice(0,7);render()};
  CHG.lrtime=el=>{FM[el.dataset.k]=el.value;FM.E.time=null;render()};
  RECINP.lrreason=el=>{FM.reason=el.value.slice(0,REASON_MAX);const c=document.getElementById('lr_rc');if(c)c.textContent=FM.reason.length+'/'+REASON_MAX;
   if(FM.E.reason&&FM.reason.trim()){FM.E.reason=null;const w=el.closest('.lr-f');if(w){w.classList.remove('lr-bad');const e=w.querySelector('.lr-e');if(e)e.remove()}}};

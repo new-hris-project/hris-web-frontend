@@ -30,7 +30,7 @@ Data uji: pengajuan TEGUH 369, 370, 371 sudah Canceled.
 ## Observasi
 
 - **Cuti Naik Haji di data lokal berisi agama Hindu (AG004)**, sehingga karyawan Islam tidak melihatnya. Di lokal diganti Islam (AG005) dan dicentang Only Once. Data rekan dan production perlu dicek.
-- **Form cuti (HRIS dan mobile) hanya membuka 14 hari ke belakang sampai 30 hari ke depan**, jadi Cuti Naik Haji 45 hari tidak bisa dipilih penuh dalam satu pengajuan, dan sisanya ditolak oleh Only Once. Belum diubah, perlu keputusan.
+- **Form cuti (HRIS dan mobile) hanya membuka 14 hari ke belakang sampai 30 hari ke depan**, jadi Cuti Naik Haji 45 hari tidak bisa dipilih penuh dalam satu pengajuan, dan sisanya ditolak oleh Only Once. Sudah diperbaiki: `QA-BATAS-TANGGAL-CUTI-PANJANG-19-12-2026.md`.
 - Leave Policy: bila server menolak angka, dialog "Not saved" muncul bersama toast "saved". Ini perilaku umum semua layar Policy (kode rekan), tidak diubah.
 
 ## Perubahan field & kontrak data (untuk developer / AI)
